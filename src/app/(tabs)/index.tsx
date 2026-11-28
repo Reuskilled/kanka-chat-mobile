@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
-import { Alert, Animated, PanResponder, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Animated, PanResponder, Pressable, ScrollView, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
@@ -7,9 +7,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
 import { abs } from '@/lib/config';
-import { fire, getState, liveInfo, type LiveInfo, orderServers, savePrefs, setServerOrder, useKanka } from '@/lib/kanka';
+import { fire, getState, liveInfo, type LiveInfo, orderServers, savePrefs, useKanka, railUnits, saveUnits, unitsWithout, newFolderId, folderName, FOLDER_COLORS, FOLDER_COLOR_AD, type Unit } from '@/lib/kanka';
 import { getItem, setItem } from '@/lib/storage';
-import type { Channel, Server } from '@/lib/types';
+import type { Channel, Folder, Server } from '@/lib/types';
 import { T, Button } from '@/components/ui';
 import { joinVoice } from '@/lib/voice';
 import { Icon } from '@/components/Icon';
@@ -20,7 +20,20 @@ import { maybeWelcome } from '@/components/WelcomeSheet';
 import { OnbCard } from '@/components/OnbCard';
 import { AddSheet, CatSheet, ChannelSheet, moveCat, moveIn } from '@/components/ChannelAdmin';
 
-const STEP = 58; // simge (48) + aralık (10)
+const fCol = (f: Folder) => (f.color != null ? FOLDER_COLORS[f.color] : C.accent);
+// Kapalı klasör: içindeki ilk dört sunucunun küçük simgeleri
+function FolderFace({ f, servers }: { f: Folder; servers: Server[] }) {
+  const list = f.ids.map(id => servers.find(s => s.id === id)).filter(Boolean) as Server[];
+  return (
+    <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: fCol(f) + '40', padding: 6, flexDirection: 'row', flexWrap: 'wrap', gap: 3 }}>
+      {list.slice(0, 4).map(s => (
+        <View key={s.id} style={{ width: 16.5, height: 16.5, borderRadius: 5, overflow: 'hidden', backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' }}>
+          {abs(s.iconImg) ? <Image source={{ uri: abs(s.iconImg)! }} style={{ width: 16.5, height: 16.5 }} contentFit="cover" /> : <T style={{ fontSize: 7.5, fontFamily: F.black, color: C.ink2 }}>{(s.icon || s.name.slice(0, 2)).slice(0, 2)}</T>}
+        </View>
+      ))}
+    </View>
+  );
+}
 function ServerIcon({ s, active, onPress, onLongPress, onPressOut, lifted }: { s: Server; active: boolean; onPress: () => void; onLongPress: () => void; onPressOut: () => void; lifted?: boolean }) {
   const img = abs(s.iconImg);
   return (
@@ -107,7 +120,11 @@ export default function Sunucular() {
   const want = useKanka(s => s.selServer); // katılınca / kurunca başka ekrandan seçilen sunucu
   const [pickedAt, setPickedAt] = useState(0);
   const order = useKanka(s => s.prefs?.order);
+  const prefs = useKanka(s => s.prefs);
   const list = useMemo(() => orderServers(servers, order), [servers, order]);
+  const units = useMemo(() => railUnits(servers, prefs), [servers, prefs]);
+  const [folderMenu, setFolderMenu] = useState<Folder | null>(null);
+  const [folderPick, setFolderPick] = useState<Server | null>(null);
   const cur = want && want.n > pickedAt ? want.id : sel;
   const server = list.find(s => s.id === cur) || list[0];
   useEffect(() => { maybeWelcome(server); }, [server]);
@@ -119,21 +136,23 @@ export default function Sunucular() {
   const [addIn, setAddIn] = useState<{ cat: string | null } | null>(null);
   const [closed, setClosed] = useState<Record<string, boolean>>({});
 
-  // ---- Sunucu sırası: basılı tut ve sürükle (bırakmadan kaydırırsan taşır, kaydırmadan bırakırsan menü açılır) ----
-  const [drag, setDrag] = useState<{ id: string; from: number; to: number } | null>(null);
-  const dragRef = useRef<{ id: string; from: number; to: number } | null>(null);
+  // ---- Sıra: basılı tut ve sürükle (bırakmadan kaydırırsan taşır, kaydırmadan bırakırsan menü açılır) ----
+  // Taşınan şey bir "birim": tek sunucu ya da klasörün tamamı. Klasör açıkken boyu farklı olduğu için yerler ölçülerek bulunur.
+  const [drag, setDrag] = useState<{ key: string; from: number; to: number } | null>(null);
+  const dragRef = useRef<{ key: string; from: number; to: number } | null>(null);
   const moved = useRef(false);
   const [dy] = useState(() => new Animated.Value(0));
-  const listRef = useRef(list);
-  useEffect(() => { listRef.current = list; }, [list]);
+  const unitsRef = useRef(units);
+  useEffect(() => { unitsRef.current = units; }, [units]);
+  const centers = useRef<number[]>([]);
   // PanResponder bir kez kurulur; ref'leri sadece dokunma olaylarında okur (render sırasında değil)
   // eslint-disable-next-line react-hooks/refs
   const [pan] = useState(() => {
     const end = (commit: boolean) => {
       const d = dragRef.current; dragRef.current = null; setDrag(null); dy.setValue(0);
       if (!d || !commit || d.to === d.from) return;
-      const ids = listRef.current.map(x => x.id); const [x] = ids.splice(d.from, 1); ids.splice(d.to, 0, x);
-      setServerOrder(ids);
+      const u = [...unitsRef.current]; const [x] = u.splice(d.from, 1); u.splice(d.to, 0, x);
+      saveUnits(u);
     };
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: () => !!dragRef.current,
@@ -141,7 +160,8 @@ export default function Sunucular() {
       onPanResponderMove: (_, g) => {
         const d = dragRef.current; if (!d) return;
         dy.setValue(g.dy);
-        const to = Math.max(0, Math.min(listRef.current.length - 1, d.from + Math.round(g.dy / STEP)));
+        const c = (centers.current[d.from] ?? 0) + g.dy;
+        const to = centers.current.filter((y, j) => j !== d.from && j < unitsRef.current.length && y < c).length;
         if (to !== d.to) { dragRef.current = { ...d, to }; setDrag(dragRef.current); }
       },
       onPanResponderRelease: () => end(true),
@@ -150,13 +170,21 @@ export default function Sunucular() {
     });
   });
   const cancelDrag = () => { dragRef.current = null; setDrag(null); dy.setValue(0); };
-  const startDrag = (s: Server, i: number) => { moved.current = false; dragRef.current = { id: s.id, from: i, to: i }; setDrag(dragRef.current); };
-  const pressOut = (s: Server) => setTimeout(() => { if (dragRef.current?.id === s.id && !moved.current) { cancelDrag(); setSrvMenu(s); } }, 120);
-  const moveSrv = (s: Server, to: number) => {
-    const ids = list.map(x => x.id), i = ids.indexOf(s.id); if (i < 0) return;
-    to = Math.max(0, Math.min(ids.length - 1, to)); if (to === i) return;
-    ids.splice(i, 1); ids.splice(to, 0, s.id); setServerOrder(ids);
+  const startDrag = (key: string, i: number) => { moved.current = false; dragRef.current = { key, from: i, to: i }; setDrag(dragRef.current); };
+  const pressOut = (key: string, open: () => void) => setTimeout(() => { if (dragRef.current?.key === key && !moved.current) { cancelDrag(); open(); } }, 120);
+  const unitKey = (u: Unit) => (u.f ? 'f:' + u.f.id : u.id);
+  const toggleFolder = (fid: string) => { const u = units.map(x => (x.f?.id === fid ? { f: { ...x.f, open: !x.f.open } } : x)); saveUnits(u); };
+  // Menüden taşıma: klasördeyse klasörün içinde, değilse birimler arasında
+  const menuPos = (sv: Server) => {
+    const inF = units.find(u => u.f?.ids.includes(sv.id))?.f;
+    return inF ? { inF, index: inF.ids.indexOf(sv.id), count: inF.ids.length } : { inF: undefined, index: units.findIndex(u => u.id === sv.id), count: units.length };
   };
+  const moveSrv = (sv: Server, to: number) => {
+    const { inF, index } = menuPos(sv); if (index < 0) return;
+    if (inF) { const ids = [...inF.ids]; ids.splice(index, 1); ids.splice(Math.max(0, Math.min(ids.length, to)), 0, sv.id); saveUnits(units.map(u => (u.f?.id === inF.id ? { f: { ...inF, ids } } : u))); return; }
+    const u = [...units]; const [x] = u.splice(index, 1); u.splice(Math.max(0, Math.min(u.length, to)), 0, x); saveUnits(u);
+  };
+  const unfolder = (sv: Server) => { const inF = menuPos(sv).inF; if (!inF) return; const u = unitsWithout(units, sv.id), at = u.findIndex(x => x.f?.id === inF.id); u.splice(at < 0 ? u.length : at + 1, 0, { id: sv.id }); saveUnits(u); };
   const pick = (id: string) => { setSel(id); setPickedAt(want?.n ?? 0); setItem('kanka-son-sunucu', id); };
 
   const groups = useMemo(() => {
@@ -178,18 +206,39 @@ export default function Sunucular() {
         </Pressable>
         <View style={{ width: 32, height: 2, borderRadius: 2, backgroundColor: C.lineStrong }} />
         <View {...pan.panHandlers} style={{ gap: 10 }}>
-          {list.map((s, i) => (
-            <View key={s.id}>
-              {drag && drag.to === i && drag.to < drag.from && <View style={{ position: 'absolute', top: -6, left: 16, right: 16, height: 3, borderRadius: 2, backgroundColor: C.accent }} />}
-              <ServerIcon s={s} active={s.id === server?.id} lifted={drag?.id === s.id} onPress={() => pick(s.id)} onLongPress={() => startDrag(s, i)} onPressOut={() => pressOut(s)} />
-              {drag && drag.to === i && drag.to > drag.from && <View style={{ position: 'absolute', bottom: -6, left: 16, right: 16, height: 3, borderRadius: 2, backgroundColor: C.accent }} />}
-              {drag?.id === s.id && (
-                <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 12, top: 0, width: 48, height: 48, borderRadius: 16, overflow: 'hidden', backgroundColor: C.field, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: dy }, { scale: 1.08 }], borderWidth: 2, borderColor: C.accent, zIndex: 10 }}>
-                  <SrvFace s={s} img={abs(s.iconImg)} />
-                </Animated.View>
-              )}
-            </View>
-          ))}
+          {units.map((u, i) => {
+            const key = unitKey(u), lifted = drag?.key === key;
+            const sv = u.f ? null : servers.find(x => x.id === u.id);
+            if (!u.f && !sv) return null;
+            return (
+              <View key={key} onLayout={e => { centers.current[i] = e.nativeEvent.layout.y + e.nativeEvent.layout.height / 2; }}>
+                {drag && drag.to === i && drag.to < drag.from && <View style={{ position: 'absolute', top: -6, left: 16, right: 16, height: 3, borderRadius: 2, backgroundColor: C.accent }} />}
+                {sv ? (
+                  <ServerIcon s={sv} active={sv.id === server?.id} lifted={lifted} onPress={() => pick(sv.id)} onLongPress={() => startDrag(key, i)} onPressOut={() => pressOut(key, () => setSrvMenu(sv))} />
+                ) : u.f && (
+                  <View style={{ width: 72, alignItems: 'center', opacity: lifted ? 0.3 : 1 }}>
+                    <View style={{ width: 62, alignItems: 'center', gap: 10, borderRadius: 18, paddingBottom: u.f.open ? 7 : 0, backgroundColor: u.f.open ? fCol(u.f) + '29' : 'transparent' }}>
+                      <View style={{ width: 72, alignItems: 'center' }}>
+                        {!u.f.open && u.f.ids.includes(server?.id || '') && <View style={{ position: 'absolute', left: 0, top: 10, width: 4, height: 28, borderTopRightRadius: 4, borderBottomRightRadius: 4, backgroundColor: C.ink }} />}
+                        <Pressable accessibilityRole="button" accessibilityLabel={`${folderName(u.f, servers)} klasörü, ${u.f.ids.length} sunucu`} accessibilityState={{ expanded: u.f.open }} accessibilityHint="Açıp kapatmak için dokun, seçenekler için basılı tut"
+                          onPress={() => toggleFolder(u.f!.id)} onLongPress={() => startDrag(key, i)} onPressOut={() => { const f = u.f!; pressOut(key, () => setFolderMenu(f)); }} delayLongPress={350}
+                          style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+                          {u.f.open ? <Icon name="folder" size={26} color={fCol(u.f)} stroke={2.2} /> : <FolderFace f={u.f} servers={servers} />}
+                        </Pressable>
+                      </View>
+                      {u.f.open && u.f.ids.map(id => { const m = servers.find(x => x.id === id); return m ? <ServerIcon key={id} s={m} active={m.id === server?.id} onPress={() => pick(m.id)} onLongPress={() => setSrvMenu(m)} onPressOut={() => {}} /> : null; })}
+                    </View>
+                  </View>
+                )}
+                {drag && drag.to === i && drag.to > drag.from && <View style={{ position: 'absolute', bottom: -6, left: 16, right: 16, height: 3, borderRadius: 2, backgroundColor: C.accent }} />}
+                {lifted && (
+                  <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 12, top: 0, width: 48, height: 48, borderRadius: 16, overflow: 'hidden', backgroundColor: C.field, alignItems: 'center', justifyContent: 'center', transform: [{ translateY: dy }, { scale: 1.08 }], borderWidth: 2, borderColor: C.accent, zIndex: 10 }}>
+                    {sv ? <SrvFace s={sv} img={abs(sv.iconImg)} /> : u.f && <FolderFace f={u.f} servers={servers} />}
+                  </Animated.View>
+                )}
+              </View>
+            );
+          })}
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Sunucu ekle" onPress={() => router.push('/sunucu-ekle' as any)} style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, backgroundColor: pressed ? C.accentSoft : C.field, alignItems: 'center', justifyContent: 'center' })}>
           <Icon name="plus" size={22} color={C.online} stroke={2.6} />
@@ -235,7 +284,10 @@ export default function Sunucular() {
           </>
         )}
       </View>
-      {srvMenu && <ServerMenu s={srvMenu} index={list.findIndex(x => x.id === srvMenu.id)} count={list.length} onClose={() => setSrvMenu(null)} onMove={to => moveSrv(srvMenu, to)} />}
+      {srvMenu && (() => { const mp = menuPos(srvMenu); return <ServerMenu s={srvMenu} index={mp.index} count={mp.count} folder={mp.inF ? folderName(mp.inF, servers) : null} onClose={() => setSrvMenu(null)} onMove={to => moveSrv(srvMenu, to)}
+        onFolder={() => { const sv = srvMenu; setSrvMenu(null); if (mp.inF) unfolder(sv); else setTimeout(() => setFolderPick(sv), 350); }} />; })()}
+      {folderPick && <FolderPick s={folderPick} units={units} servers={servers} onClose={() => setFolderPick(null)} />}
+      {folderMenu && <FolderMenu f={folderMenu} units={units} servers={servers} onClose={() => setFolderMenu(null)} />}
       {server && chMenu && <ChannelMenu s={server} c={chMenu} onClose={() => setChMenu(null)} onEdit={() => { const c = chMenu; setChMenu(null); setTimeout(() => setEditCh(c), 350); }} />}
       {server && catMenu && <CatMenu s={server} cat={catMenu} onClose={() => setCatMenu(null)}
         onEdit={() => { const k = catMenu; setCatMenu(null); setTimeout(() => setEditCat(k), 350); }}
@@ -248,7 +300,7 @@ export default function Sunucular() {
 }
 
 // ---- Basılı tutunca açılan menüler ----
-function ServerMenu({ s, index, count, onClose, onMove }: { s: Server; index: number; count: number; onClose: () => void; onMove: (to: number) => void }) {
+function ServerMenu({ s, index, count, folder, onClose, onMove, onFolder }: { s: Server; index: number; count: number; folder: string | null; onClose: () => void; onMove: (to: number) => void; onFolder: () => void }) {
   const leave = () => Alert.alert(`${s.name} sunucusundan ayrıl`, 'Davetle tekrar katılabilirsin.', [
     { text: 'Vazgeç', style: 'cancel' },
     { text: 'Ayrıl', style: 'destructive', onPress: async () => { const e = await act('leaveServer', s.id); if (e) Alert.alert('Ayrılamadın', e); else onClose(); } },
@@ -259,7 +311,8 @@ function ServerMenu({ s, index, count, onClose, onMove }: { s: Server; index: nu
       <View style={{ borderRadius: 14, backgroundColor: C.card, overflow: 'hidden' }}>
         <Row icon="up" title="Yukarı taşı" onPress={index > 0 ? () => onMove(index - 1) : undefined} />
         <Row icon="down" title="Aşağı taşı" onPress={index < count - 1 ? () => onMove(index + 1) : undefined} />
-        <Row icon="star" title="En üste taşı" onPress={index > 0 ? () => { onMove(0); onClose(); } : undefined} last />
+        <Row icon="star" title="En üste taşı" onPress={index > 0 ? () => { onMove(0); onClose(); } : undefined} />
+        <Row icon="folder" title={folder ? 'Klasörden çıkar' : 'Klasöre ekle'} sub={folder || undefined} onPress={onFolder} last />
       </View>
       <View style={{ borderRadius: 14, backgroundColor: C.card, overflow: 'hidden' }}>
         <Row icon="bell" title="Bildirimler" onPress={() => { onClose(); router.push({ pathname: '/bildirim-ayarlari', params: { sid: s.id } }); }} />
@@ -271,6 +324,57 @@ function ServerMenu({ s, index, count, onClose, onMove }: { s: Server; index: nu
   );
 }
 const getMe = () => getState().me;
+
+// Sunucuyu bir klasöre koy ya da başka bir sunucuyla yeni klasör aç
+function FolderPick({ s, units, servers, onClose }: { s: Server; units: Unit[]; servers: Server[]; onClose: () => void }) {
+  const folders = units.filter(u => u.f).map(u => u.f!), others = units.filter(u => !u.f && u.id !== s.id).map(u => servers.find(x => x.id === u.id)).filter(Boolean) as Server[];
+  const into = (fid: string) => { const u = unitsWithout(units, s.id).map(x => (x.f?.id === fid ? { f: { ...x.f, ids: [...x.f.ids, s.id] } } : x)); saveUnits(u); onClose(); };
+  const withOne = (o: Server) => { const u = unitsWithout(units, s.id), at = u.findIndex(x => x.id === o.id); u.splice(at, 1, { f: { id: newFolderId(), name: '', color: null, open: true, ids: [o.id, s.id] } }); saveUnits(u); onClose(); };
+  return (
+    <Sheet open onClose={onClose} title="Klasöre ekle">
+      {folders.length > 0 && (
+        <View style={{ borderRadius: 14, backgroundColor: C.card, overflow: 'hidden' }}>
+          {folders.map((f, k) => <Row key={f.id} icon="folder" iconColor={fCol(f)} title={folderName(f, servers)} sub={`${f.ids.length} sunucu`} onPress={() => into(f.id)} last={k === folders.length - 1} />)}
+        </View>
+      )}
+      {others.length > 0 && <T style={{ fontSize: 12.5, color: C.muted }}>Yeni klasör: {s.name} şununla birlikte</T>}
+      {others.length > 0 && (
+        <View style={{ borderRadius: 14, backgroundColor: C.card, overflow: 'hidden' }}>
+          {others.map((o, k) => <Row key={o.id} icon="plus" title={o.name} onPress={() => withOne(o)} last={k === others.length - 1} />)}
+        </View>
+      )}
+      {!folders.length && !others.length && <T style={{ color: C.muted }}>Klasöre koyacak başka sunucun yok.</T>}
+    </Sheet>
+  );
+}
+
+// Klasöre basılı tutunca: ad, renk, aç/kapat, dağıt
+function FolderMenu({ f, units, servers, onClose }: { f: Folder; units: Unit[]; servers: Server[]; onClose: () => void }) {
+  const [name, setName] = useState(f.name || '');
+  const [color, setColor] = useState<number | null>(f.color ?? null);
+  const put = (nf: Folder | null) => { const u: Unit[] = []; for (const x of units) { if (x.f?.id !== f.id) u.push(x); else if (nf) u.push({ f: nf }); else u.push(...x.f.ids.map(id => ({ id }))); } saveUnits(u); };
+  return (
+    <Sheet open onClose={onClose} title={folderName(f, servers)}>
+      <View style={{ gap: 8 }}>
+        <T style={{ fontSize: 12.5, color: C.muted, fontFamily: F.bold }}>KLASÖR ADI</T>
+        <TextInput value={name} onChangeText={setName} maxLength={32} placeholder={folderName({ ...f, name: '' }, servers)} placeholderTextColor={C.faint} accessibilityLabel="Klasör adı"
+          style={{ height: 46, borderRadius: 12, paddingHorizontal: 14, backgroundColor: C.field, color: C.ink, fontFamily: F.bold, fontSize: 15 }} />
+        <T style={{ fontSize: 12.5, color: C.muted, fontFamily: F.bold, marginTop: 4 }}>RENK</T>
+        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {FOLDER_COLORS.map((c, k) => (
+            <Pressable key={c} accessibilityRole="radio" accessibilityLabel={FOLDER_COLOR_AD[k]} accessibilityState={{ checked: color === k }} onPress={() => setColor(k)}
+              style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: c, borderWidth: 3, borderColor: color === k ? C.ink : 'transparent' }} />
+          ))}
+        </View>
+        <Button title="Kaydet" style={{ marginTop: 6 }} onPress={() => { put({ ...f, name: name.trim().slice(0, 32), color }); onClose(); }} />
+      </View>
+      <View style={{ borderRadius: 14, backgroundColor: C.card, overflow: 'hidden' }}>
+        <Row icon="folder" title={f.open ? 'Klasörü kapat' : 'Klasörü aç'} onPress={() => { put({ ...f, open: !f.open }); onClose(); }} />
+        <Row icon="trash" title="Klasörü dağıt" sub="Sunucular yerinde kalır" danger onPress={() => { put(null); onClose(); }} last />
+      </View>
+    </Sheet>
+  );
+}
 
 function ChannelMenu({ s, c, onClose, onEdit }: { s: Server; c: Channel; onClose: () => void; onEdit: () => void }) {
   const voice = c.type === 'voice' || c.type === 'stage';
