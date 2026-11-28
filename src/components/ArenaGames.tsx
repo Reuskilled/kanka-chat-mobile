@@ -1,6 +1,6 @@
 // Arena: sıra tabanlı oyunların telefondaki çizimi. Oyun durumu sunucuda; burada sadece görünüm ve hamle.
 import { useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import { C, F } from '@/lib/theme';
 import { displayName } from '@/lib/kanka';
 import { T, Button } from './ui';
@@ -174,4 +174,216 @@ export function Asmaca({ g, ps, me, move }: { g: G; ps: string[]; me: string; mo
       <T style={{ fontSize: 12, color: C.faint, textAlign: 'center' }}>Doğru harf: harf başına 10 puan. Kelimeyi bilen: 20 + açılmamış her harf için 5. Yanlış kelime: -5.</T>
     </View>
   );
+}
+
+// ---------- Satranç ----------
+const SC_G: Record<string, string> = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' };
+const SC_AD: Record<string, string> = { K: 'şah', Q: 'vezir', R: 'kale', B: 'fil', N: 'at', P: 'piyon' };
+const SC_VAL: Record<string, number> = { Q: 9, R: 5, B: 3, N: 3, P: 1 };
+const scSq = (s: number) => 'abcdefgh'[s % 8] + ((s >> 3) + 1);
+function Piece({ p, size }: { p: string; size: number }) {
+  const w = p[0] === 'w';
+  return <T style={{ fontSize: size * 0.8, lineHeight: size, color: w ? '#fff' : '#16161a', textShadowColor: w ? '#000' : 'rgba(255,255,255,0.3)', textShadowRadius: w ? 2 : 1, textShadowOffset: { width: 0, height: w ? 1 : 0.5 } }}>{SC_G[p[1]]}{'︎'}</T>;
+}
+const scMat = (g: G, c: 'w' | 'b') => (g.cap?.[c] || []).reduce((a: number, p: string) => a + (SC_VAL[p] || 0), 0);
+function ScWho({ g, c, me }: { g: G; c: 'w' | 'b'; me: string }) {
+  const n = c === 'w' ? g.white : g.black, d = scMat(g, c) - scMat(g, c === 'w' ? 'b' : 'w'), on = g.side === c;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 26 }}>
+      {on && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.accent }} />}
+      <T style={{ fontFamily: F.heavy, fontSize: 14 }}>{n === me ? 'Sen' : displayName(n)}</T>
+      <T style={{ color: C.muted, fontSize: 12.5 }}>{c === 'w' ? 'Beyaz' : 'Siyah'}</T>
+      <T style={{ fontSize: 15, color: C.ink, letterSpacing: -1 }}>{[...(g.cap?.[c] || [])].sort((a: string, b: string) => (SC_VAL[b] || 0) - (SC_VAL[a] || 0)).map((p: string) => SC_G[p] + '\uFE0E').join('')}</T>
+      {d > 0 && <T style={{ color: C.online, fontFamily: F.black, fontSize: 12 }}>+{d}</T>}
+    </View>
+  );
+}
+export function Satranc({ g, ps, me, move }: { g: G; ps: string[]; me: string; move: Move }) {
+  const { width } = useWindowDimensions();
+  const size = Math.min(width - 32, 520), cell = size / 8;
+  const [sel, setSel] = useState<number | null>(null);
+  const [promo, setPromo] = useState<{ f: number; t: number } | null>(null);
+  const [sure, setSure] = useState(false);
+  const my: 'w' | 'b' = g.my || 'w', flip = my === 'b', mine = g.turn === me && ps.includes(me);
+  const legal: Record<string, number[]> = g.legal || {};
+  const tg = sel != null ? legal[sel] || [] : [];
+  const tap = (s: number) => {
+    if (sel != null && tg.includes(s)) {
+      const p = g.b[sel];
+      if (p?.[1] === 'P' && (s >> 3 === 7 || s >> 3 === 0)) setPromo({ f: sel, t: s }); else move({ f: sel, t: s });
+      setSel(null); return;
+    }
+    setSel(legal[s] ? s : null);
+  };
+  const H: string[] = g.hist || [];
+  const ev = g.check >= 0 ? (mine ? 'Şahın tehdit altında!' : 'Şah!') : g.ev?.offer ? `${who(g.ev.offer, me)} beraberlik teklif etti` : g.ev?.declined ? `${who(g.ev.declined, me)} teklifi reddetti` : g.ev?.san ? `${who(g.ev.by, me)}: ${g.ev.san}` : '';
+  const offerIn = g.offer && g.offer !== me && ps.includes(me);
+  return (
+    <View style={{ gap: 10, alignItems: 'center' }}>
+      <ScWho g={g} me={me} c={flip ? 'w' : 'b'} />
+      <View accessibilityLabel="Satranç tahtası" style={{ width: size, height: size, borderRadius: 6, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' }}>
+        {Array.from({ length: 64 }, (_, k) => {
+          const row = k >> 3, col = k % 8, r = flip ? row : 7 - row, f = flip ? 7 - col : col, s = r * 8 + f, p = g.b[s];
+          const dark = (r + f) % 2 === 0, last = g.last && (s === g.last.f || s === g.last.t), isT = tg.includes(s);
+          return (
+            <Pressable key={s} onPress={() => tap(s)} disabled={!mine || (!legal[s] && !isT)}
+              accessibilityRole="button" accessibilityLabel={`${scSq(s)}${p ? ` ${p[0] === 'w' ? 'beyaz' : 'siyah'} ${SC_AD[p[1]]}` : ''}${isT ? ', gidilebilir' : ''}${s === sel ? ', seçili' : ''}`}
+              style={{ width: cell, height: cell, alignItems: 'center', justifyContent: 'center', backgroundColor: s === g.check ? '#e5484d' : s === sel ? '#6a8f3a' : last ? (dark ? '#aaa23a' : '#cdd26a') : dark ? '#b58863' : '#f0d9b5' }}>
+              {col === 0 && <T style={{ position: 'absolute', top: 1, left: 2, fontSize: 9, fontFamily: F.black, color: dark ? '#f0d9b5' : '#b58863' }}>{r + 1}</T>}
+              {row === 7 && <T style={{ position: 'absolute', bottom: 0, right: 3, fontSize: 9, fontFamily: F.black, color: dark ? '#f0d9b5' : '#b58863' }}>{'abcdefgh'[f]}</T>}
+              {!!p && <Piece p={p} size={cell} />}
+              {isT && <View style={p ? { position: 'absolute', inset: 2, borderRadius: cell, borderWidth: cell / 12, borderColor: 'rgba(20,85,30,0.55)' } : { position: 'absolute', width: cell * 0.3, height: cell * 0.3, borderRadius: cell, backgroundColor: 'rgba(20,85,30,0.5)' }} />}
+            </Pressable>
+          );
+        })}
+      </View>
+      <ScWho g={g} me={me} c={flip ? 'b' : 'w'} />
+      {!!ev && <T accessibilityLiveRegion="polite" style={{ color: g.check >= 0 ? '#f87171' : '#fde047', fontFamily: F.black, textAlign: 'center' }}>{ev}</T>}
+      {promo && (
+        <View style={{ gap: 8, alignItems: 'center' }}>
+          <T style={{ fontFamily: F.heavy }}>Piyon ne olsun?</T>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {['Q', 'R', 'B', 'N'].map(q => (
+              <Pressable key={q} accessibilityRole="button" accessibilityLabel={SC_AD[q]} onPress={() => { move({ ...promo, promo: q }); setPromo(null); }}
+                style={{ width: 58, height: 58, borderRadius: 12, backgroundColor: '#f0d9b5', alignItems: 'center', justifyContent: 'center' }}><Piece p={my + q} size={58} /></Pressable>
+            ))}
+          </View>
+          <Button kind="ghost" title="Vazgeç" style={{ height: 40, alignSelf: 'stretch' }} onPress={() => setPromo(null)} />
+        </View>
+      )}
+      {H.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ alignSelf: 'stretch' }} contentContainerStyle={{ gap: 10, paddingHorizontal: 4 }}>
+          {Array.from({ length: Math.ceil(H.length / 2) }, (_, i) => (
+            <T key={i} style={{ fontSize: 13, color: C.muted }}>{i + 1}. <T style={{ color: C.ink, fontFamily: F.bold }}>{H[i * 2]} {H[i * 2 + 1] || ''}</T></T>
+          ))}
+        </ScrollView>
+      )}
+      {ps.includes(me) && (offerIn ? (
+        <View style={{ flexDirection: 'row', gap: 8, alignSelf: 'stretch' }}>
+          <Button title="Beraberliği kabul et" style={{ flex: 1, height: 46 }} onPress={() => move({ draw: 'accept' })} />
+          <Button kind="ghost" title="Reddet" style={{ flex: 1, height: 46 }} onPress={() => move({ draw: 'decline' })} />
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', gap: 8, alignSelf: 'stretch' }}>
+          <Button kind="ghost" title={g.offer ? 'Teklif gönderildi' : 'Beraberlik teklif et'} disabled={!!g.offer} style={{ flex: 1, height: 46 }} onPress={() => move({ draw: 'offer' })} />
+          <Button kind="danger" title={sure ? 'Emin misin?' : 'Pes et'} style={{ flex: 1, height: 46 }} onPress={() => { if (!sure) { setSure(true); setTimeout(() => setSure(false), 3000); } else move({ resign: true }); }} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// ---------- Okey ----------
+type Tile = { id: number; c?: number; n?: number; f?: 1 };
+const OK_TILE_COL = ['#c48700', '#1d5fd1', '#1b1b1f', '#d42a2a'], OK_RENK = ['Sarı', 'Mavi', 'Siyah', 'Kırmızı'];
+function OkTile({ t, okey, w = 40, sel, onPress }: { t?: Tile | null; okey?: { c: number; n: number }; w?: number; sel?: boolean; onPress?: () => void }) {
+  const h = Math.round(w * 1.42);
+  if (!t) return <View style={{ width: w, height: h, borderRadius: 7, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.25)' }} />;
+  const joker = !t.f && okey && t.c === okey.c && t.n === okey.n;
+  const label = t.f ? 'sahte okey' : `${OK_RENK[t.c!].toLocaleLowerCase('tr')} ${t.n}${joker ? ', okey' : ''}`;
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : 'image'} accessibilityLabel={label} accessibilityState={{ selected: !!sel }}
+      style={{ width: w, height: h, borderRadius: 7, backgroundColor: '#f8f2e2', alignItems: 'center', paddingTop: w * 0.1, borderBottomWidth: 3, borderBottomColor: '#c9bd9c', borderWidth: sel ? 2.5 : 0, borderColor: C.accent, transform: [{ translateY: sel ? -8 : 0 }] }}>
+      {t.f ? <T style={{ color: '#1f8a4c', fontSize: w * 0.6, lineHeight: w * 0.9 }}>♣{'︎'}</T> : (
+        <>
+          <T style={{ color: OK_TILE_COL[t.c!], fontFamily: F.black, fontSize: w * 0.52, lineHeight: w * 0.6 }}>{t.n}</T>
+          <View style={{ width: w * 0.2, height: w * 0.2, borderRadius: w, backgroundColor: OK_TILE_COL[t.c!], marginTop: w * 0.08 }} />
+          {joker && <T style={{ position: 'absolute', right: 2, bottom: 0, color: '#1f8a4c', fontSize: w * 0.26 }}>★</T>}
+        </>
+      )}
+    </Pressable>
+  );
+}
+export function Okey({ g, ps, me, move }: { g: G; ps: string[]; me: string; move: Move }) {
+  const { width } = useWindowDimensions();
+  const [order, setOrder] = useState<number[]>([]);
+  const [sel, setSel] = useState<number | null>(null);
+  const hand: Tile[] = g.hand || [];
+  const ids = hand.map(t => t.id).join(',');
+  const [synced, setSynced] = useState('');
+  if (synced !== ids) { // eldeki taşlar değişti: sırayı koru, yenileri sona ekle, ilk elde seri diz
+    setSynced(ids);
+    const have = new Set(hand.map(t => t.id));
+    const next = order.filter(id => have.has(id));
+    for (const t of hand) if (!next.includes(t.id)) next.push(t.id);
+    setOrder(order.length ? next : sortTiles(hand, g.okey, 'seri'));
+    if (sel != null && !have.has(sel)) setSel(null);
+  }
+  const by = Object.fromEntries(hand.map(t => [t.id, t]));
+  const mine = g.turn === me && !!g.hand, draw = mine && g.phase === 'draw', disc = mine && g.phase === 'discard';
+  const cols = Math.max(7, Math.ceil(order.length / 2)), tw = Math.min(46, Math.floor((width - 56) / cols) - 4);
+  const lp = g.left ? g.disc?.[g.left] : null;
+  const shift = (d: number) => { if (sel == null) return; const i = order.indexOf(sel), j = i + d; if (j < 0 || j >= order.length) return; const o = [...order]; [o[i], o[j]] = [o[j], o[i]]; setOrder(o); };
+  const ev = g.ev ? (g.ev.left ? `${who(g.ev.left, me)} oyundan ayrıldı` : g.ev.drew ? `${who(g.ev.by, me)} ortadan çekti` : g.ev.took ? `${who(g.ev.by, me)} soldan aldı` : g.ev.threw ? `${who(g.ev.by, me)} taş attı` : '') : '';
+  return (
+    <View style={{ gap: 12 }}>
+      <Seats ps={ps} me={me} turn={g.turn} extra={p => `${g.counts?.[p] ?? 0} taş`} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+        {ps.filter(p => p !== me && p !== g.left).map(p => (
+          <View key={p} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 10, padding: 4, borderRadius: 10, backgroundColor: C.card }}>
+            <T style={{ fontSize: 12, color: C.muted, fontFamily: F.bold }}>{displayName(p)} attı</T><OkTile t={g.disc?.[p]?.top} okey={g.okey} w={22} />
+          </View>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'flex-end', paddingVertical: 12, borderRadius: 20, backgroundColor: '#14492f' }}>
+        {!!g.hand && (
+          <View style={{ alignItems: 'center', gap: 4 }}>
+            <OkTile t={lp?.top} okey={g.okey} w={40} onPress={draw && lp?.top ? () => move({ draw: 'left' }) : undefined} sel={draw && !!lp?.top} />
+            <T style={{ fontSize: 11, color: '#bbf7d0' }}>{g.left ? `${displayName(g.left)}${lp?.top ? ' attı' : ''}` : 'Sol'}</T>
+          </View>
+        )}
+        <View style={{ alignItems: 'center', gap: 4 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Ortadan taş çek, ${g.deck} taş kaldı`} disabled={!draw || !g.deck} onPress={() => move({ draw: 'deck' })}
+            style={{ width: 40, height: 57, borderRadius: 7, backgroundColor: '#1f8a55', borderWidth: draw ? 2.5 : 0, borderColor: C.accent, transform: [{ translateY: draw ? -6 : 0 }] }} />
+          <T style={{ fontSize: 11, color: '#bbf7d0' }}>{g.deck} taş</T>
+        </View>
+        <View style={{ alignItems: 'center', gap: 4 }}>
+          <OkTile t={g.gost} w={40} />
+          <T style={{ fontSize: 11, color: '#bbf7d0' }}>Okey: {OK_RENK[g.okey.c]} {g.okey.n}</T>
+        </View>
+        {!!g.hand && (
+          <View style={{ alignItems: 'center', gap: 4 }}>
+            <OkTile t={g.disc?.[me]?.top} okey={g.okey} w={40} />
+            <T style={{ fontSize: 11, color: '#bbf7d0' }}>Attığın</T>
+          </View>
+        )}
+      </View>
+      {!!ev && <T accessibilityLiveRegion="polite" style={{ color: '#fde047', fontFamily: F.bold, textAlign: 'center' }}>{ev}</T>}
+      {g.win && (
+        <View style={{ alignItems: 'center', gap: 6 }}>
+          <T style={{ fontFamily: F.heavy }}>{who(g.win.by, me)} bitirdi</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 3, justifyContent: 'center' }}>{g.win.hand.map((t: Tile) => <OkTile key={t.id} t={t} okey={g.okey} w={24} />)}</View>
+        </View>
+      )}
+      <T accessibilityLiveRegion="polite" style={{ textAlign: 'center', fontFamily: F.black, fontSize: 15, color: mine ? C.accent : C.muted }}>
+        {draw ? 'Ortadan çek ya da soldakini al' : disc ? (sel == null ? 'Atacağın taşı seç' : 'Taşı at ya da elini bitir') : g.turn ? `${displayName(g.turn)} oynuyor…` : ''}
+      </T>
+      {!!g.hand && (
+        <View style={{ alignSelf: 'center', width: cols * (tw + 4) + 20, flexDirection: 'row', flexWrap: 'wrap', gap: 4, rowGap: 10, padding: 10, paddingTop: 14, borderRadius: 12, backgroundColor: '#8f5f31', borderBottomWidth: 6, borderBottomColor: '#5e3c1d' }}>
+          {order.map(id => by[id] && <OkTile key={id} t={by[id]} okey={g.okey} w={tw} sel={sel === id} onPress={() => setSel(sel === id ? null : id)} />)}
+        </View>
+      )}
+      {!!g.hand && (
+        <>
+          {disc && (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button title="Taşı at" disabled={sel == null} style={{ flex: 1, height: 46 }} onPress={() => { move({ discard: sel }); setSel(null); }} />
+              <Button kind="ghost" title="Bitir" disabled={sel == null} style={{ flex: 1, height: 46 }} onPress={() => move({ finish: sel })} />
+            </View>
+          )}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button kind="ghost" title="◀" disabled={sel == null} style={{ width: 52, height: 42 }} onPress={() => shift(-1)} />
+            <Button kind="ghost" title="Seri diz" style={{ flex: 1, height: 42 }} onPress={() => setOrder(sortTiles(hand, g.okey, 'seri'))} />
+            <Button kind="ghost" title="Çift diz" style={{ flex: 1, height: 42 }} onPress={() => setOrder(sortTiles(hand, g.okey, 'cift'))} />
+            <Button kind="ghost" title="▶" disabled={sel == null} style={{ width: 52, height: 42 }} onPress={() => shift(1)} />
+          </View>
+        </>
+      )}
+      {!g.hand && <T style={{ textAlign: 'center', color: C.muted }}>İzliyorsun</T>}
+    </View>
+  );
+}
+function sortTiles(hand: Tile[], okey: { c: number; n: number }, how: 'seri' | 'cift') {
+  const v = (t: Tile) => (t.f ? okey : { c: t.c!, n: t.n! }), J = (t: Tile) => (!t.f && t.c === okey.c && t.n === okey.n ? 1 : 0);
+  return [...hand].sort((A, B) => { if (J(A) !== J(B)) return J(A) - J(B); const x = v(A), y = v(B); return how === 'seri' ? x.c - y.c || x.n - y.n : x.n - y.n || x.c - y.c; }).map(t => t.id);
 }
