@@ -7,13 +7,15 @@ import { C, F } from '@/lib/theme';
 import { Screen, Section, Row, Chips, Empty } from '@/components/AdminUI';
 import { T, Button } from '@/components/ui';
 import { Avatar } from '@/components/Avatar';
-import { Pisti, Kart, Asmaca } from '@/components/ArenaGames';
+import { Pisti, Kart, Asmaca, Satranc, Okey } from '@/components/ArenaGames';
 
 // Sitedekiyle aynı oyunlar. Gerçek zamanlı olanlar (çizim + fizik) telefonda henüz oynanmıyor: lobide görünür, webden oynanır.
 const GAMES: Record<string, { e: string; ad: string; d: string; n: string; mobile: boolean }> = {
   pisti: { e: '🃏', ad: 'Pişti', d: 'Klasik Pişti. Tek kartı aynısıyla al: Pişti!', n: '2 kişi', mobile: true },
   kart: { e: '🌈', ad: 'Kanka Kart', d: 'Renk ya da sayı eşle, elindeki kartları ilk bitiren kazanır.', n: '2-6 kişi', mobile: true },
   asmaca: { e: '🔤', ad: 'Harf Tahmin', d: 'Sırayla harf söyle, kelimeyi bil, puanları topla.', n: '2-8 kişi', mobile: true },
+  satranc: { e: '♟️', ad: 'Satranç', d: 'Klasik satranç. Şah mat eden kazanır.', n: '2 kişi', mobile: true },
+  okey: { e: '🀄', ad: 'Okey', d: 'Taşları diz, seri ya da çifte ile elini ilk bitir.', n: '2-4 kişi', mobile: true },
   bilardo: { e: '🎱', ad: 'Bilardo', d: '8 top. Kendi grubunu sok, en son 8 numarayı.', n: '2 kişi', mobile: false },
   dart: { e: '🎯', ad: 'Dart', d: '301\'den sıfıra ilk inen kazanır.', n: '2-4 kişi', mobile: false },
   bilek: { e: '💪', ad: 'Bilek Güreşi', d: 'Güç topla, tam zamanında bas.', n: '2 kişi', mobile: false },
@@ -102,6 +104,8 @@ export default function Arena() {
             {L.game === 'pisti' ? <Pisti g={L.g} ps={ps} me={me} move={move} />
               : L.game === 'kart' ? <Kart g={L.g} ps={ps} me={me} move={move} />
                 : L.game === 'asmaca' ? <Asmaca g={L.g} ps={ps} me={me} move={move} />
+                  : L.game === 'satranc' ? <Satranc g={L.g} ps={ps} me={me} move={move} />
+                    : L.game === 'okey' ? <Okey g={L.g} ps={ps} me={me} move={move} />
                   : <Empty text="Bu oyun şimdilik webden ve masaüstünden oynanıyor. Bitince sonucu burada görürsün." />}
             {inIt && <Button kind="danger" title="Oyundan çekil" onPress={async () => { await call('arenaLeave', { id: L.id }); }} />}
           </>
