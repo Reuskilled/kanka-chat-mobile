@@ -8,7 +8,8 @@ import { C, F } from '@/lib/theme';
 import { abs } from '@/lib/config';
 import { Image } from 'expo-image';
 import { Screen, Section, Row, Sheet, ToggleRow, Chips } from '@/components/AdminUI';
-import { T } from '@/components/ui';
+import { T, Button } from '@/components/ui';
+import { getZil, preview, setZil, ZIL, type ZilId } from '@/lib/sounds';
 
 type Lvl = 'all' | 'mentions' | 'none';
 const LVL: [Lvl, string][] = [['all', 'Tüm mesajlar'], ['mentions', 'Sadece etiketler'], ['none', 'Hiçbiri']];
@@ -28,6 +29,7 @@ export default function BildirimAyarlari() {
   const { sid } = useLocalSearchParams<{ sid?: string }>();
   const prefs = useKanka(s => s.prefs), servers = useKanka(s => s.servers);
   const [open, setOpen] = useState<string | null>(sid || null);
+  const [zil, setZilS] = useState<ZilId>(getZil());
   const save = async (f: (p: Prefs) => Prefs) => { const e = await savePrefs(f); if (e) Alert.alert('Kaydedilemedi', e); };
   const on = prefs?.notif !== false;
   const list = servers;
@@ -36,6 +38,12 @@ export default function BildirimAyarlari() {
     <Screen title="Bildirimler">
       <Section hint="Kapatırsan telefonuna hiçbir mesaj bildirimi gelmez (aramalar yine çalar).">
         <ToggleRow title="Mesaj bildirimleri" value={on} onChange={v => save(p => ({ ...p, notif: v }))} last />
+      </Section>
+      <Section title="Zil sesi" hint="Seçince çalar. Gelen aramada bu melodi çalar, ararken de karşı taraf açana kadar buna uygun bekleme sesi duyarsın. Rahatsız etmeyin modundayken sadece titrer.">
+        <View style={{ padding: 12, gap: 10 }}>
+          <Chips value={zil} options={(Object.keys(ZIL) as ZilId[]).map(k => [k, ZIL[k].ad] as [ZilId, string])} onChange={z => { setZilS(z); setZil(z); preview('ring', z); }} />
+          <Button title="Bekleme sesini dinle" kind="ghost" onPress={() => preview('out', zil)} style={{ height: 40 }} />
+        </View>
       </Section>
       <Section title="Sunucular" hint="Varsayılan: sadece seni etiketleyen ya da yanıtlayan mesajlar.">
         {list.map((s, i) => (
