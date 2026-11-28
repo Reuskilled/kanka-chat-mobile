@@ -3,6 +3,7 @@
 // Bağlantı kurma "kibar/kaba" kuralıyla (perfect negotiation): iki taraf aynı anda teklif yaparsa kimliği küçük olan geri çekilir.
 import { Alert, AppState, Vibration } from 'react-native';
 import { createAudioPlayer } from 'expo-audio';
+import { loopOn, loopStart, loopStop, playSound } from './sounds';
 import { abs } from './config';
 import { ask, fire, getState, type State, onSocket, setVoice, socketId, findChannel, displayName, dmPeers, afterAuth } from './kanka';
 import { router } from 'expo-router';
@@ -92,6 +93,7 @@ function sendMedia() {
   fire('media', { cam: videoKind === 'cam', screen: videoKind === 'screen', streamId: videoStream?.id || null, viewers: watchers.size, q: videoKind === 'screen' ? '720p30' : null, audio: false });
 }
 export function stopVideo(silent = false) {
+  if (videoStream && !silent) playSound(videoKind === 'screen' ? 'liveEnd' : 'camOff');
   videoStream?.getTracks().forEach((t: any) => t.stop());
   videoStream = null; videoKind = null; watchers.clear();
   for (const pc of Object.values(peers)) pc._vsender?.replaceTrack(null).catch(() => {});
@@ -108,7 +110,7 @@ export async function toggleCam(): Promise<{ error?: string }> {
   if (videoStream) stopVideo(true);
   videoStream = s; videoKind = 'cam';
   s.getVideoTracks()[0].onended = () => { if (videoStream === s) stopVideo(); };
-  setVoice({ myCam: true, myScreen: false, camFront: true });
+  setVoice({ myCam: true, myScreen: false, camFront: true }); playSound('camOn');
   feedAll(); sendMedia(); bump();
   return {};
 }
@@ -129,7 +131,7 @@ export async function toggleScreen(): Promise<{ error?: string }> {
   if (videoStream) stopVideo(true);
   videoStream = s; videoKind = 'screen'; watchers.clear();
   s.getVideoTracks()[0].onended = () => { if (videoStream === s) stopVideo(); };
-  setVoice({ myScreen: true, myCam: false });
+  setVoice({ myScreen: true, myCam: false }); playSound('live');
   feedAll(); sendMedia(); bump();
   return {};
 }
@@ -199,13 +201,15 @@ export async function joinVoice(ch: string): Promise<{ error?: string }> {
     setVoice({ vMedia: vm });
     if (ch.startsWith('call:')) { const live = Object.entries(vm).find(([, m]) => m.screen); if (live) watchStream(live[0]); }
     speakT = setInterval(speakTick, 450);
+    if (!ch.startsWith('call:')) playSound('join');
     bgStart(voiceTitle(ch));
     return {};
   } finally { joining = false; setVoice({ vConnecting: false }); }
 }
 
 export async function leaveVoice(notify = true) {
-  const ch = st().myVoice;
+  const ch = st().myVoice; loopStop('out');
+  if (ch) playSound(ch.startsWith('call:') ? 'callEnd' : 'leave');
   if (speakT) { clearInterval(speakT); speakT = null; }
   if (videoStream) stopVideo(true);
   for (const sid of Object.keys(peers)) closePeer(sid);
@@ -223,8 +227,8 @@ function applyMute() {
   for (const pc of Object.values(peers)) pc.getReceivers?.().forEach((r: any) => { if (r.track?.kind === 'audio') r.track.enabled = !deaf; });
   if (st().myVoice) fire('vflags', { m: muted || deaf || isListener(), d: deaf });
 }
-export function toggleMute() { if (isListener()) { setVoice({ vToast: 'Sahnede dinleyicisin. Konuşmak için söz iste.' }); return; } const m = !st().muted; setVoice({ muted: m, ...(m ? {} : { deaf: false }) }); applyMute(); }
-export function toggleDeaf() { const d = !st().deaf; setVoice({ deaf: d }); applyMute(); }
+export function toggleMute() { if (isListener()) { setVoice({ vToast: 'Sahnede dinleyicisin. Konuşmak için söz iste.' }); return; } const m = !st().muted; setVoice({ muted: m, ...(m ? {} : { deaf: false }) }); applyMute(); playSound(m ? 'mute' : 'unmute'); }
+export function toggleDeaf() { const d = !st().deaf; setVoice({ deaf: d }); applyMute(); playSound(d ? 'deafen' : 'undeafen'); }
 export function toggleSpeaker() { const s = !st().speaker; setVoice({ speaker: s }); setSpeaker(s); }
 
 // ---- Aramalar ----
@@ -242,17 +246,18 @@ export async function startCall(chatId: string, video = false) {
   if (r.error) return r;
   setVoice({ outgoing: chatId });
   if (video) await toggleCam();
-  fire('ring', { chId: chatId, video });
+  fire('ring', { chId: chatId, video }); loopStart('out');
   setTimeout(() => { // 35 sn cevap yoksa (kimse gelmediyse) aramayı bitir
     if (st().outgoing === chatId && st().myVoice === 'call:' + chatId && !Object.keys(peers).length) { fire('ringCancel', chatId); leaveVoice(); }
   }, 35000);
   return {};
 }
 let ringT: ReturnType<typeof setTimeout> | null = null;
-function stopRing() { Vibration.cancel(); if (ringT) clearTimeout(ringT); ringT = null; setVoice({ ringing: null }); }
+function stopRing() { Vibration.cancel(); loopStop('ring'); if (ringT) clearTimeout(ringT); ringT = null; setVoice({ ringing: null }); }
 export async function acceptCall(withVideo?: boolean) {
   const r = st().ringing; stopRing(); if (!r) return {};
   const j = await joinVoice(r.callId);
+  if (!j.error) playSound('callOk');
   if (!j.error && (withVideo ?? r.video)) await toggleCam();
   return j;
 }
@@ -262,11 +267,14 @@ export function declineCall() { const r = st().ringing; if (r) fire('callDecline
 let wired = false;
 export function wireVoice() {
   if (wired) return; wired = true;
-  onSocket('voiceJoined', ({ sid, name }: { sid: string; name: string }) => { peerNames[sid] = name; if (st().outgoing) setVoice({ outgoing: null }); syncPeers(); sendMedia(); });
+  onSocket('voiceJoined', ({ sid, name }: { sid: string; name: string }) => { peerNames[sid] = name;
+    if (st().myVoice?.startsWith('call:')) { const first = loopOn('out'); loopStop('out'); playSound(first ? 'callOk' : 'join'); } else playSound('join');
+    if (st().outgoing) setVoice({ outgoing: null }); syncPeers(); sendMedia(); });
   onSocket('media', ({ sid, name, cam, screen }: { sid: string; name: string; cam?: boolean; screen?: boolean }) => {
     if (!st().myVoice) return;
     const was = st().vMedia[sid]?.screen;
     peerNames[sid] = name;
+    if (screen && !was) playSound('live'); else if (!screen && was) playSound('liveEnd');
     setVoice({ vMedia: { ...st().vMedia, [sid]: { name, cam: !!cam, screen: !!screen } }, ...(!screen && st().vWatch === sid ? { vWatch: null } : {}) });
     // Aramada karşı taraf ekran paylaşınca doğrudan izle (odalarda isteyen "İzle"ye dokunur)
     if (screen && !was && st().myVoice?.startsWith('call:') && videoKind !== 'screen' && st().vWatch !== sid) watchStream(sid);
@@ -304,7 +312,7 @@ export function wireVoice() {
       }
     } catch (e) { console.warn('ses bağlantısı', e); }
   });
-  onSocket('voiceLeft', (sid: string) => { closePeer(sid); });
+  onSocket('voiceLeft', (sid: string) => { closePeer(sid); playSound(st().myVoice?.startsWith('call:') && !Object.keys(peers).length ? 'callEnd' : 'leave'); });
   onSocket('stage', ({ ch, speakers, hands }: { ch: string; speakers: string[]; hands: string[] }) => {
     if (st().myVoice !== ch) return;
     const me = st().me || '', was = !!st().vStage?.speakers.includes(me), now = speakers.includes(me);
@@ -325,10 +333,11 @@ export function wireVoice() {
     if (st().myVoice === r.callId) return;
     setVoice({ ringing: r });
     Vibration.vibrate([0, 700, 500, 700, 500], true);
+    if (getState().presence[getState().me || ''] !== 'dnd') loopStart('ring'); // rahatsız etmeyin: sadece titrer
     if (ringT) clearTimeout(ringT); ringT = setTimeout(stopRing, 32000);
   });
   onSocket('ringCancel', ({ chatId }: { chatId: string }) => { if (st().ringing?.chatId === chatId) stopRing(); });
-  onSocket('callDecline', ({ chatId }: { chatId: string }) => { if (st().outgoing === chatId && chatId.startsWith('dm:')) leaveVoice(); });
+  onSocket('callDecline', ({ chatId }: { chatId: string }) => { if (st().outgoing === chatId) loopStop('out'); if (st().outgoing === chatId && chatId.startsWith('dm:')) leaveVoice(); });
   // Bağlantı koptu ve geri geldiyse sunucu bizi odadan çıkarmıştır: aynı odaya yeniden gir
   afterAuth.push(() => {
     const ch = st().myVoice; if (!ch || joining) return;
