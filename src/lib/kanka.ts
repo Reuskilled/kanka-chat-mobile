@@ -5,7 +5,7 @@ import { AppState, Platform } from 'react-native';
 import { io, Socket } from 'socket.io-client';
 import { SERVER, PROTOCOL, APP_VERSION } from './config';
 import { getItem, setItem, deviceId } from './storage';
-import type { SiteWarn, AppCmd, AppForm, Dm, LoginResult, Msg, Prefs, Server, User } from './types';
+import type { SiteWarn, AppCmd, AppForm, Dm, Folder, LoginResult, Msg, Prefs, Server, User } from './types';
 import { createE2E, rnd, b64, type Inner } from './e2e';
 import { gcm } from '@noble/ciphers/aes.js';
 import { readBytes } from './files';
@@ -438,6 +438,27 @@ export function orderServers(list: Server[], order?: string[]) {
   return list.map((s, i) => [s, i] as const).sort((a, b) => pos(a[0].id) - pos(b[0].id) || a[1] - b[1]).map(x => x[0]);
 }
 export const setServerOrder = (ids: string[]) => savePrefs(p => ({ ...p, order: ids }));
+// ---- Sunucu klasörleri (webdekiyle aynı veri) ----
+// Liste "birim"lerden oluşur: tek sunucu ya da klasör. Düz sıra (order) klasör üyelerini yan yana tutar; 2'den az sunucusu kalan klasör dağılır.
+export const FOLDER_COLORS = ['#7c5cff', '#4aa8ff', '#2fbf71', '#c8ef00', '#f5a524', '#ef4444', '#ec4899', '#94a3b8'];
+export const FOLDER_COLOR_AD = ['Mor', 'Mavi', 'Yeşil', 'Neon', 'Turuncu', 'Kırmızı', 'Pembe', 'Gri'];
+export type Unit = { id: string; f?: undefined } | { f: Folder; id?: undefined };
+export function railUnits(list: Server[], prefs?: Prefs | null): Unit[] {
+  const have = new Set(list.map(s => s.id)), used = new Set<string>(), of: Record<string, Folder> = {};
+  const folders = (prefs?.folders || []).map(f => ({ ...f, ids: (f.ids || []).filter(id => have.has(id) && !used.has(id) && !!used.add(id)) })).filter(f => f.ids.length >= 2);
+  folders.forEach(f => f.ids.forEach(id => { of[id] = f; }));
+  const units: Unit[] = [], done = new Set<string>();
+  for (const s of orderServers(list, prefs?.order)) { const f = of[s.id]; if (!f) units.push({ id: s.id }); else if (!done.has(f.id)) { done.add(f.id); units.push({ f }); } }
+  return units;
+}
+export function saveUnits(units: Unit[]) {
+  const folders: Folder[] = [], order: string[] = [];
+  for (const u of units) { if (!u.f) { order.push(u.id); continue; } order.push(...u.f.ids); if (u.f.ids.length >= 2) folders.push({ id: u.f.id, name: u.f.name || '', color: u.f.color ?? null, open: !!u.f.open, ids: u.f.ids }); }
+  return savePrefs(p => ({ ...p, order, folders }));
+}
+export const unitsWithout = (units: Unit[], sid: string): Unit[] => units.filter(u => u.id !== sid).map(u => (u.f && u.f.ids.includes(sid) ? { f: { ...u.f, ids: u.f.ids.filter(x => x !== sid) } } : u));
+export const newFolderId = () => Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+export const folderName = (f: Folder, list: Server[]) => f.name || f.ids.map(id => list.find(s => s.id === id)?.name).filter(Boolean).slice(0, 3).join(', ') || 'Klasör';
 
 // ---- Geliştirici botları ----
 export async function appComp(chId: string, msgId: string, cid: string, values?: string[]) {

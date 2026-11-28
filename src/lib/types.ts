@@ -157,4 +157,5 @@ export type LoginResult = {
 };
 
 // Hesapta saklanan tercihler (her cihazda aynı). Sunucuya gönderirken hepsi birlikte gider, yoksa eksik alanlar silinir.
-export type Prefs = { notif?: boolean; muted?: string[]; ch?: Record<string, 'all' | 'none'>; srv?: Record<string, { lvl?: string; ev?: number; rol?: number }>; order?: string[]; muteUntil?: Record<string, number>; emoji?: unknown };
+export type Folder = { id: string; name: string; color: number | null; open: boolean; ids: string[] };
+export type Prefs = { notif?: boolean; muted?: string[]; ch?: Record<string, 'all' | 'none'>; srv?: Record<string, { lvl?: string; ev?: number; rol?: number }>; order?: string[]; folders?: Folder[]; muteUntil?: Record<string, number>; emoji?: unknown };
