@@ -21,6 +21,11 @@ const REC_MAX = 300;
 const extOf = (mime: string) => (mime.split('/')[1] || 'bin').replace('jpeg', 'jpg');
 
 // Mesaj yazma alanı: metin + fotoğraf/dosya ekleme (en çok 10), gönderirken yükleme göstergesi
+// iPhone: seçim penceresi, kapanmakta olan menünün üstüne açılamıyor (hiçbir şey olmuyordu); önce kapanmasını bekle
+const sheetGone = () => new Promise<void>(r => setTimeout(r, Platform.OS === 'ios' ? 450 : 0));
+// iPhone fotoğrafları sıkıştırılınca JPEG olur ama adı .HEIC kalır
+const fixExt = (name?: string | null, mime?: string | null) => (name && mime === 'image/jpeg' ? name.replace(/\.(heic|heif)$/i, '.jpg') : name);
+
 export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secure, cmds, onCmd, extras, initial }: {
   initial?: { text: string; atts: Att[] } | null;
   placeholder: string; bottom: number; secure?: boolean; cmds?: AppCmd[]; onCmd?: (c: AppCmd) => void; extras?: { t: string; ic: string; on: (text: string) => void; takesText?: boolean }[];
@@ -39,20 +44,20 @@ export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secur
     setAtts(a => [...a, ...ok].slice(0, 10));
   };
   const pickPhotos = async () => {
-    setSheet(false);
+    setSheet(false); await sheetGone();
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], allowsMultipleSelection: true, selectionLimit: 10, quality: 0.85 });
     if (r.canceled) return;
-    add(r.assets.map((a, i) => ({ uri: a.uri, name: a.fileName || `foto-${Date.now()}-${i}.${extOf(a.mimeType || 'image/jpeg')}`, type: a.mimeType || (a.type === 'video' ? 'video/mp4' : 'image/jpeg'), size: a.fileSize })));
+    add(r.assets.map((a, i) => ({ uri: a.uri, name: fixExt(a.fileName, a.mimeType) || `foto-${Date.now()}-${i}.${extOf(a.mimeType || 'image/jpeg')}`, type: a.mimeType || (a.type === 'video' ? 'video/mp4' : 'image/jpeg'), size: a.fileSize })));
   };
   const takePhoto = async () => {
-    setSheet(false);
+    setSheet(false); await sheetGone();
     const perm = await ImagePicker.requestCameraPermissionsAsync(); if (!perm.granted) return setWarn('Kamera izni verilmedi.');
     const r = await ImagePicker.launchCameraAsync({ quality: 0.85 });
     if (r.canceled) return;
     const a = r.assets[0]; add([{ uri: a.uri, name: `kamera-${Date.now()}.jpg`, type: a.mimeType || 'image/jpeg', size: a.fileSize }]);
   };
   const pickFile = async () => {
-    setSheet(false);
+    setSheet(false); await sheetGone();
     const r = await DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true });
     if (r.canceled) return;
     add(r.assets.map(a => ({ uri: a.uri, name: a.name, type: a.mimeType || 'application/octet-stream', size: a.size })));

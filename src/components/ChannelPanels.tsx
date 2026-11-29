@@ -236,7 +236,7 @@ export function FollowSheet({ s, c, open, onClose }: { s: Server; c: { id: strin
     const r = await ask<{ ok?: boolean; error?: string }>('newsFollow', { srcId: c.id, dstId: room.id, off });
     setBusy(false);
     if (r?.error) return Alert.alert('Olmadı', r.error);
-    onClose(); Alert.alert(off ? 'Takip bırakıldı' : 'Takip ediliyor 📢', off ? '' : `Yeni duyurular #${room.name} odasına da düşecek.`);
+    onClose(); setTimeout(() => Alert.alert(off ? 'Takip bırakıldı' : 'Takip ediliyor 📢', off ? '' : `Yeni duyurular #${room.name} odasına da düşecek.`), Platform.OS === 'ios' ? 450 : 0);
   };
   return (
     <Sheet open={open} onClose={onClose} title="Duyuruları takip et">
