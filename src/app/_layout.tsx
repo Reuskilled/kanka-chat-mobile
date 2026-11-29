@@ -12,6 +12,7 @@ import { listenPush, setupPush } from '@/lib/push';
 import { wireVoice } from '@/lib/voice';
 import { wireSpark } from '@/lib/sparkSync';
 import { CountOverlay, IncomingCall } from '@/components/VoiceUI';
+import { InstrHost } from '@/components/InstrHost';
 import { UserSheet } from '@/components/UserSheet';
 import { AppFormSheet } from '@/components/BotParts';
 import { LockScreen } from '@/components/LockScreen';
@@ -26,6 +27,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 export default function RootLayout() {
   const [fontsOk] = useFonts({ Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black });
   const phase = useKanka(s => s.phase);
+  const inVoice = useKanka(s => !!s.myVoice);
   const seg = useSegments();
   const gq = useGlobalSearchParams();
   const afterLogin = useRef<string | null>(null);
@@ -68,6 +70,7 @@ export default function RootLayout() {
       {phase === 'in' && <AccountGates />}
       {phase === 'in' && <Toast />}
       {phase === 'in' && <CountOverlay />}
+      {phase === 'in' && inVoice && <InstrHost />}
       {phase === 'in' && <LockScreen />}
       {(!fontsOk || phase === 'boot') && (
         <View style={{ position: 'absolute', inset: 0, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={C.accent} /></View>
