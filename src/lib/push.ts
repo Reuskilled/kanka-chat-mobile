@@ -12,6 +12,17 @@ Notifications.setNotificationHandler({
 });
 
 let registered: string | null = null;
+// Jetonu sunucuya kaydet: aynı jeton için aynı anda tek istek, hata olursa 10 dk tekrar denenmez
+let inFlight: string | null = null; const failedAt: Record<string, number> = {};
+async function register(token: string) {
+  if (inFlight === token || Date.now() - (failedAt[token] || 0) < 600e3) return;
+  inFlight = token;
+  try {
+    // iPhone: geliştirme derlemesi APNs deneme ortamına, TestFlight/App Store derlemesi yayın ortamına kayıtlıdır
+    const r = await ask<{ error?: string }>('pushNative', { token, platform: Platform.OS === 'ios' ? 'ios' : 'android', ...(Platform.OS === 'ios' ? { sandbox: __DEV__ } : {}) });
+    if (!r?.error) registered = token; else if (!/Bağlantı yok/.test(r.error)) failedAt[token] = Date.now();
+  } finally { inFlight = null; }
+}
 export async function setupPush(askUser = true): Promise<'acik' | 'kapali' | 'yok'> {
   if (Platform.OS === 'web') return 'yok';
   try {
@@ -27,11 +38,7 @@ export async function setupPush(askUser = true): Promise<'acik' | 'kapali' | 'yo
     const t = await Notifications.getDevicePushTokenAsync();
     const token = typeof t.data === 'string' ? t.data : '';
     if (!token) return 'yok';
-    if (registered !== token) {
-      // iPhone: geliştirme derlemesi APNs deneme ortamına, TestFlight/App Store derlemesi yayın ortamına kayıtlıdır
-      const r = await ask<{ error?: string }>('pushNative', { token, platform: Platform.OS === 'ios' ? 'ios' : 'android', ...(Platform.OS === 'ios' ? { sandbox: __DEV__ } : {}) });
-      if (!r?.error) registered = token;
-    }
+    if (registered !== token) await register(token);
     return 'acik';
   } catch (e) { console.warn('bildirim', e); return 'yok'; }
 }
@@ -66,7 +73,10 @@ export function listenPush() {
   const sub = Notifications.addNotificationResponseReceivedListener(r => openFrom(dataOf(r)));
   Notifications.getLastNotificationResponseAsync().then(r => { if (r) openFrom(dataOf(r)); }).catch(() => {});
   // Jeton değişirse (Android bazen yeniler) yeniden kaydet
-  const tsub = Notifications.addPushTokenListener(() => { registered = null; setupPush(false); });
+  // iPhone'da getDevicePushTokenAsync her çağrıldığında bu dinleyici de tetikleniyor: eskiden kayıt yeniden başlıyor,
+  // o da yine jeton isteyip dinleyiciyi tetikliyordu (saniyede onlarca 'pushNative', sunucu bağlantıyı kesiyordu).
+  // Artık sadece jeton gerçekten değiştiyse, gelen jetonla doğrudan kayıt yapılır.
+  const tsub = Notifications.addPushTokenListener(t => { const tok = typeof t?.data === 'string' ? t.data : ''; if (tok && tok !== registered) register(tok); });
   const asub = AppState.addEventListener('change', s => { if (s === 'active') Notifications.dismissAllNotificationsAsync().catch(() => {}); });
   return () => { sub.remove(); tsub.remove(); asub.remove(); };
 }
