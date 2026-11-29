@@ -31,6 +31,17 @@ export default function Guvenlik() {
   const [open, setOpen] = useState<Open>(null);
   const [a, setA] = useState(''), [b, setB] = useState(''), [c, setC] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const [tfa, setTfa] = useState<{ on?: boolean; backupLeft?: number }>({});
+  // Kullanıcı adı yazarken: bu ad boş mu?
+  const [freeOf, setFreeOf] = useState<{ v: string; free: boolean } | null>(null);
+  const nv = a.trim(), nameFmt = /^[\p{L}\p{N}_.-]{2,20}$/u.test(nv);
+  useEffect(() => {
+    if (open !== 'name' || !nv || nv === me || !nameFmt) return;
+    const tm = setTimeout(() => ask<{ free?: boolean }>('nameFree', nv).then(r => setFreeOf({ v: nv, free: !!r?.free })), 350);
+    return () => clearTimeout(tm);
+  }, [nv, open, me, nameFmt]);
+  const nameSt = open !== 'name' || !nv || nv === me ? null : !nameFmt ? { t: '2-20 karakter; harf, rakam, _ . - kullanabilirsin', ok: false }
+    : freeOf?.v !== nv ? { t: 'Bakılıyor…', ok: false } : { t: freeOf.free ? `${nv} kullanılabilir` : 'Bu ad alınmış', ok: freeOf.free };
+
   const [setup, setSetup] = useState<{ secret?: string; uri?: string } | null>(null);
   const [backup, setBackup] = useState<string[] | null>(null);
   const [sess, setSess] = useState<Sess[] | null>(null);
@@ -113,9 +124,10 @@ export default function Guvenlik() {
       <Sheet open={open === 'name'} onClose={close} title="Kullanıcı adını değiştir">
         <T style={{ color: C.muted, fontSize: 13.5 }}>Haftada bir değiştirebilirsin. Eski adın bir süre başkası tarafından alınamaz.</T>
         <Field label="Yeni kullanıcı adı" value={a} onChangeText={setA} autoCapitalize="none" autoCorrect={false} maxLength={20} />
+        {!!nameSt && <T style={{ color: nameSt.ok ? C.online : nameSt.t === 'Bakılıyor…' ? C.muted : C.danger, fontSize: 13, marginTop: -6 }}>{nameSt.t}</T>}
         <Field label="Şifren" value={b} onChangeText={setB} secureTextEntry />
         {!!err && <T style={{ color: C.danger }}>{err}</T>}
-        <Button title="Değiştir" busy={busy} disabled={!a.trim() || !b} onPress={() => run(async () => { const r = await changeName(a.trim(), b); if (r.error) return r.error; close(); Alert.alert('Tamam', `Artık @${r.name || a.trim()} olarak görünüyorsun. Uygulama birkaç saniye içinde yeniden bağlanacak.`); return null; })} />
+        <Button title="Değiştir" busy={busy} disabled={!a.trim() || !b || !nameSt?.ok} onPress={() => run(async () => { const r = await changeName(a.trim(), b); if (r.error) return r.error; close(); Alert.alert('Tamam', `Artık @${r.name || a.trim()} olarak görünüyorsun. Uygulama birkaç saniye içinde yeniden bağlanacak.`); return null; })} />
       </Sheet>
 
       <Sheet open={open === 'email'} onClose={close} title="E-postayı değiştir">

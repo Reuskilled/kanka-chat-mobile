@@ -31,6 +31,7 @@ export type Channel = {
   private?: boolean;
   locked?: boolean;
   readonly?: boolean;
+  news?: boolean; // duyuru odası: başka sunucular takip edebilir
 };
 
 export type Category = { id: string; name: string };

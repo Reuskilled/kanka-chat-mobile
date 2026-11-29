@@ -53,6 +53,7 @@ export type State = {
   vWatch: string | null; // izlediğim ekran yayını
   vVer: number; // görüntü akışları değişince ekranı tazelemek için
   vToast: string | null;
+  vCount: { n: number; label: string; by: string; at: number } | null; // ekip geri sayımı (sesli odadaki herkeste aynı anda)
   vStage: { speakers: string[]; hands: string[] } | null; // sahne odasında konuşmacılar ve söz isteyenler
   minor: boolean;
   magaza: { play: boolean; apple: boolean }; // Spark hangi mağazada satışta (vergi/ürün hazır olunca sunucu açar)
@@ -70,11 +71,11 @@ export type State = {
 };
 export type TagDef = { t: string; i?: string; c?: string; st?: string; fx?: string; ad: string; simge?: string | null; simgeImg?: string | null };
 export type Onb = { msg?: boolean; voice?: boolean; invite?: boolean; profile?: boolean; done?: boolean; dismissed?: boolean; rewarded?: boolean };
-export type Acct = { onb: Onb | null; entry: { s: string | null; id: string; name: string; emoji?: string } | null; wrapOff: boolean; matchOff: boolean; tagDefs: Record<string, TagDef>; tagCan: string[] };
+export type Acct = { onb: Onb | null; entry: { s: string | null; id: string; name: string; emoji?: string } | null; wrapOff: boolean; matchOff: boolean; botDmOff?: boolean; tagDefs: Record<string, TagDef>; tagCan: string[] };
 
 let state: State = {
   phase: 'boot', connected: false, me: null, meUser: null, users: {}, presence: {}, servers: [], dms: [], voice: {},
-  lastMsg: {}, msgs: {}, more: {}, typing: {}, cur: null, ageGate: null, u15: null, needVeli: false, warns: [], welcomeFor: null, friends: [], reqIn: [], reqOut: [], blocked: [], userSheet: null, dec: {}, ice: [], vflags: {}, myVoice: null, vPeers: [], vConnecting: false, muted: false, deaf: false, speaker: true, speaking: {}, ringing: null, outgoing: null, myCam: false, myScreen: false, camFront: true, vMedia: {}, vWatch: null, vVer: 0, vToast: null, vStage: null, minor: false, magaza: { play: false, apple: false }, e2eLocked: false, e2eBusy: false, notice: null, prefs: null, appForm: null, selServer: null, myEmail: null, toast: null, watch: {}, vLive: {}, acct: { onb: null, entry: null, wrapOff: false, matchOff: false, tagDefs: {}, tagCan: [] },
+  lastMsg: {}, msgs: {}, more: {}, typing: {}, cur: null, ageGate: null, u15: null, needVeli: false, warns: [], welcomeFor: null, friends: [], reqIn: [], reqOut: [], blocked: [], userSheet: null, dec: {}, ice: [], vflags: {}, myVoice: null, vPeers: [], vConnecting: false, muted: false, deaf: false, speaker: true, speaking: {}, ringing: null, outgoing: null, myCam: false, myScreen: false, camFront: true, vMedia: {}, vWatch: null, vVer: 0, vToast: null, vCount: null, vStage: null, minor: false, magaza: { play: false, apple: false }, e2eLocked: false, e2eBusy: false, notice: null, prefs: null, appForm: null, selServer: null, myEmail: null, toast: null, watch: {}, vLive: {}, acct: { onb: null, entry: null, wrapOff: false, matchOff: false, tagDefs: {}, tagCan: [] },
 };
 const subs = new Set<() => void>();
 export const getState = () => state;
@@ -143,7 +144,7 @@ function applyLogin(r: LoginResult) {
   set({
     phase: 'in', me: r.user?.name ?? null, meUser: r.user ?? null, users, presence, servers: r.servers || [], dms: r.dms || [],
     voice: r.voice || {}, ice: (r as any).ice || [], lastMsg: r.lastMsg || {}, ageGate: r.ageGate ?? null, u15: r.u15 ?? null, needVeli: !!r.needVeli, warns: r.warns || [], minor: !!r.minor, magaza: (r as any).magaza || { play: false, apple: false }, friends: r.social?.friends || [], reqIn: r.social?.reqIn || [], reqOut: r.social?.reqOut || [], blocked: r.social?.blocked || [], prefs: r.prefs || state.prefs, myEmail: (r as any).myEmail ?? state.myEmail,
-    vLive: (r as any).live || {}, acct: { onb: (r as any).onb || null, entry: (r as any).entrySound || null, wrapOff: !!(r as any).wrapOff, matchOff: !!(r as any).matchOff, tagDefs: (r as any).tagDefs || {}, tagCan: (r as any).tagCan || [] },
+    vLive: (r as any).live || {}, acct: { onb: (r as any).onb || null, entry: (r as any).entrySound || null, wrapOff: !!(r as any).wrapOff, matchOff: !!(r as any).matchOff, botDmOff: !!(r as any).botDmOff, tagDefs: (r as any).tagDefs || {}, tagCan: (r as any).tagCan || [] },
   });
   if (r.token) setItem(TOKEN, r.token);
   // Sunucu bildirim göndermeden önce "kişi şu an uygulamaya bakıyor mu" diye bakar: ön planda mıyız söyle
@@ -251,6 +252,15 @@ export async function start() {
 export async function login(name: string, password: string, code?: string): Promise<LoginResult> {
   const r = await ask<LoginResult>('login', { name, password, code });
   if (r && !r.error && !r.needTfa && r.token) { applyLogin(r); bootE2E(password); }
+  return r;
+}
+
+// Şifre sıfırlama: mail iste, linkteki kodu kontrol et, yeni şifreyle doğrudan giriş yap
+export const forgotPassword = (who: string) => ask<{ ok?: boolean; error?: string }>('forgot', who);
+export const checkReset = (t: string) => ask<{ ok?: boolean; name?: string; error?: string }>('checkReset', t);
+export async function resetPassword(token: string, password: string): Promise<LoginResult> {
+  const r = await ask<LoginResult>('resetPw', { token, password });
+  if (r && !r.error && r.token) { applyLogin(r); bootE2E(password); }
   return r;
 }
 
@@ -632,6 +642,8 @@ export async function onbSet(k: 'dismissed' | 'done' | 'seen') {
   const r = await ask<{ ok?: boolean; onb?: Onb }>('onbSet', k);
   if (r?.onb) setAcct({ onb: r.onb });
 }
+export async function setBotDm(on: boolean) { const r = await ask<{ ok?: boolean; on?: boolean }>('setBotDm', on); if (r?.ok) set(st => ({ acct: { ...st.acct, botDmOff: !r.on } })); return !!r?.ok; }
+export const onbClaim = () => ask<{ ok?: boolean; error?: string }>('onbClaim');
 export const onbMarkInvite = (serverId?: string) => fire('onbMark', { k: 'invite', serverId });
 export type LiveInfo = { since?: number | null; q?: string | null; viewers?: number; audio?: boolean; thumb?: string | null; thumbAt?: number | null; locked?: boolean } | null;
 export const liveInfo = (name: string, ch: string) => ask<LiveInfo>('liveInfo', { name, ch });

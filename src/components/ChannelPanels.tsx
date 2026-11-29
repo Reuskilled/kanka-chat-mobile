@@ -1,14 +1,17 @@
 // Kanal üst çubuğundaki paneller: üye listesi ve mesaj arama
-import { useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, TextInput, View } from 'react-native';
+import { Image } from 'expo-image';
+import { abs } from '@/lib/config';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
 import { ask, groupUpdate, openUser, useKanka } from '@/lib/kanka';
+import { can } from '@/lib/admin';
 import type { Msg, Server } from '@/lib/types';
 import { dayLabel, clock } from '@/lib/time';
 import { T, IconButton, Field, Button } from './ui';
-import { Sheet } from './AdminUI';
+import { Chips, Sheet } from './AdminUI';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { Message } from './Message';
@@ -101,39 +104,87 @@ export function MembersPanel({ s, open, onClose }: { s: Server; open: boolean; o
 }
 
 // Bu kanaldaki mesajlarda ara (sunucu son 50 eşleşmeyi döndürür)
-export function SearchPanel({ chId, title, open, onClose }: { chId: string; title: string; open: boolean; onClose: () => void }) {
+type MItem = { id: string; author: string | null; time: number; type: string; url: string; thumb?: string; name?: string; size?: number; title?: string; site?: string; img?: string | null; text?: string };
+const fmtSz = (n?: number) => !n ? '' : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
+type Tab = 'msg' | 'media' | 'files' | 'links';
+// Ara: mesajlar, kanalda paylaşılan fotoğraf/video, dosyalar ve bağlantılar (webdeki "Medya" gibi)
+export function SearchPanel({ chId, title, open, onClose, start = 'msg' }: { chId: string; title: string; open: boolean; onClose: () => void; start?: Tab }) {
+  const isDm = /^(dm|g):/.test(chId);
+  const [tab, setTab] = useState<Tab>(start);
   const [q, setQ] = useState(''), [res, setRes] = useState<Msg[] | null>(null), [busy, setBusy] = useState(false);
+  const [items, setItems] = useState<MItem[] | null>(null), [more, setMore] = useState(false), [cursor, setCursor] = useState<string | null>(null), [mErr, setMErr] = useState<string | null>(null), [e2eNote, setE2e] = useState(false);
   const seq = useRef(0);
-  const run = async (text: string) => {
-    const t = text.trim(); if (!t) { setRes(null); return; }
+  const loadMedia = async (t: Tab, text: string, before: string | null) => {
+    const my = ++seq.current; setBusy(true); setMErr(null);
+    const r = await ask<{ items?: MItem[]; more?: boolean; cursor?: string; e2e?: boolean; error?: string }>('chanMedia', { chId, tab: t, q: text.trim(), before });
+    if (my !== seq.current) return;
+    setBusy(false);
+    if (r?.error) return setMErr(r.error);
+    setItems(cur => (before && cur ? [...cur, ...(r?.items || [])] : r?.items || [])); setMore(!!r?.more); setCursor(r?.cursor || null); setE2e(!!r?.e2e);
+  };
+  const run = async (text: string, t: Tab = tab) => {
+    if (t !== 'msg') return loadMedia(t, text, null);
+    const v = text.trim(); if (!v) { setRes(null); return; }
     const my = ++seq.current; setBusy(true);
-    const r = await ask<Msg[] | { error?: string }>('search', t);
+    const r = await ask<Msg[] | { error?: string }>('search', v);
     if (my !== seq.current) return;
     setBusy(false); setRes(Array.isArray(r) ? r : []);
   };
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onChange = (t: string) => { setQ(t); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => run(t), 350); };
-  const close = () => { setQ(''); setRes(null); onClose(); };
+  const pick = (t: Tab) => { setTab(t); setItems(null); setRes(null); if (t !== 'msg') loadMedia(t, q, null); else if (q.trim()) run(q, 'msg'); };
+  const onShow = () => { const t = isDm && start === 'msg' ? 'media' : start; setTab(t); if (t !== 'msg') loadMedia(t, '', null); };
+  const close = () => { setQ(''); setRes(null); setItems(null); onClose(); };
+  useEffect(() => { if (!open) return; const t = setTimeout(onShow, 0); return () => clearTimeout(t); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tabs: [Tab, string][] = [...(isDm ? [] : [['msg', 'Mesajlar'] as [Tab, string]]), ['media', 'Medya'], ['files', 'Dosyalar'], ['links', 'Bağlantılar']];
+  const go = (it: MItem) => { close(); setTimeout(() => router.push({ pathname: '/kanal/[id]', params: { id: chId, m: it.id } }), 300); };
+  const W = 3, size = '33.33%' as const;
   return (
-    <Panel open={open} onClose={close} title="Mesajlarda ara" sub={'#' + title}>
-      <View style={{ padding: 12 }}>
+    <Panel open={open} onClose={close} title={tab === 'msg' ? 'Mesajlarda ara' : 'Paylaşılanlar'} sub={isDm ? title : '#' + title}>
+      <View style={{ padding: 12, gap: 10 }}>
+        <Chips value={tab} options={tabs} onChange={pick} />
         <View style={{ height: 46, borderRadius: 14, backgroundColor: C.card, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 }}>
           <Icon name="search" size={18} color={C.muted} />
-          <TextInput value={q} onChangeText={onChange} onSubmitEditing={() => run(q)} autoFocus placeholder="Kelime ya da kişi adı" placeholderTextColor={C.faint} accessibilityLabel="Mesajlarda ara" returnKeyType="search" autoCapitalize="none" style={{ flex: 1, color: C.ink, fontSize: 15 }} />
+          <TextInput value={q} onChangeText={onChange} onSubmitEditing={() => run(q)} autoFocus={tab === 'msg'} placeholder={tab === 'msg' ? 'Kelime ya da kişi adı' : 'Kişi, dosya adı ya da site'} placeholderTextColor={C.faint} accessibilityLabel="Ara" returnKeyType="search" autoCapitalize="none" style={{ flex: 1, color: C.ink, fontSize: 15 }} />
           {busy && <ActivityIndicator size="small" color={C.accent} />}
         </View>
+        {tab !== 'msg' && e2eNote && <T style={{ fontSize: 12.5, color: C.muted }}>🔒 Uçtan uca şifreli mesajlardaki dosyalar burada görünmez.</T>}
       </View>
-      <FlatList data={res || []} keyExtractor={m => m.id} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}
-        ListEmptyComponent={<T style={{ color: C.muted, textAlign: 'center', padding: 24 }}>{res === null ? 'Bu kanaldaki mesajlarda arar.' : busy ? '' : 'Sonuç yok'}</T>}
-        renderItem={({ item, index }) => {
-          const p = (res || [])[index - 1], day = !p || new Date(p.time).toDateString() !== new Date(item.time).toDateString();
-          return (
-            <View>
-              {day && <T style={{ fontSize: 12, color: C.faint, fontFamily: F.heavy, paddingHorizontal: 16, paddingTop: 10 }}>{dayLabel(item.time)} · {clock(item.time)}</T>}
-              <Message m={item} head onLong={() => {}} chId={chId} />
-            </View>
-          );
-        }} />
+      {tab === 'msg' ? (
+        <FlatList data={res || []} keyExtractor={m => m.id} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}
+          ListEmptyComponent={<T style={{ color: C.muted, textAlign: 'center', padding: 24 }}>{res === null ? 'Bu kanaldaki mesajlarda arar.' : busy ? '' : 'Sonuç yok'}</T>}
+          renderItem={({ item, index }) => {
+            const p = (res || [])[index - 1], day = !p || new Date(p.time).toDateString() !== new Date(item.time).toDateString();
+            return (
+              <Pressable onPress={() => go(item as any)} accessibilityRole="button" accessibilityHint="Mesaja git">
+                {day && <T style={{ fontSize: 12, color: C.faint, fontFamily: F.heavy, paddingHorizontal: 16, paddingTop: 10 }}>{dayLabel(item.time)} · {clock(item.time)}</T>}
+                <View pointerEvents="none"><Message m={item} head onLong={() => {}} chId={chId} /></View>
+              </Pressable>
+            );
+          }} />
+      ) : (
+        <FlatList key={tab} data={items || []} keyExtractor={(it, i) => it.id + ':' + i} numColumns={tab === 'media' ? W : 1} keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingHorizontal: tab === 'media' ? 10 : 0, paddingBottom: 24 }}
+          onEndReached={() => { if (more && !busy && cursor) loadMedia(tab, q, cursor); }} onEndReachedThreshold={0.5}
+          ListEmptyComponent={<T style={{ color: mErr ? C.danger : C.muted, textAlign: 'center', padding: 24 }}>{mErr || (items === null || busy ? '' : tab === 'media' ? 'Henüz fotoğraf ya da video paylaşılmamış.' : tab === 'files' ? 'Henüz dosya paylaşılmamış.' : 'Henüz bağlantı paylaşılmamış.')}</T>}
+          renderItem={({ item: it }) => tab === 'media' ? (
+            <Pressable onPress={() => Linking.openURL(abs(it.url) || it.url)} onLongPress={() => go(it)} accessibilityRole="imagebutton" accessibilityLabel={`${it.type === 'video' ? 'Video' : 'Görsel'}${it.author ? ', ' + it.author : ''}`} accessibilityHint="Açar; basılı tutunca mesaja gider" style={{ width: size, aspectRatio: 1, padding: 2 }}>
+              {it.type === 'video' ? (
+                <View style={{ flex: 1, borderRadius: 10, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }}><Icon name="video" size={26} color={C.muted} /><T numberOfLines={1} style={{ fontSize: 11, color: C.faint, marginTop: 4, paddingHorizontal: 6 }}>{it.name}</T></View>
+              ) : <Image source={{ uri: abs(it.thumb || it.url) || undefined }} style={{ flex: 1, borderRadius: 10, backgroundColor: C.card }} contentFit="cover" />}
+            </Pressable>
+          ) : (
+            <Pressable onPress={() => Linking.openURL(abs(it.url) || it.url)} onLongPress={() => go(it)} accessibilityRole="link" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: pressed ? C.hover : 'transparent' })}>
+              <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                {tab === 'links' && it.img ? <Image source={{ uri: abs(it.img) || undefined }} style={{ width: 42, height: 42 }} contentFit="cover" /> : <Icon name={tab === 'links' ? 'tag' : 'file'} size={20} color={C.muted} />}
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <T numberOfLines={1} style={{ fontFamily: F.heavy, fontSize: 14.5 }}>{tab === 'links' ? it.title || it.url.replace(/^https?:\/\//, '') : it.name || 'dosya'}</T>
+                <T numberOfLines={1} style={{ fontSize: 12, color: C.muted }}>{[tab === 'links' ? it.site || it.url.replace(/^https?:\/\/([^/]+).*/, '$1') : fmtSz(it.size), it.author, dayLabel(it.time)].filter(Boolean).join(' · ')}</T>
+              </View>
+            </Pressable>
+          )} />
+      )}
     </Panel>
   );
 }
@@ -170,6 +221,34 @@ export function GroupSheet({ id, open, onClose }: { id: string; open: boolean; o
       </View>
       {members.length < 10 && <Button title="Kişi ekle" kind="ghost" onPress={() => { onClose(); router.push({ pathname: '/yeni-mesaj', params: { grup: id } } as any); }} />}
       <Button title="Gruptan ayrıl" kind="danger" onPress={leave} />
+    </Sheet>
+  );
+}
+
+// Duyuru takibi: bu duyuru odasındaki yeni duyurular, yönettiğin bir sunucunun odasına da düşsün (webdeki gibi)
+export function FollowSheet({ s, c, open, onClose }: { s: Server; c: { id: string; name: string }; open: boolean; onClose: () => void }) {
+  const servers = useKanka(st => st.servers);
+  const mine = servers.filter(x => x.id !== s.id && !x.public && can(x, 'manageChannels'));
+  const [sid, setSid] = useState<string | null>(null), [cid, setCid] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const srv = mine.find(x => x.id === sid) || mine[0], rooms = (srv?.channels || []).filter(x => x.type === 'text'), room = rooms.find(x => x.id === cid) || rooms[0];
+  const go = async (off: boolean) => {
+    if (!room) return; setBusy(true);
+    const r = await ask<{ ok?: boolean; error?: string }>('newsFollow', { srcId: c.id, dstId: room.id, off });
+    setBusy(false);
+    if (r?.error) return Alert.alert('Olmadı', r.error);
+    onClose(); Alert.alert(off ? 'Takip bırakıldı' : 'Takip ediliyor 📢', off ? '' : `Yeni duyurular #${room.name} odasına da düşecek.`);
+  };
+  return (
+    <Sheet open={open} onClose={onClose} title="Duyuruları takip et">
+      <T style={{ color: C.muted, fontSize: 13.5 }}><T style={{ fontFamily: F.heavy, fontSize: 13.5 }}>{s.name} · #{c.name}</T> odasındaki duyurular seçtiğin odaya da düşsün.</T>
+      {!mine.length ? <T style={{ color: C.muted }}>Takip için kanal yönetebildiğin bir sunucun olmalı.</T> : (<>
+        <T style={{ fontFamily: F.heavy, fontSize: 13, color: C.muted }}>Sunucun</T>
+        <Chips value={srv!.id} options={mine.map(x => [x.id, x.name] as [string, string])} onChange={v => { setSid(v); setCid(null); }} />
+        <T style={{ fontFamily: F.heavy, fontSize: 13, color: C.muted }}>Oda</T>
+        {rooms.length ? <Chips value={room!.id} options={rooms.map(x => [x.id, '#' + x.name] as [string, string])} onChange={setCid} /> : <T style={{ color: C.muted }}>Bu sunucuda yazı odası yok.</T>}
+        <Button title="Takip et" busy={busy} disabled={!room} onPress={() => go(false)} />
+        <Button title="Takibi bırak" kind="ghost" disabled={!room || busy} onPress={() => go(true)} />
+      </>)}
     </Sheet>
   );
 }

@@ -11,7 +11,7 @@ import { start, useKanka } from '@/lib/kanka';
 import { listenPush, setupPush } from '@/lib/push';
 import { wireVoice } from '@/lib/voice';
 import { wireSpark } from '@/lib/sparkSync';
-import { IncomingCall } from '@/components/VoiceUI';
+import { CountOverlay, IncomingCall } from '@/components/VoiceUI';
 import { UserSheet } from '@/components/UserSheet';
 import { AppFormSheet } from '@/components/BotParts';
 import { LockScreen } from '@/components/LockScreen';
@@ -38,7 +38,7 @@ export default function RootLayout() {
   // Oturum yoksa giriş ekranına, varsa ana ekrana
   useEffect(() => {
     if (phase === 'boot' || !fontsOk) return;
-    const inAuth = seg[0] === 'giris' || seg[0] === 'kayit';
+    const inAuth = seg[0] === 'giris' || seg[0] === 'kayit' || seg[0] === 'sifre';
     if (phase === 'out' && !inAuth) {
       // Davet linkiyle açılıp giriş yoksa: girişten sonra o davete dön
       if (seg[0] === 'sunucu-ekle' && typeof gq.kod === 'string') afterLogin.current = gq.kod;
@@ -58,6 +58,7 @@ export default function RootLayout() {
         <Stack.Screen name="kanal/[id]" />
         <Stack.Screen name="giris" options={{ animation: 'fade' }} />
         <Stack.Screen name="kayit" />
+        <Stack.Screen name="sifre" />
         <Stack.Screen name="ses" options={{ animation: 'slide_from_bottom' }} />
       </Stack>
       {phase === 'in' && <IncomingCall />}
@@ -66,6 +67,7 @@ export default function RootLayout() {
       {phase === 'in' && <WelcomeSheet />}
       {phase === 'in' && <AccountGates />}
       {phase === 'in' && <Toast />}
+      {phase === 'in' && <CountOverlay />}
       {phase === 'in' && <LockScreen />}
       {(!fontsOk || phase === 'boot') && (
         <View style={{ position: 'absolute', inset: 0, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={C.accent} /></View>
