@@ -17,6 +17,7 @@ const peerNames: Record<string, string> = {};
 let localStream: any = null;
 let speakT: ReturnType<typeof setInterval> | null = null;
 let joining = false;
+let vSid: string | null = null; // sesli odaya girdiğimiz bağlantının kimliği (sunucu güncellenince kesintisiz dönüş için)
 // Görüntü: kamera herkese gider; ekran yayını sadece izlemek isteyenlere (webdeki gibi, gereksiz yükleme olmasın)
 let videoStream: any = null;
 let videoKind: 'cam' | 'screen' | null = null;
@@ -198,6 +199,7 @@ export async function joinVoice(ch: string): Promise<{ error?: string }> {
     await audioStart(st().speaker);
     await setRecording(true); // InCallManager oturumu değiştirdi; kayıt açık kalsın
     setVoice({ myVoice: ch, speaking: {}, vStage: r.stage || null, ...(r.srvMuted ? { muted: true } : {}) });
+    vSid = socketId();
     applyMute();
     const vm: State['vMedia'] = {};
     for (const p of r.peers || []) { peerNames[p.sid] = p.name; if (p.media) vm[p.sid] = { name: p.name, cam: !!p.media.cam, screen: !!p.media.screen }; makePeer(p.sid); }
@@ -294,7 +296,7 @@ export function wireVoice() {
   });
   onSocket('voiceRekey', ({ sid, name, old }: { sid: string; name: string; old: string }) => { // karşı taraf yeniden bağlandı: bağlantıyı yeni kimliğe taşı
     if (old && peers[old]) {
-      peers[sid] = peers[old]; peers[sid]._sid = sid; delete peers[old];
+      peers[sid] = peers[old]; peers[sid]._sid = sid; peers[sid]._polite = (socketId() || '') < sid; delete peers[old];
       if (remoteVideo[old]) { remoteVideo[sid] = remoteVideo[old]; delete remoteVideo[old]; }
       const m = { ...st().vMedia }; if (m[old]) { m[sid] = m[old]; delete m[old]; setVoice({ vMedia: m }); }
       if (watchers.delete(old)) watchers.add(sid);
@@ -345,13 +347,43 @@ export function wireVoice() {
   // Bağlantı koptu ve geri geldiyse sunucu bizi odadan çıkarmıştır: aynı odaya yeniden gir
   afterAuth.push(() => {
     const ch = st().myVoice; if (!ch || joining) return;
+    // Önce kesintisiz dönüşü dene: aynı ses bağlantıları yeni kimliğe taşınır, kimse "ayrıldı/girdi" görmez
+    const old = vSid;
+    if (old && localStream && old !== socketId()) {
+      let done = false;
+      const fb = setTimeout(() => { if (!done) { done = true; fullRejoin(ch); } }, 5000);
+      ask<{ error?: string; peers?: { sid: string; name: string; old?: string | null; media?: { cam?: boolean; screen?: boolean } | null }[]; stage?: State['vStage'] }>('voiceRejoin', { ch, old }).then(r => {
+        if (done) return; done = true; clearTimeout(fb);
+        if (!r || r.error || st().myVoice !== ch) return fullRejoin(ch);
+        vSid = socketId();
+        const me = socketId() || '', keep = new Set<string>(), before = Object.keys(peers);
+        for (const pc of Object.values(peers)) pc._polite = me < pc._sid;
+        for (const p of r.peers || []) {
+          peerNames[p.sid] = p.name; keep.add(p.sid);
+          if (peers[p.sid]) continue;
+          if (p.old && peers[p.old]) { peers[p.sid] = peers[p.old]; peers[p.sid]._sid = p.sid; peers[p.sid]._polite = me < p.sid; delete peers[p.old]; if (remoteVideo[p.old]) { remoteVideo[p.sid] = remoteVideo[p.old]; delete remoteVideo[p.old]; } }
+          else makePeer(p.sid);
+        }
+        if (r.stage !== undefined) setVoice({ vStage: r.stage || null });
+        applyMute();
+        // 25 sn içinde yeni kimliğe geçmeyenler güncelleme sırasında ayrılmış demektir
+        // eski kimlikle kalanlar 25 sn içinde yeni kimliğe geçmezse (voiceRekey) güncelleme sırasında ayrılmış demektir
+        const stale = before.filter(x => !keep.has(x) && peers[x]);
+        setTimeout(() => { if (st().myVoice === ch) for (const sid of stale) if (peers[sid]) closePeer(sid); }, 25e3);
+        syncPeers(); bump();
+      });
+      return;
+    }
+    fullRejoin(ch);
+  });
+  function fullRejoin(ch: string) {
     for (const sid of Object.keys(peers)) closePeer(sid);
     localStream?.getTracks().forEach((t: any) => t.stop()); localStream = null;
     if (speakT) { clearInterval(speakT); speakT = null; }
     if (videoStream) stopVideo(true);
     setVoice({ myVoice: null });
     joinVoice(ch);
-  });
+  }
   // Android arka planda kamerayı kapatır: karşı tarafta donmuş görüntü kalmasın diye biz de kapatırız
   AppState.addEventListener('change', s => { if (s === 'background' && videoKind === 'cam') { stopVideo(); setVoice({ vToast: 'Uygulama arka plana geçince kameran kapandı.' }); } });
   AppState.addEventListener('change', s => { if (s === 'active' && st().myVoice) for (const pc of Object.values(peers)) if (pc.connectionState !== 'connected') pc.restartIce?.(); });
