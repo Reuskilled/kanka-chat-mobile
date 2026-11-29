@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { C, F } from '@/lib/theme';
 import { fire, useKanka } from '@/lib/kanka';
 import { getItem, setItem } from '@/lib/storage';
-import { DRUMS, INSTRS, playNote } from '@/lib/instrEngine';
+import { DRUMS, INSTRS, playNote, warmNotes } from '@/lib/instrEngine';
 import { Sheet } from './AdminUI';
 import { T } from './ui';
 
@@ -27,6 +27,7 @@ export function InstrumentSheet({ open, onClose }: { open: boolean; onClose: () 
   // Basar basmaz çalsın (onPressIn); bazı ortamlarda o gelmezse dokunuş bitince (onPress) çal, ikisi birden çalmasın
   const lastIn = useRef(0);
   const keyProps = (n: number) => ({ onPressIn: () => { lastIn.current = Date.now(); send(n); }, onPress: () => { if (Date.now() - lastIn.current > 600) send(n); } });
+  useEffect(() => { if (!open) return; const b0 = (ins === 'bas' ? 36 : ins === 'gitar' ? 48 : 60) + oct * 12; warmNotes(ins, ins === 'davul' ? DRUMS.map(d => d[0]) : Array.from({ length: 25 }, (_, k) => b0 + k)); }, [open, ins, oct]);
   const whites: number[] = []; for (let o = 0; o < 2; o++) for (const st of WHITE) whites.push(base + o * 12 + st); whites.push(base + 24);
   return (
     <Sheet open={open} onClose={onClose} title="🎵 Enstrüman">

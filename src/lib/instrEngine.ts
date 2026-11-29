@@ -29,3 +29,7 @@ export const DRUMS: [number, string][] = [[36, 'Kick'], [38, 'Snare'], [42, 'Hi-
 let sink: ((i: string, n: number, v: number) => void) | null = null;
 export const setInstrSink = (f: typeof sink) => { sink = f; };
 export const playNote = (i: string, n: number, v: number) => { try { sink?.(i, n, v); } catch {} };
+// Panel açılınca o enstrümanın notaları boşta hazırlanır (ilk basışta gecikme olmasın)
+let warmer: ((i: string, ns: number[]) => void) | null = null;
+export const setInstrWarmer = (f: typeof warmer) => { warmer = f; };
+export const warmNotes = (i: string, ns: number[]) => { try { warmer?.(i, ns); } catch {} };

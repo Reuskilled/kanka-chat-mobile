@@ -280,7 +280,7 @@ export default function Kanal() {
               ...(menu && menu.author && menu.author !== me && !menu.enc ? [{ t: 'Şikayet et', ic: 'bell', on: () => setReport(menu) }] : []),
               ...(menu && (menu.author === me || canDel) ? [{ t: 'Mesajı sil', ic: 'trash', danger: true, on: () => askDel(menu) }] : []),
             ].map((a: { t: string; ic: string; on: () => void; danger?: boolean }) => (
-              <Pressable key={a.t} accessibilityRole="button" onPress={() => { a.on(); setMenu(null); }} style={({ pressed }) => ({ height: 50, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: 12, backgroundColor: pressed ? C.hover : C.card })}>
+              <Pressable key={a.t} accessibilityRole="button" onPress={() => { setMenu(null); if (Platform.OS === 'ios') setTimeout(a.on, 450); else a.on(); }} style={({ pressed }) => ({ height: 50, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: 12, backgroundColor: pressed ? C.hover : C.card })}>
                 <Icon name={a.ic} size={20} color={a.danger ? C.danger : C.muted} /><T style={{ fontFamily: F.heavy, fontSize: 15.5, color: a.danger ? '#f87171' : C.ink }}>{a.t}</T>
               </Pressable>
             ))}

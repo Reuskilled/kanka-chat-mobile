@@ -1,9 +1,11 @@
 // Sesli odalar ve aramalar. Webdekiyle aynı yapı: odadaki herkes birbirine doğrudan bağlanır (WebRTC, P2P),
 // sunucu sadece bağlantı bilgilerini iletir ('signal'). Arama = "call:<sohbet>" adlı sesli oda + 'ring' bildirimi.
 // Bağlantı kurma "kibar/kaba" kuralıyla (perfect negotiation): iki taraf aynı anda teklif yaparsa kimliği küçük olan geri çekilir.
-import { Alert, AppState, Vibration } from 'react-native';
+import { Alert, AppState, Platform, Vibration } from 'react-native';
 import { createAudioPlayer } from 'expo-audio';
-import { loopOn, loopStart, loopStop, playSound } from './sounds';
+import { loopOn, loopStart, loopStop, playSound as playSound0, type Snd } from './sounds';
+// iPhone: uygulama sesi çalınınca ses oturumu yeniden ayarlanıp hoparlör seçimi düşebiliyor; seste isek hemen geri koy
+function playSound(k: Snd) { playSound0(k); if (Platform.OS === 'ios' && st().myVoice) setTimeout(() => setSpeaker(st().speaker), 350); }
 import { setRecording } from './audioMode';
 import { playNote } from './instrEngine';
 import { abs } from './config';
@@ -197,8 +199,7 @@ export async function joinVoice(ch: string): Promise<{ error?: string }> {
       for (const sid of Object.keys(peers)) closePeer(sid);
       setVoice({ speaking: {}, vPeers: [], vMedia: {}, vWatch: null, myCam: false, myScreen: false, vStage: null });
     }
-    await audioStart(st().speaker);
-    await setRecording(true); // InCallManager oturumu değiştirdi; kayıt açık kalsın
+    await audioStart(st().speaker); // kayıt modu yukarıda açıldı; ses yönü (hoparlör/ahize) en son InCallManager'da kalsın
     setVoice({ myVoice: ch, speaking: {}, vStage: r.stage || null, ...(r.srvMuted ? { muted: true } : {}) });
     vSid = socketId();
     applyMute();
