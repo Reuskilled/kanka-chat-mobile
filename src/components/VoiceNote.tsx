@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
-import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { useAudioPlayer, useAudioPlayerStatus, type AudioPlayer } from 'expo-audio';
+import { ensureAudioMode } from '../lib/audioMode';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { C, F } from '@/lib/theme';
 import { abs } from '@/lib/config';
@@ -12,7 +13,6 @@ const waveBars = (id: string) => { let h = 0; for (const c of id) h = (h * 31 + 
 export const fmtDur = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 let active: AudioPlayer | null = null; // aynı anda tek ses mesajı çalar
-let modeSet = false;
 
 export function VoiceNote({ id, src, enc, dur }: { id: string; src?: string | null; enc?: EncFile | null; dur: number }) {
   const player = useAudioPlayer(null, { updateInterval: 150 });
@@ -30,7 +30,7 @@ export function VoiceNote({ id, src, enc, dur }: { id: string; src?: string | nu
     const uri = enc ? await encAudioUri(enc) : abs(src || '');
     setBusy(false);
     if (!uri) { setFailed(true); return false; }
-    if (!modeSet) { modeSet = true; setAudioModeAsync({ playsInSilentMode: true }).catch(() => {}); }
+    ensureAudioMode(); // her çalışta: sesli odadaysan kayıt açık kalsın
     player.replace({ uri }); setReady(true); return true;
   };
   const toggle = async () => {

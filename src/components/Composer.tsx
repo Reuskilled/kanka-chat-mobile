@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { useAudioRecorder, useAudioRecorderState, RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync } from 'expo-audio';
+import { useAudioRecorder, useAudioRecorderState, RecordingPresets, requestRecordingPermissionsAsync } from 'expo-audio';
+import { setRecording } from '../lib/audioMode';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
@@ -67,7 +68,7 @@ export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secur
     if (getState().myVoice) return setWarn('Sesli sohbetteyken ses mesajı kaydedemezsin.');
     const p = await requestRecordingPermissionsAsync(); if (!p.granted) return setWarn('Mikrofon izni verilmedi.');
     try {
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await setRecording(true);
       await rec.prepareToRecordAsync(); rec.record(); cancelRef.current = false; setRecOn(true); setWarn(null);
     } catch { setWarn('Kayıt başlatılamadı.'); }
   };
@@ -77,7 +78,7 @@ export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secur
     const dur = (rec.getStatus().durationMillis || rs.durationMillis || 0) / 1000;
     try { await rec.stop(); } catch { /* zaten durmuş */ }
     setRecOn(false);
-    setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+    setRecording(false);
     const uri = rec.uri;
     if (cancel || !uri || !onVoice) return;
     if (dur < 0.7) return setWarn('Kayıt çok kısa, basılı değil dokunup konuş.');
