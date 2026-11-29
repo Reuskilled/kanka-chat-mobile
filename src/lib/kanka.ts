@@ -237,6 +237,15 @@ export async function start() {
     reconnectionDelayMax: 6000,
   });
   onEvents(socket);
+  // Telefon arka plandan dönünce: iOS askıdayken WebSocket'i sessizce kapatır, kütüphane bunu ancak ~45 sn sonra
+  // (ping süresi dolunca) fark ediyordu; o arada her şey "Bağlantı yok" diyordu. Dönüşte hemen yeniden bağlan.
+  const s = socket; let beat = Date.now();
+  s.io.on('ping', () => { beat = Date.now(); }); s.on('connect', () => { beat = Date.now(); });
+  AppState.addEventListener('change', st => {
+    if (st !== 'active') return;
+    if (!s.connected) s.connect();
+    else if (Date.now() - beat > 30000) s.io.engine?.close(); // bağlantı ölü olabilir: kapat, kütüphane yeniden bağlansın
+  });
 }
 
 export async function login(name: string, password: string, code?: string): Promise<LoginResult> {
