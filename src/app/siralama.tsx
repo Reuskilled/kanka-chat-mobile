@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { C, F } from '@/lib/theme';
-import { hideBadges, hqTops, leaderboard, myBadges, openUser, useKanka, useReady, type TopRow } from '@/lib/kanka';
+import { ask, hideBadges, hqTops, leaderboard, myBadges, openUser, useKanka, useReady, type TopRow } from '@/lib/kanka';
 import { Screen, Section, Chips } from '@/components/AdminUI';
 import { T } from '@/components/ui';
 import { Avatar } from '@/components/Avatar';
@@ -34,6 +34,26 @@ function Row({ r, i, k }: { r: TopRow; i: number; k: 'lvl' | 'stk' | 'srv' }) {
   );
 }
 
+// Henüz kazanmadığın rozetler: ilerleme çubuğuyla (webdeki gibi)
+function BadgeTodo({ prog, have }: { prog: Record<string, [number, number]> | null; have: string[] }) {
+  const todo = Object.entries(prog || {}).filter(([k, v]) => Array.isArray(v) && !have.includes(k) && v[0] < v[1]);
+  if (!todo.length) return null;
+  return (
+    <Section title="Kazanabileceklerin" hint="Sayılar her girişte güncellenir.">
+      {todo.map(([k, [a, b]], i) => { const [e, ad, d] = BADGE_FALLBACK[k] || ['🏅', k, '']; return (
+        <View key={k} accessible accessibilityLabel={`${ad}: ${a} / ${b}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderBottomWidth: i === todo.length - 1 ? 0 : 1, borderBottomColor: C.line }}>
+          <T style={{ fontSize: 26, opacity: 0.45 }}>{e}</T>
+          <View style={{ flex: 1, gap: 5 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T style={{ fontFamily: F.heavy }}>{ad}</T><T style={{ fontSize: 12.5, color: C.muted, fontFamily: F.heavy }}>{a} / {b}</T></View>
+            {!!d && <T style={{ fontSize: 12.5, color: C.muted }}>{d}</T>}
+            <View style={{ height: 6, borderRadius: 3, backgroundColor: C.lineStrong, overflow: 'hidden' }}><View style={{ width: `${Math.round((a / b) * 100)}%`, height: 6, backgroundColor: C.accent }} /></View>
+          </View>
+        </View>
+      ); })}
+    </Section>
+  );
+}
+
 export default function Siralama() {
   const p = useLocalSearchParams<{ sunucu?: string }>();
   const ready = useReady();
@@ -41,7 +61,8 @@ export default function Siralama() {
   const [tab, setTab] = useState<'lvl' | 'stk' | 'srv' | 'rozet'>(p.sunucu ? 'srv' : 'lvl');
   const [hq, setHq] = useState<Awaited<ReturnType<typeof hqTops>>>(null), [srv, setSrv] = useState<TopRow[] | null>(null);
   const [bd, setBd] = useState<{ all?: string[]; hidden?: string[]; meta?: Record<string, [string, string, string]> } | null>(null);
-  useEffect(() => { if (!ready) return; if ((tab === 'lvl' || tab === 'stk') && !hq) hqTops().then(setHq); if (tab === 'srv' && sv && !srv) leaderboard(sv.id).then(setSrv); if (tab === 'rozet' && !bd) myBadges().then(setBd); }, [ready, tab, hq, srv, sv, bd]);
+  const [prog, setProg] = useState<Record<string, [number, number]> | null>(null);
+  useEffect(() => { if (!ready) return; if ((tab === 'lvl' || tab === 'stk') && !hq) hqTops().then(setHq); if (tab === 'srv' && sv && !srv) leaderboard(sv.id).then(setSrv); if (tab === 'rozet' && !prog) ask<Record<string, [number, number]>>('badgeProgress').then(r => setProg(r || {})); if (tab === 'rozet' && !bd) myBadges().then(setBd); }, [ready, tab, hq, srv, sv, bd]);
   const list = tab === 'lvl' ? hq?.lvl : tab === 'stk' ? hq?.stk : srv;
   const toggleBadge = async (k: string) => {
     if (!bd) return; const hidden = bd.hidden?.includes(k) ? bd.hidden.filter(x => x !== k) : [...(bd.hidden || []), k];
@@ -52,7 +73,7 @@ export default function Siralama() {
     <Screen title="Sıralama ve rozetler" sub={tab === 'srv' && sv ? sv.name : 'Kanka HQ'}>
       <Chips value={tab} onChange={setTab} options={[['lvl', 'Seviye'], ['stk', 'Seri'], ...(sv ? [['srv', sv.name.slice(0, 18)] as ['srv', string]] : []), ['rozet', 'Rozetlerim']]} />
       {tab === 'rozet' ? (
-        !bd ? <ActivityIndicator color={C.accent} /> : (
+        !bd ? <ActivityIndicator color={C.accent} /> : (<>
           <Section title={`Kazandığın rozetler — ${bd.all?.length || 0}`} hint="Göz simgesiyle profilinde görünüp görünmeyeceğini seçersin.">
             {(bd.all || []).map((k, i, l) => {
               const [e, ad, d] = meta[k] || ['🏅', k, ''], hid = bd.hidden?.includes(k);
@@ -68,7 +89,8 @@ export default function Siralama() {
             })}
             {!bd.all?.length && <T style={{ padding: 16, color: C.muted, textAlign: 'center' }}>Henüz rozetin yok. Sohbet et, seste takıl, rozetler gelir.</T>}
           </Section>
-        )
+          <BadgeTodo prog={prog} have={bd.all || []} />
+        </>)
       ) : !list ? <ActivityIndicator color={C.accent} /> : (
         <>
           {tab !== 'srv' && hq?.me && (

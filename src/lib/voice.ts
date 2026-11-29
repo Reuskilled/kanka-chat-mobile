@@ -330,6 +330,7 @@ export function wireVoice() {
     if (!d.entry && d.by !== st().me) setVoice({ vToast: `${displayName(d.by)}: ${d.emoji || '🔊'} ${d.name || ''}` });
   });
   onSocket('voiceKicked', () => { leaveVoice(false); });
+  onSocket('vCount', (d: { n: number; label: string; by: string; at: number }) => { if (st().myVoice && d?.n) setVoice({ vCount: d }); });
   onSocket('voiceMoveTo', ({ ch }: { ch: string }) => { joinVoice(ch); });
   onSocket('srvMute', ({ on }: { on: boolean }) => { if (on) { setVoice({ muted: true }); applyMute(); } });
   onSocket('ring', (r: NonNullable<ReturnType<typeof st>['ringing']>) => {
@@ -359,6 +360,9 @@ export function wireVoice() {
 // ---- Ses paneli, sahne, yetkili işlemleri ----
 export const SB_DEFAULTS: { id: string; name: string; emoji: string }[] = [['korna', 'Korna', '📯'], ['ba-dum-tss', 'Ba dum tss', '🥁'], ['alkis', 'Alkış', '👏'], ['tada', 'Tada', '🎉'], ['yanlis', 'Yanlış', '❌'], ['dramatik', 'Dramatik', '😱'],
   ['kriket', 'Sessizlik', '🦗'], ['ding', 'Ding', '🔔'], ['boing', 'Boing', '🤸'], ['vuuu', 'Vuuu', '💨'], ['seviye', 'Seviye atladı', '🆙'], ['pop', 'Pop', '🫧']].map(([f, name, emoji]) => ({ id: 'd:' + f, name, emoji }));
+// Ekip geri sayımı: odadaki herkesin ekranında aynı anda sayar
+export const VC_PRESETS: [string, string, number][] = [['Soygun başlıyor', 'SOYGUN BAŞLIYOR', 5], ['Baskın', 'BASKIN', 3], ['Maç başlıyor', 'MAÇ BAŞLIYOR', 10], ['Herkes hazır mı?', 'HAZIR OLUN', 5]];
+export async function vCountStart(n: number, label: string) { const r = await ask<{ error?: string }>('vCount', { n, label }); return r?.error || null; }
 export async function sbPlay(id: string, from?: string) { const r = await ask<{ error?: string }>('sbPlay', { id, from }); return r?.error || null; }
 export async function stageHand(on: boolean) { const r = await ask<{ error?: string }>('stageHand', on); return r?.error || null; }
 export async function stageSpeaker(name: string, on: boolean) { const r = await ask<{ error?: string }>('stageSpeaker', { name, on }); return r?.error || null; }

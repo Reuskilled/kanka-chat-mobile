@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { C, F } from '@/lib/theme';
-import { type Att, type Voice, ask, dmAppCmds, msgLink, sendKind, delMsg, pinMsg, dmPeers, e2e, findChannel, join, leave, loadOlder, react, send, takeShare, typing, unlockE2E, useKanka, openWelcome, watchStart } from '@/lib/kanka';
+import { type Att, type Voice, ask, dmAppCmds, getState, msgLink, sendKind, delMsg, pinMsg, dmPeers, e2e, findChannel, join, leave, loadOlder, react, send, takeShare, typing, unlockE2E, useKanka, openWelcome, watchStart } from '@/lib/kanka';
 import type { AppCmd, Msg } from '@/lib/types';
 import { dayLabel } from '@/lib/time';
 import { T, IconButton } from '@/components/ui';
@@ -18,7 +18,7 @@ import { Alert } from 'react-native';
 import { can, isMod } from '@/lib/admin';
 
 import { REASONS } from '@/lib/report';
-import { GroupSheet, MembersPanel, SearchPanel } from '@/components/ChannelPanels';
+import { FollowSheet, GroupSheet, MembersPanel, SearchPanel } from '@/components/ChannelPanels';
 import { EditSheet, ForwardSheet, GifSheet, NotesSheet, PlanSheet, PollSheet, ScheduleSheet, ThreadPanel } from '@/components/ChatTools';
 import { CmdSheet } from '@/components/BotParts';
 
@@ -29,7 +29,7 @@ type Row = { k: 'm'; m: Msg; head: boolean } | { k: 'd'; id: string; label: stri
 
 const fmtLeft = (t: number) => { const m = Math.max(1, Math.round((t - Date.now()) / 60e3)); return m < 60 ? `${m} dk kaldı` : m < 1440 ? `${Math.round(m / 60)} saat kaldı` : `${Math.round(m / 1440)} gün kaldı`; };
 export default function Kanal() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, m: jumpId } = useLocalSearchParams<{ id: string; m?: string }>();
   const insets = useSafeAreaInsets();
   const [shared] = useState(() => takeShare(id));
   const me = useKanka(s => s.me);
@@ -47,7 +47,7 @@ export default function Kanal() {
   const [upw, setUpw] = useState('');
   const [ubusy, setUbusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const [panel, setPanel] = useState<'uyeler' | 'ara' | 'grup' | 'not' | 'gif' | 'anket' | 'plan' | 'zaman' | null>(null);
+  const [panel, setPanel] = useState<'uyeler' | 'ara' | 'grup' | 'not' | 'gif' | 'anket' | 'plan' | 'zaman' | 'takip' | null>(null);
   const [edit, setEdit] = useState<Msg | null>(null), [fwd, setFwd] = useState<Msg | null>(null), [thread, setThread] = useState<string | null>(null), [schedText, setSchedText] = useState('');
   const onThread = useCallback((m: Msg) => setThread(m.id), []);
   const [cmd, setCmd] = useState<AppCmd | null>(null);
@@ -90,6 +90,20 @@ export default function Kanal() {
     }
     return out.reverse();
   }, [msgs]);
+
+  // Mesaj bağlantısıyla gelindiyse: mesaj yüklenene kadar eskileri çek, sonra ona kaydır ve kısa süre vurgula
+  const listRef = useRef<FlatList<any>>(null);
+  const [hl, setHl] = useState<string | null>(null);
+  const jumpTries = useRef(0), jumped = useRef<string | null>(null);
+  useEffect(() => {
+    if (!jumpId || jumped.current === jumpId || !loaded) return;
+    const idx = rows.findIndex(r => r.k === 'm' && r.m.id === jumpId);
+    if (idx < 0) { if (jumpTries.current++ < 10 && getState().more[id] !== false) loadOlder(id); else { jumped.current = jumpId; setTimeout(() => setErr('Bu mesaj çok eski ya da silinmiş.')); } return; }
+    jumped.current = jumpId;
+    setTimeout(() => { setHl(jumpId); listRef.current?.scrollToIndex({ index: idx, viewPosition: 0.5, animated: true }); }, 250);
+    setTimeout(() => setHl(null), 2600);
+  }, [jumpId, rows, loaded, id]);
+
 
   const onSend = async (text: string, atts: Att[]) => {
     setErr(null);
@@ -142,7 +156,9 @@ export default function Kanal() {
             <IconButton label="Sesli ara" onPress={async () => { const r = await startCall(id); if (r.error) Alert.alert('Arama başlatılamadı', r.error); else router.push('/ses'); }}><Icon name="phone" size={20} color={C.ink} /></IconButton>
             <IconButton label="Görüntülü ara" onPress={async () => { const r = await startCall(id, true); if (r.error) Alert.alert('Arama başlatılamadı', r.error); else router.push('/ses'); }}><Icon name="video" size={21} color={C.ink} /></IconButton>
           </>) : <IconButton label="Mesajlarda ara" onPress={() => setPanel('ara')}><Icon name="search" size={20} color={C.ink} /></IconButton>}
+          {!isDm && f?.channel.news && <IconButton label="Duyuruları takip et" onPress={() => setPanel('takip')}><Icon name="bell" size={20} color={C.ink} /></IconButton>}
           {!isDm && <IconButton label="Üyeler" onPress={() => setPanel('uyeler')}><Icon name="users" size={21} color={C.ink} /></IconButton>}
+          {isDm && <IconButton label="Paylaşılan fotoğraf ve dosyalar" onPress={() => setPanel('ara')}><Icon name="file" size={19} color={C.ink} /></IconButton>}
           <IconButton label="Notlarım" onPress={() => setPanel('not')}><Icon name="pen" size={19} color={C.ink} /></IconButton>
           {id.startsWith('g:') && <IconButton label="Grup ayarları" onPress={() => setPanel('grup')}><Icon name="settings" size={20} color={C.ink} /></IconButton>}
         </View>
@@ -150,14 +166,17 @@ export default function Kanal() {
       {isDm && <WatchPanel chId={id} />}
 
       <FlatList
+        ref={listRef}
         inverted
         data={rows}
+        onScrollToIndexFailed={x => setTimeout(() => listRef.current?.scrollToIndex({ index: x.index, viewPosition: 0.5, animated: true }), 300)}
         keyExtractor={r => (r.k === 'm' ? r.m.id : r.id)}
         renderItem={({ item }) => item.k === 'd' ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10 }}>
             <View style={{ flex: 1, height: 1, backgroundColor: C.line }} /><T style={{ fontSize: 12, color: C.faint, fontFamily: F.heavy }}>{item.label}</T><View style={{ flex: 1, height: 1, backgroundColor: C.line }} />
           </View>
-        ) : <Message m={item.m} head={item.head} onLong={onLong} chId={id} onThread={onThread} />}
+        ) : item.m.id === hl ? <View style={{ backgroundColor: C.accentSoft }}><Message m={item.m} head={item.head} onLong={onLong} chId={id} onThread={onThread} /></View>
+          : <Message m={item.m} head={item.head} onLong={onLong} chId={id} onThread={onThread} />}
         onEndReached={() => loadOlder(id)}
         onEndReachedThreshold={0.4}
         contentContainerStyle={{ paddingVertical: 8 }}
@@ -227,6 +246,7 @@ export default function Kanal() {
       ]} />
       <CmdSheet cmd={cmd} chId={id} onClose={() => setCmd(null)} />
       {f && <MembersPanel s={f.server} open={panel === 'uyeler'} onClose={() => setPanel(null)} />}
+      {f?.channel.news && <FollowSheet s={f.server} c={f.channel} open={panel === 'takip'} onClose={() => setPanel(null)} />}
       <NotesSheet chId={id} open={panel === 'not'} onClose={() => setPanel(null)} />
       <GifSheet open={panel === 'gif'} onClose={() => setPanel(null)} />
       <PollSheet open={panel === 'anket'} onClose={() => setPanel(null)} />
@@ -236,7 +256,7 @@ export default function Kanal() {
       <ForwardSheet from={id} m={fwd} onClose={() => setFwd(null)} />
       <ThreadPanel chId={id} rootId={thread} onClose={() => setThread(null)} />
       {id.startsWith('g:') && <GroupSheet id={id} open={panel === 'grup'} onClose={() => setPanel(null)} />}
-      {!isDm && <SearchPanel chId={id} title={title} open={panel === 'ara'} onClose={() => setPanel(null)} />}
+      <SearchPanel chId={id} title={title} open={panel === 'ara'} onClose={() => setPanel(null)} />
 
       <Modal visible={!!menu} transparent animationType="fade" onRequestClose={() => setMenu(null)}>
         <Pressable accessibilityLabel="Kapat" onPress={() => setMenu(null)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' }}>

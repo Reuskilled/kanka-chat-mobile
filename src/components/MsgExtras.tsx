@@ -8,6 +8,7 @@ import { abs } from '@/lib/config';
 import { displayName, emojiMap, findChannel, openUser, planToggle, ticketClaim, ticketClose, ticketOpen, useKanka, vote, xoxMove } from '@/lib/kanka';
 import { Sheet } from './AdminUI';
 import type { Msg } from '@/lib/types';
+import { msgLinkLabel, openMsgLink } from '@/lib/msglink';
 import { T } from './ui';
 import { Icon } from './Icon';
 import { Avatar } from './Avatar';
@@ -53,7 +54,9 @@ export function RichText({ text, me, chId }: { text: string; me: string | null; 
             const n = p.v.slice(1), mine = n.toLocaleLowerCase('tr') === (me || '').toLocaleLowerCase('tr') || /^(everyone|herkes)$/i.test(n);
             return <T key={i} onPress={() => openUser(n)} style={{ fontSize: 15, fontFamily: F.heavy, color: '#e5ff66', backgroundColor: mine ? 'rgba(212,255,0,0.28)' : C.accentSoft, borderRadius: 5 }}>{p.v}</T>;
           }
-          case 'url': return <T key={i} onPress={() => Linking.openURL(p.v)} style={{ fontSize: 15, color: '#7dd3fc', textDecorationLine: 'underline' }}>{p.v}</T>;
+          case 'url': { const ml = msgLinkLabel(p.v);
+            return ml ? <T key={i} onPress={() => openMsgLink(p.v)} style={{ fontSize: 14, color: C.accent, fontFamily: F.heavy, backgroundColor: C.accentSoft }}> {ml} </T>
+              : <T key={i} onPress={() => Linking.openURL(p.v)} style={{ fontSize: 15, color: '#7dd3fc', textDecorationLine: 'underline' }}>{p.v}</T>; }
           case 'emo': return <Image key={i} source={{ uri: abs(p.u) || undefined }} accessibilityLabel={p.v} style={{ width: sz, height: sz, marginBottom: onlyEmo ? 0 : -4 }} contentFit="contain" />;
           default: return p.v;
         }

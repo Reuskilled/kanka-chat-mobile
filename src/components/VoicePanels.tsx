@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import { C, F } from '@/lib/theme';
 import { displayName, findChannel, useKanka } from '@/lib/kanka';
 import { can } from '@/lib/admin';
-import { SB_DEFAULTS, sbPlay, stageHand, stageSpeaker, voiceMod, voiceStats, type PeerStat } from '@/lib/voice';
+import { SB_DEFAULTS, VC_PRESETS, vCountStart, sbPlay, stageHand, stageSpeaker, voiceMod, voiceStats, type PeerStat } from '@/lib/voice';
 import { Sheet, Row } from './AdminUI';
 import { T, Button } from './ui';
 import { Avatar } from './Avatar';
@@ -38,6 +38,15 @@ export function SoundboardSheet({ ch, open, onClose }: { ch: string; open: boole
       {own.length > 0 && <><T style={{ fontSize: 12, fontFamily: F.black, color: C.muted, letterSpacing: 0.6 }}>{(f?.server.name || 'SUNUCU').toLocaleUpperCase('tr')}</T><SbGrid list={own} cool={cool} play={play} /></>}
       <T style={{ fontSize: 12, fontFamily: F.black, color: C.muted, letterSpacing: 0.6 }}>HAZIR SESLER</T>
       <SbGrid list={SB_DEFAULTS} cool={cool} play={play} />
+      <T style={{ fontSize: 12, fontFamily: F.black, color: C.muted, letterSpacing: 0.6 }}>GERİ SAYIM</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {VC_PRESETS.map(([t, l, n]) => (
+          <Pressable key={t} accessibilityRole="button" accessibilityLabel={`${t}, ${n} saniye geri sayım`} onPress={async () => { const e = await vCountStart(n, l); if (e) Alert.alert('Başlatılamadı', e); else onClose(); }}
+            style={({ pressed }) => ({ paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, backgroundColor: pressed ? C.hover : C.card })}>
+            <T style={{ fontFamily: F.heavy, fontSize: 13.5 }}>⏱️ {t} · {n} sn</T>
+          </Pressable>
+        ))}
+      </View>
     </Sheet>
   );
 }

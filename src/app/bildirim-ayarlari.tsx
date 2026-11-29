@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { savePrefs, useKanka } from '@/lib/kanka';
+import { savePrefs, setBotDm, useKanka } from '@/lib/kanka';
 import type { Prefs, Server } from '@/lib/types';
 import { C, F } from '@/lib/theme';
 import { abs } from '@/lib/config';
@@ -27,7 +27,7 @@ function muteText(p: Prefs | null, id: string) {
 
 export default function BildirimAyarlari() {
   const { sid } = useLocalSearchParams<{ sid?: string }>();
-  const prefs = useKanka(s => s.prefs), servers = useKanka(s => s.servers);
+  const prefs = useKanka(s => s.prefs), servers = useKanka(s => s.servers), botDmOff = useKanka(s => !!s.acct.botDmOff);
   const [open, setOpen] = useState<string | null>(sid || null);
   const [zil, setZilS] = useState<ZilId>(getZil());
   const save = async (f: (p: Prefs) => Prefs) => { const e = await savePrefs(f); if (e) Alert.alert('Kaydedilemedi', e); };
@@ -38,6 +38,9 @@ export default function BildirimAyarlari() {
     <Screen title="Bildirimler">
       <Section hint="Kapatırsan telefonuna hiçbir mesaj bildirimi gelmez (aramalar yine çalar).">
         <ToggleRow title="Mesaj bildirimleri" value={on} onChange={v => save(p => ({ ...p, notif: v }))} last />
+      </Section>
+      <Section hint="Kapatırsan sunuculardaki botlar (Kanka Bot dahil) sana özel mesaj atamaz.">
+        <ToggleRow title="Botlardan özel mesaj al" value={!botDmOff} onChange={async v => { if (!(await setBotDm(v))) Alert.alert('Kaydedilemedi', 'Bağlantını kontrol et.'); }} last />
       </Section>
       <Section title="Zil sesi" hint="Seçince çalar. Gelen aramada bu melodi çalar, ararken de karşı taraf açana kadar buna uygun bekleme sesi duyarsın. Rahatsız etmeyin modundayken sadece titrer.">
         <View style={{ padding: 12, gap: 10 }}>

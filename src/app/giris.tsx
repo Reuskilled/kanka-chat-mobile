@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View, Linking } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
 import { SERVER } from '@/lib/config';
@@ -47,7 +47,7 @@ export default function Giris() {
                 <Field label="İki adımlı doğrulama kodu" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={9} placeholder="6 haneli kod ya da yedek kod" autoFocus />
               )}
               <ErrorText>{err}</ErrorText>
-              <Pressable accessibilityRole="link" onPress={() => Linking.openURL(SERVER + '/login')} style={{ alignSelf: 'flex-end', paddingVertical: 4 }}>
+              <Pressable accessibilityRole="link" onPress={() => router.push('/sifre')} style={{ alignSelf: 'flex-end', paddingVertical: 4 }}>
                 <T style={{ color: C.accent, fontFamily: F.heavy, fontSize: 13.5 }}>Şifremi unuttum</T>
               </Pressable>
               <Button title={needTfa ? 'Doğrula ve gir' : 'Giriş yap'} onPress={go} busy={busy} />

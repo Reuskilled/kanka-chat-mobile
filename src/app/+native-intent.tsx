@@ -8,6 +8,12 @@ export function redirectSystemPath({ path }: { path: string; initial: boolean })
     if (/^\/?expo-sharing/i.test(p)) return '/expo-sharing';
     const inv = /^\/?(?:davet\/|app\?(?:.*&)?davet=)([A-Za-z0-9_-]{3,40})/i.exec(p);
     if (inv) return `/sunucu-ekle?kod=${encodeURIComponent(inv[1])}`;
+    const ml = /^\/?kanal\/([^/?#]{1,60})\/([^/?#]{1,120})\/([^/?#]{1,80})\/?$/i.exec(p);
+    if (ml) { try { return `/kanal/${encodeURIComponent(decodeURIComponent(ml[2]))}?m=${encodeURIComponent(decodeURIComponent(ml[3]))}`; } catch { return '/'; } }
+    const kn = /^\/?kanal\/([^/?#]{1,60})\/([^/?#]{1,120})\/?$/i.exec(p);
+    if (kn) { try { return `/kanal/${encodeURIComponent(decodeURIComponent(kn[2]))}`; } catch { return '/'; } }
+    const rst = /^\/?login\?(?:.*&)?sifirla=([A-Za-z0-9_-]{10,100})/i.exec(p);
+    if (rst) return `/sifre?t=${encodeURIComponent(rst[1])}`;
     const kod = /^\/?kod\/([A-Za-z0-9_-]{3,40})/i.exec(p);
     if (kod) return `/kayit?kod=${encodeURIComponent(kod[1])}`;
     const vanity = /^\/?s\/([a-z0-9-]{2,40})\/?$/i.exec(p);

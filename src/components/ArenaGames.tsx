@@ -1,6 +1,7 @@
 // Arena: sıra tabanlı oyunların telefondaki çizimi. Oyun durumu sunucuda; burada sadece görünüm ve hamle.
 import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { C, F } from '@/lib/theme';
 import { displayName } from '@/lib/kanka';
 import { T, Button } from './ui';
@@ -276,22 +277,37 @@ export function Satranc({ g, ps, me, move }: { g: G; ps: string[]; me: string; m
 // ---------- Okey ----------
 type Tile = { id: number; c?: number; n?: number; f?: 1 };
 const OK_TILE_COL = ['#c48700', '#1d5fd1', '#1b1b1f', '#d42a2a'], OK_RENK = ['Sarı', 'Mavi', 'Siyah', 'Kırmızı'];
-function OkTile({ t, okey, w = 40, sel, onPress }: { t?: Tile | null; okey?: { c: number; n: number }; w?: number; sel?: boolean; onPress?: () => void }) {
-  const h = Math.round(w * 1.42);
-  if (!t) return <View style={{ width: w, height: h, borderRadius: 7, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.25)' }} />;
+// Okey taşı (2.5D): fildişi yüz, üstte parlama, altta kalınlık ve gölge (webdeki görünüm)
+function OkTile({ t, okey, w = 40, sel, onPress, tilt = 0 }: { t?: Tile | null; okey?: { c: number; n: number }; w?: number; sel?: boolean; onPress?: () => void; tilt?: number }) {
+  const h = Math.round(w * 1.42), r = Math.max(5, w * 0.16), th = Math.max(3, Math.round(w * 0.12));
+  if (!t) return <View style={{ width: w, height: h, borderRadius: r, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.22)', backgroundColor: 'rgba(0,0,0,0.14)' }} />;
   const joker = !t.f && okey && t.c === okey.c && t.n === okey.n;
   const label = t.f ? 'sahte okey' : `${OK_RENK[t.c!].toLocaleLowerCase('tr')} ${t.n}${joker ? ', okey' : ''}`;
   return (
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : 'image'} accessibilityLabel={label} accessibilityState={{ selected: !!sel }}
-      style={{ width: w, height: h, borderRadius: 7, backgroundColor: '#f8f2e2', alignItems: 'center', paddingTop: w * 0.1, borderBottomWidth: 3, borderBottomColor: '#c9bd9c', borderWidth: sel ? 2.5 : 0, borderColor: C.accent, transform: [{ translateY: sel ? -8 : 0 }] }}>
-      {t.f ? <T style={{ color: '#1f8a4c', fontSize: w * 0.6, lineHeight: w * 0.9 }}>♣{'︎'}</T> : (
-        <>
-          <T style={{ color: OK_TILE_COL[t.c!], fontFamily: F.black, fontSize: w * 0.52, lineHeight: w * 0.6 }}>{t.n}</T>
-          <View style={{ width: w * 0.2, height: w * 0.2, borderRadius: w, backgroundColor: OK_TILE_COL[t.c!], marginTop: w * 0.08 }} />
-          {joker && <T style={{ position: 'absolute', right: 2, bottom: 0, color: '#1f8a4c', fontSize: w * 0.26 }}>★</T>}
-        </>
-      )}
+      style={{ width: w, height: h + th, transform: [{ translateY: sel ? -12 : 0 }, { rotate: `${tilt}deg` }], shadowColor: '#000', shadowOpacity: sel ? 0.5 : 0.4, shadowRadius: sel ? 8 : 4, shadowOffset: { width: 0, height: sel ? 10 : 4 }, elevation: sel ? 8 : 4 }}>
+      <View style={{ position: 'absolute', left: 0, right: 0, top: th, height: h, borderRadius: r, backgroundColor: '#b5a271' }} />
+      <LinearGradient colors={joker ? ['#fff8dc', '#f6e7b0', '#ecd590'] : ['#fffdf4', '#f3ead3', '#e6dab9']} start={{ x: 0.3, y: 0 }} end={{ x: 0.7, y: 1 }}
+        style={{ width: w, height: h, borderRadius: r, alignItems: 'center', paddingTop: w * 0.1, borderWidth: sel ? 2.5 : 1, borderColor: sel ? C.accent : 'rgba(150,120,70,0.28)' }}>
+        {t.f ? <T style={{ color: '#1f8a4c', fontSize: w * 0.6, lineHeight: w * 0.9 }}>♣{'︎'}</T> : (
+          <>
+            <T style={{ color: OK_TILE_COL[t.c!], fontFamily: F.black, fontSize: w * 0.52, lineHeight: w * 0.6, textShadowColor: 'rgba(255,255,255,0.9)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 0 }}>{t.n}</T>
+            <View style={{ width: w * 0.2, height: w * 0.2, borderRadius: w, backgroundColor: OK_TILE_COL[t.c!], marginTop: w * 0.08, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.3)' }} />
+            {joker && <T style={{ position: 'absolute', right: 2, bottom: 0, color: '#1f8a4c', fontSize: w * 0.26 }}>★</T>}
+          </>
+        )}
+      </LinearGradient>
     </Pressable>
+  );
+}
+// Ters taş (deste): yeşil sırt, alt kalınlık
+function OkBack({ w = 40, lift = false, children }: { w?: number; lift?: boolean; children?: React.ReactNode }) {
+  const h = Math.round(w * 1.42), r = Math.max(5, w * 0.16), th = Math.max(3, Math.round(w * 0.12));
+  return (
+    <View style={{ width: w, height: h + th, transform: [{ translateY: lift ? -6 : 0 }] }}>
+      <View style={{ position: 'absolute', left: 0, right: 0, top: th, height: h, borderRadius: r, backgroundColor: '#cfbf92' }} />
+      <LinearGradient colors={['#3fae76', '#2b9161', '#1a6542']} style={{ width: w, height: h, borderRadius: r, alignItems: 'center', justifyContent: 'center', borderWidth: lift ? 2.5 : 1, borderColor: lift ? C.accent : 'rgba(0,0,0,0.25)' }}>{children}</LinearGradient>
+    </View>
   );
 }
 export function Okey({ g, ps, me, move }: { g: G; ps: string[]; me: string; move: Move }) {
@@ -325,28 +341,37 @@ export function Okey({ g, ps, me, move }: { g: G; ps: string[]; me: string; move
           </View>
         ))}
       </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'flex-end', paddingVertical: 12, borderRadius: 20, backgroundColor: '#14492f' }}>
+      <View style={{ paddingVertical: 16, paddingHorizontal: 6 }}>
+        {/* masa: eğik yeşil keçe, ahşap kenar */}
+        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, transform: [{ perspective: 700 }, { rotateX: '24deg' }] }}>
+          <LinearGradient colors={['#22744a', '#185c3a', '#11452b']} style={{ flex: 1, borderRadius: 22, borderWidth: 9, borderColor: '#6b4321', shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 12, shadowOffset: { width: 0, height: 10 }, elevation: 6 }} />
+        </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'flex-end' }}>
         {!!g.hand && (
           <View style={{ alignItems: 'center', gap: 4 }}>
-            <OkTile t={lp?.top} okey={g.okey} w={40} onPress={draw && lp?.top ? () => move({ draw: 'left' }) : undefined} sel={draw && !!lp?.top} />
+            <OkTile t={lp?.top} okey={g.okey} w={40} tilt={-5} onPress={draw && lp?.top ? () => move({ draw: 'left' }) : undefined} sel={draw && !!lp?.top} />
             <T style={{ fontSize: 11, color: '#bbf7d0' }}>{g.left ? `${displayName(g.left)}${lp?.top ? ' attı' : ''}` : 'Sol'}</T>
           </View>
         )}
         <View style={{ alignItems: 'center', gap: 4 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Ortadan taş çek, ${g.deck} taş kaldı`} disabled={!draw || !g.deck} onPress={() => move({ draw: 'deck' })}
-            style={{ width: 40, height: 57, borderRadius: 7, backgroundColor: '#1f8a55', borderWidth: draw ? 2.5 : 0, borderColor: C.accent, transform: [{ translateY: draw ? -6 : 0 }] }} />
-          <T style={{ fontSize: 11, color: '#bbf7d0' }}>{g.deck} taş</T>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Ortadan taş çek, ${g.deck} taş kaldı`} disabled={!draw || !g.deck} onPress={() => move({ draw: 'deck' })}>
+            <View style={{ position: 'absolute', top: 8, left: 3, transform: [{ rotate: '4deg' }] }}><OkBack w={40} /></View>
+            <View style={{ position: 'absolute', top: 4, left: -2, transform: [{ rotate: '-3deg' }] }}><OkBack w={40} /></View>
+            <OkBack w={40} lift={draw} />
+          </Pressable>
+          <T style={{ fontSize: 11, color: '#bbf7d0', marginTop: 6 }}>{g.deck} taş</T>
         </View>
         <View style={{ alignItems: 'center', gap: 4 }}>
-          <OkTile t={g.gost} w={40} />
+          <OkTile t={g.gost} w={40} tilt={-1.5} />
           <T style={{ fontSize: 11, color: '#bbf7d0' }}>Okey: {OK_RENK[g.okey.c]} {g.okey.n}</T>
         </View>
         {!!g.hand && (
           <View style={{ alignItems: 'center', gap: 4 }}>
-            <OkTile t={g.disc?.[me]?.top} okey={g.okey} w={40} />
+            <OkTile t={g.disc?.[me]?.top} okey={g.okey} w={40} tilt={4} />
             <T style={{ fontSize: 11, color: '#bbf7d0' }}>Attığın</T>
           </View>
         )}
+      </View>
       </View>
       {!!ev && <T accessibilityLiveRegion="polite" style={{ color: '#fde047', fontFamily: F.bold, textAlign: 'center' }}>{ev}</T>}
       {g.win && (
@@ -359,8 +384,11 @@ export function Okey({ g, ps, me, move }: { g: G; ps: string[]; me: string; move
         {draw ? 'Ortadan çek ya da soldakini al' : disc ? (sel == null ? 'Atacağın taşı seç' : 'Taşı at ya da elini bitir') : g.turn ? `${displayName(g.turn)} oynuyor…` : ''}
       </T>
       {!!g.hand && (
-        <View style={{ alignSelf: 'center', width: cols * (tw + 4) + 20, flexDirection: 'row', flexWrap: 'wrap', gap: 4, rowGap: 10, padding: 10, paddingTop: 14, borderRadius: 12, backgroundColor: '#8f5f31', borderBottomWidth: 6, borderBottomColor: '#5e3c1d' }}>
-          {order.map(id => by[id] && <OkTile key={id} t={by[id]} okey={g.okey} w={tw} sel={sel === id} onPress={() => setSel(sel === id ? null : id)} />)}
+        <View style={{ alignSelf: 'center', transform: [{ perspective: 900 }, { rotateX: '12deg' }], shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 12 }, elevation: 8 }}>
+          <LinearGradient colors={['#b27a42', '#8a5a2e', '#6e4521']} style={{ width: cols * (tw + 4) + 20, flexDirection: 'row', flexWrap: 'wrap', gap: 4, rowGap: 12, padding: 10, paddingTop: 16, borderRadius: 12, borderBottomLeftRadius: 16, borderBottomRightRadius: 16, borderBottomWidth: 8, borderBottomColor: '#4f2f13' }}>
+            <View pointerEvents="none" style={{ position: 'absolute', left: 6, right: 6, top: '50%', height: 6, marginTop: -1, borderRadius: 3, backgroundColor: '#5a3517', borderTopWidth: 2, borderTopColor: '#8a5a2e' }} />
+            {order.map(id => by[id] && <OkTile key={id} t={by[id]} okey={g.okey} w={tw} sel={sel === id} onPress={() => setSel(sel === id ? null : id)} />)}
+          </LinearGradient>
         </View>
       )}
       {!!g.hand && (

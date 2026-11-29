@@ -52,6 +52,16 @@
               "scheme": "https",
               "host": "kankahq.com",
               "pathPrefix": "/kod/"
+            },
+            {
+              "scheme": "https",
+              "host": "kankahq.com",
+              "path": "/login"
+            },
+            {
+              "scheme": "https",
+              "host": "kankahq.com",
+              "pathPrefix": "/kanal/"
             }
           ],
           "category": [

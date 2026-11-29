@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, Share, View } from 'react-native';
 import { router } from 'expo-router';
-import { onbMarkInvite, onbSet, useKanka } from '@/lib/kanka';
+import { onbClaim, onbMarkInvite, onbSet, useKanka } from '@/lib/kanka';
 import { inviteUrl } from '@/lib/admin';
 import { C, F } from '@/lib/theme';
 import { getItem, setItem } from '@/lib/storage';
@@ -24,9 +24,12 @@ export function OnbCard({ serverId }: { serverId?: string }) {
   const srv = useKanka(s => s.servers.find(x => x.id === serverId) || null);
   const [open, setOpen] = useState(true);
   useEffect(() => { getItem('kanka-onb-kapali').then(v => v === '1' && setOpen(false)); }, []);
-  if (!onb || onb.done || onb.dismissed) return null;
-  const st: Record<string, boolean> = { join: joined, msg: !!onb.msg, voice: !!onb.voice, invite: !!onb.invite, profile: !!onb.profile || prof };
+  const st: Record<string, boolean> = { join: joined, msg: !!onb?.msg, voice: !!onb?.voice, invite: !!onb?.invite, profile: !!onb?.profile || prof };
   const n = STEPS.filter(x => st[x.k]).length, left = STEPS.length - n;
+  // Hepsi bitti ama ödül gelmediyse (ör. bağlantı koptu) ödülü iste
+  const claim = !!onb && !onb.done && !onb.dismissed && !left && !onb.rewarded;
+  useEffect(() => { if (claim) onbClaim(); }, [claim]);
+  if (!onb || onb.done || onb.dismissed) return null;
   if (!left && onb.rewarded) return (
     <Pressable onPress={() => onbSet('done')} style={{ margin: 6, marginBottom: 8, padding: 14, borderRadius: 16, backgroundColor: C.accentSoft, borderWidth: 1, borderColor: C.accent, gap: 2 }}>
       <T style={{ fontFamily: F.black, fontSize: 15 }}>🐣 Hepsi tamam!</T>

@@ -1,8 +1,9 @@
-import { Modal, Pressable, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Modal, Pressable, Vibration, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
-import { useKanka } from '@/lib/kanka';
+import { setVoice, useKanka } from '@/lib/kanka';
 import { acceptCall, declineCall, leaveVoice, toggleMute, voiceTitle } from '@/lib/voice';
 import { T } from './ui';
 import { Icon } from './Icon';
@@ -62,5 +63,32 @@ export function IncomingCall() {
         )}
       </View>
     </Modal>
+  );
+}
+
+// Ekip geri sayımı: tam ekran sayaç, son 3 saniyede ve "GİT!"te titreşir
+export function CountOverlay() {
+  const d = useKanka(s => s.vCount), by = useKanka(s => (s.vCount ? s.users[s.vCount.by]?.displayName || s.vCount.by : ''));
+  const [left, setLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (!d) return;
+    const end = d.at + d.n * 1000; let last = -1;
+    const tick = () => {
+      const l = Math.min(d.n, Math.ceil((end - Date.now()) / 1000));
+      if (l === last) return; last = l; setLeft(l);
+      if (l <= 0) { Vibration.vibrate(400); clearInterval(t); setTimeout(() => setVoice({ vCount: null }), 1600); } else if (l <= 3) Vibration.vibrate(60);
+    };
+    const t = setInterval(tick, 50); tick();
+    return () => clearInterval(t);
+  }, [d]);
+  if (!d || left === null) return null;
+  const go = left <= 0;
+  return (
+    <Pressable accessibilityRole="alert" accessibilityLiveRegion="assertive" accessibilityLabel={go ? 'Git!' : `${d.label}, ${left}`} onPress={() => setVoice({ vCount: null })}
+      style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: go ? 'rgba(212,255,0,0.25)' : 'rgba(0,0,0,0.72)', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
+      <T style={{ fontFamily: F.black, fontSize: 20, color: C.accent, letterSpacing: 2 }}>{d.label}</T>
+      <T style={{ fontFamily: F.black, fontSize: go ? 96 : 140, color: go ? C.accent : C.ink, lineHeight: go ? 110 : 160 }}>{go ? 'GİT!' : left}</T>
+      <T style={{ color: C.muted, fontFamily: F.heavy }}>{by} başlattı · kapatmak için dokun</T>
+    </Pressable>
   );
 }
