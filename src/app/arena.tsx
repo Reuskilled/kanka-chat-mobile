@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ask, displayName, fire, findChannel, onSocket, useKanka, useReady } from '@/lib/kanka';
 import { joinVoice } from '@/lib/voice';
@@ -8,6 +8,7 @@ import { Screen, Section, Row, Chips, Empty } from '@/components/AdminUI';
 import { T, Button } from '@/components/ui';
 import { Avatar } from '@/components/Avatar';
 import { Pisti, Kart, Asmaca, Satranc, Okey } from '@/components/ArenaGames';
+import { RtGame } from '@/components/RtGame';
 
 // Sitedekiyle aynı oyunlar. Gerçek zamanlı olanlar (çizim + fizik) telefonda henüz oynanmıyor: lobide görünür, webden oynanır.
 const GAMES: Record<string, { e: string; ad: string; d: string; n: string; mobile: boolean }> = {
@@ -16,10 +17,10 @@ const GAMES: Record<string, { e: string; ad: string; d: string; n: string; mobil
   asmaca: { e: '🔤', ad: 'Harf Tahmin', d: 'Sırayla harf söyle, kelimeyi bil, puanları topla.', n: '2-8 kişi', mobile: true },
   satranc: { e: '♟️', ad: 'Satranç', d: 'Klasik satranç. Şah mat eden kazanır.', n: '2 kişi', mobile: true },
   okey: { e: '🀄', ad: 'Okey', d: 'Taşları diz, seri ya da çifte ile elini ilk bitir.', n: '2-4 kişi', mobile: true },
-  bilardo: { e: '🎱', ad: 'Bilardo', d: '8 top. Kendi grubunu sok, en son 8 numarayı.', n: '2 kişi', mobile: false },
-  dart: { e: '🎯', ad: 'Dart', d: '301\'den sıfıra ilk inen kazanır.', n: '2-4 kişi', mobile: false },
-  bilek: { e: '💪', ad: 'Bilek Güreşi', d: 'Güç topla, tam zamanında bas.', n: '2 kişi', mobile: false },
-  hokey: { e: '🏒', ad: 'Masa Hokeyi', d: 'Pakı rakibin kalesine sok. 7 gol alan kazanır.', n: '2 kişi', mobile: false },
+  bilardo: { e: '🎱', ad: 'Bilardo', d: '8 top. Kendi grubunu sok, en son 8 numarayı.', n: '2 kişi', mobile: true },
+  dart: { e: '🎯', ad: 'Dart', d: '301\'den sıfıra ilk inen kazanır.', n: '2-4 kişi', mobile: true },
+  bilek: { e: '💪', ad: 'Bilek Güreşi', d: 'Güç topla, tam zamanında bas.', n: '2 kişi', mobile: true },
+  hokey: { e: '🏒', ad: 'Masa Hokeyi', d: 'Pakı rakibin kalesine sok. 7 gol alan kazanır.', n: '2 kişi', mobile: true },
 };
 type Sum = { id: string; game: string; host: string; players: string[]; max: number; state: string };
 type Lobby = Sum & { ch: string; min: number; rt: boolean; watchers: number; g: any; ps: string[] | null; res: { rank: string[]; draw: boolean; delta: Record<string, number>; forfeit: string | null } | null; rematch: string[]; turnAt: number | null; turnSec: number | null };
@@ -31,7 +32,9 @@ function Countdown({ at, sec }: { at: number; sec: number }) {
   return <T style={{ fontSize: 12.5, color: left < 10 ? '#f87171' : C.muted, fontFamily: F.bold }}>{left} sn</T>;
 }
 
+const RT_GAMES = ['bilardo', 'dart', 'bilek', 'hokey'];
 export default function Arena() {
+  const { height: winH, width: winW } = useWindowDimensions();
   const p = useLocalSearchParams<{ lobi?: string; ch?: string }>();
   const ready = useReady();
   const me = useKanka(s => s.me)!;
@@ -83,7 +86,9 @@ export default function Arena() {
     const ps = L.ps || L.players;
     return (
       <Screen title={`${G?.e || '🎮'} ${G?.ad || L.game}`} sub={L.state === 'lobby' ? `Lobi · ${L.players.length}/${L.max}` : L.state === 'play' ? `Oyunda · ${L.watchers} izleyici` : 'Bitti'}
+        scroll={!(L.state === 'play' && RT_GAMES.includes(L.game))} // anlık oyunda sayfa kaymasın, sürükleme oyuna gitsin
         right={<Button kind="ghost" title="Listeye dön" style={{ height: 36, paddingHorizontal: 12, marginRight: 6 }} onPress={back} />}>
+        <View style={L.state === 'play' && RT_GAMES.includes(L.game) ? { padding: 14, gap: 10 } : { gap: 10 }}>
         {!!msg && <T accessibilityLiveRegion="polite" style={{ color: '#fbbf24', fontFamily: F.bold, textAlign: 'center' }}>{msg}</T>}
         {L.state === 'lobby' && (
           <>
@@ -106,6 +111,7 @@ export default function Arena() {
                 : L.game === 'asmaca' ? <Asmaca g={L.g} ps={ps} me={me} move={move} />
                   : L.game === 'satranc' ? <Satranc g={L.g} ps={ps} me={me} move={move} />
                     : L.game === 'okey' ? <Okey g={L.g} ps={ps} me={me} move={move} />
+                  : RT_GAMES.includes(L.game) ? <RtGame lobby={L} me={me} height={Math.min(winH * 0.66, winW * 1.5)} onToast={setMsg} />
                   : <Empty text="Bu oyun şimdilik webden ve masaüstünden oynanıyor. Bitince sonucu burada görürsün." />}
             {inIt && <Button kind="danger" title="Oyundan çekil" onPress={async () => { await call('arenaLeave', { id: L.id }); }} />}
           </>
@@ -127,6 +133,7 @@ export default function Arena() {
             {G?.mobile && <Button title={L.rematch.includes(me) ? `Rövanş bekleniyor (${L.rematch.length})` : 'Rövanş'} disabled={L.rematch.includes(me)} onPress={() => call('arenaRematch', { id: L.id })} />}
           </>
         )}
+        </View>
       </Screen>
     );
   }
