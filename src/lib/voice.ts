@@ -5,6 +5,7 @@ import { Alert, AppState, Vibration } from 'react-native';
 import { createAudioPlayer } from 'expo-audio';
 import { loopOn, loopStart, loopStop, playSound } from './sounds';
 import { setRecording } from './audioMode';
+import { playNote } from './instrEngine';
 import { abs } from './config';
 import { ask, fire, getState, type State, onSocket, setVoice, socketId, findChannel, displayName, dmPeers, afterAuth } from './kanka';
 import { router } from 'expo-router';
@@ -332,6 +333,8 @@ export function wireVoice() {
     if (!d.entry && d.by !== st().me) setVoice({ vToast: `${displayName(d.by)}: ${d.emoji || '🔊'} ${d.name || ''}` });
   });
   onSocket('voiceKicked', () => { leaveVoice(false); });
+  // Odadakilerin çaldığı notalar (enstrüman paneli)
+  onSocket('instr', (d: { i: string; n: number; v: number }) => { if (st().myVoice && !st().deaf && d?.i) playNote(d.i, d.n, d.v); });
   onSocket('vCount', (d: { n: number; label: string; by: string; at: number }) => { if (st().myVoice && d?.n) setVoice({ vCount: d }); });
   onSocket('voiceMoveTo', ({ ch }: { ch: string }) => { joinVoice(ch); });
   onSocket('srvMute', ({ on }: { on: boolean }) => { if (on) { setVoice({ muted: true }); applyMute(); } });

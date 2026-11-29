@@ -9,6 +9,7 @@ import { VideoView } from '@/components/VideoView';
 import { T, IconButton } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
+import { InstrumentSheet } from '@/components/Instrument';
 import { PingSheet, SoundboardSheet, StageBar, VoiceModSheet, canModVoice } from '@/components/VoicePanels';
 
 type TileInfo = { name: string; me: boolean; sid: string | null; video: any; mirror: boolean; live: boolean; watching: boolean; sharing: boolean };
@@ -79,7 +80,7 @@ export default function Ses() {
   const vToast = useKanka(s => s.vToast);
   const users = useKanka(s => s.users);
   const [full, setFull] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<'ping' | 'sb' | null>(null), [modOf, setModOf] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<'ping' | 'sb' | 'ins' | null>(null), [modOf, setModOf] = useState<string | null>(null);
   useEffect(() => { if (!vToast) return; const t = setTimeout(() => setVoice({ vToast: null }), 5000); return () => clearTimeout(t); }, [vToast]);
   const run = async (f: () => Promise<{ error?: string }>) => { const r = await f(); if (r.error) Alert.alert('Olmadı', r.error); };
 
@@ -119,6 +120,7 @@ export default function Ses() {
         </View>
         <IconButton label="Bağlantı ve ping" onPress={() => setSheet('ping')}><Icon name="zap" size={20} color={C.online} /></IconButton>
         <IconButton label="Ses paneli" onPress={() => setSheet('sb')}><T style={{ fontSize: 20 }}>🔊</T></IconButton>
+        <IconButton label="Enstrüman" onPress={() => setSheet('ins')}><T style={{ fontSize: 20 }}>🎹</T></IconButton>
         {!isCall && <IconButton label="Arena oyunları" onPress={() => router.push({ pathname: '/arena' as any, params: { ch } })}><Icon name="game" size={22} color={C.muted} /></IconButton>}
         {!isCall && <IconButton label="Oda sohbeti" onPress={() => router.push({ pathname: '/kanal/[id]', params: { id: ch } })}><Icon name="chat" size={21} color={C.muted} /></IconButton>}
       </View>
@@ -144,6 +146,7 @@ export default function Ses() {
       </View>
       <PingSheet open={sheet === 'ping'} onClose={() => setSheet(null)} />
       <SoundboardSheet ch={ch} open={sheet === 'sb'} onClose={() => setSheet(null)} />
+      <InstrumentSheet open={sheet === 'ins'} onClose={() => setSheet(null)} />
       <VoiceModSheet ch={ch} name={modOf} onClose={() => setModOf(null)} />
       <Modal visible={!!fullTile} animationType="fade" supportedOrientations={['portrait', 'landscape']} onRequestClose={() => setFull(null)}>
         <View style={{ flex: 1, backgroundColor: '#000' }}>
