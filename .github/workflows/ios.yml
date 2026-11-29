@@ -73,8 +73,10 @@ jobs:
           D="$RUNNER_TEMP/imza"; KC="$RUNNER_TEMP/kanka.keychain-db"; PW=$(openssl rand -hex 16)
           printf '%s' "$IOS_DIST_KEY" | sed 's/\\n/\n/g' > "$D/dist.key"
           openssl x509 -inform DER -in "$D/dist.cer" -out "$D/dist.pem"
-          LEG=""; openssl version | grep -q "^OpenSSL 3" && LEG="-legacy"  # macOS anahtarlığı eski p12 şifrelemesini bekler
-          openssl pkcs12 -export $LEG -inkey "$D/dist.key" -in "$D/dist.pem" -out "$D/dist.p12" -passout pass:"$PW" -name "Kanka Dist"
+          openssl version
+          # macOS anahtarlığı sadece eski p12 şifrelemesini (3DES + SHA1 MAC) açar; OpenSSL 3/4 varsayılanı AES + SHA256, LibreSSL zaten eski
+          ALG=""; openssl version | grep -q "^OpenSSL" && ALG="-keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1"
+          openssl pkcs12 -export $ALG -inkey "$D/dist.key" -in "$D/dist.pem" -out "$D/dist.p12" -passout pass:"$PW" -name "Kanka Dist"
           rm -f "$D/dist.key"
           security create-keychain -p "$PW" "$KC"; security set-keychain-settings -lut 7200 "$KC"; security unlock-keychain -p "$PW" "$KC"
           security import "$D/dist.p12" -k "$KC" -P "$PW" -T /usr/bin/codesign -T /usr/bin/security
