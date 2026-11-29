@@ -164,7 +164,8 @@ function onEvents(s: Socket) {
       applyLogin(r); bootE2E(null);
     });
   });
-  s.on('disconnect', () => set({ connected: false }));
+  // Sunucu bağlantıyı kendisi kestiyse kütüphane yeniden denemez; biraz bekleyip biz bağlanalım
+  s.on('disconnect', (reason: string) => { set({ connected: false }); if (reason === 'io server disconnect') setTimeout(() => { if (!s.connected) s.connect(); }, 3000); });
   s.on('connect_error', () => { set({ connected: false }); if (state.phase === 'boot') getItem(TOKEN).then(t => { if (!t) set({ phase: 'out' }); }); });
 
   s.on('e2eNeed', () => setTimeout(() => e2e.reshare(), 500 + Math.random() * 1500));
