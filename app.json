@@ -69,7 +69,7 @@
         "applinks:kankahq.com"
       ],
       "config": {
-        "usesNonExemptEncryption": true
+        "usesNonExemptEncryption": false
       },
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Sesli odalarda konuşmak, arama yapmak ve sesli mesaj kaydetmek için mikrofonun kullanılır.",
@@ -78,7 +78,7 @@
         "UIBackgroundModes": [
           "audio"
         ],
-        "ITSAppUsesNonExemptEncryption": true,
+        "ITSAppUsesNonExemptEncryption": false,
         "CFBundleDevelopmentRegion": "tr",
         "NSFaceIDUsageDescription": "Uygulama kilidini Face ID ile açabilmen için."
       },
