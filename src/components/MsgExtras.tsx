@@ -1,6 +1,6 @@
 // Mesaj türleri: anket, plan, zar / yazı-tura / XOX, şarkı; iletildi etiketi, yanıt dizisi düğmesi; zengin metin (kalın, italik, spoiler, sunucu emojisi)
 import { useState } from 'react';
-import { Alert, Linking, Pressable, TextInput, View } from 'react-native';
+import { Alert, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { C, F } from '@/lib/theme';
@@ -8,7 +8,7 @@ import { abs } from '@/lib/config';
 import { displayName, emojiMap, findChannel, openUser, planToggle, ticketClaim, ticketClose, ticketOpen, useKanka, vote, xoxMove } from '@/lib/kanka';
 import { Sheet } from './AdminUI';
 import type { Msg } from '@/lib/types';
-import { msgLinkLabel, openMsgLink } from '@/lib/msglink';
+import { msgLinkLabel, openMsgLink, openUrl } from '@/lib/msglink';
 import { T } from './ui';
 import { Icon } from './Icon';
 import { Avatar } from './Avatar';
@@ -56,7 +56,7 @@ export function RichText({ text, me, chId }: { text: string; me: string | null; 
           }
           case 'url': { const ml = msgLinkLabel(p.v);
             return ml ? <T key={i} onPress={() => openMsgLink(p.v)} style={{ fontSize: 14, color: C.accent, fontFamily: F.heavy, backgroundColor: C.accentSoft }}> {ml} </T>
-              : <T key={i} onPress={() => Linking.openURL(p.v)} style={{ fontSize: 15, color: '#7dd3fc', textDecorationLine: 'underline' }}>{p.v}</T>; }
+              : <T key={i} onPress={() => openUrl(p.v)} style={{ fontSize: 15, color: '#7dd3fc', textDecorationLine: 'underline' }}>{p.v}</T>; }
           case 'emo': return <Image key={i} source={{ uri: abs(p.u) || undefined }} accessibilityLabel={p.v} style={{ width: sz, height: sz, marginBottom: onlyEmo ? 0 : -4 }} contentFit="contain" />;
           default: return p.v;
         }
@@ -131,7 +131,7 @@ function Game({ m, me }: { m: Msg; me: string | null }) {
 function Song({ m }: { m: Msg }) {
   const s = m.song!;
   return (
-    <Pressable accessibilityRole="link" onPress={() => Linking.openURL(s.url)} style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, backgroundColor: C.card, maxWidth: 320 }}>
+    <Pressable accessibilityRole="link" onPress={() => openUrl(s.url)} style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, backgroundColor: C.card, maxWidth: 320 }}>
       <T style={{ fontSize: 24 }}>🎵</T>
       <View style={{ flex: 1, minWidth: 0 }}><T numberOfLines={2} style={{ fontFamily: F.heavy }}>{s.title}</T><T style={{ fontSize: 12, color: C.muted }}>Şarkı önerisi · aç</T></View>
     </Pressable>

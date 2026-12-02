@@ -16,6 +16,7 @@ import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { Message } from './Message';
 import { BotBadge } from './BotParts';
+import { AfisArka, Isim } from '@/components/Kozmetik';
 
 function Panel({ open, onClose, title, sub, children }: { open: boolean; onClose: () => void; title: string; sub?: string; children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
@@ -88,10 +89,11 @@ export function MembersPanel({ s, open, onClose }: { s: Server; open: boolean; o
         ) : (
           <Pressable accessibilityRole="button" accessibilityLabel={`${users[item.n]?.displayName || item.n} profilini aç`} onPress={() => { onClose(); setTimeout(() => openUser(item.n), Platform.OS === 'ios' ? 450 : 0); }}
             style={({ pressed }) => ({ height: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, borderRadius: 10, backgroundColor: pressed ? C.hover : 'transparent', opacity: presence[item.n] && presence[item.n] !== 'offline' ? 1 : 0.55 })}>
+            <AfisArka id={users[item.n]?.nameBanner} />
             <Avatar name={item.n} size={36} status />
             <View style={{ flex: 1, minWidth: 0 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <T numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.heavy, fontSize: 15, color: item.color || C.ink }}>{users[item.n]?.displayName || item.n}</T>
+                <Isim name={item.n} style={{ flexShrink: 1, fontFamily: F.heavy, fontSize: 15, color: item.color || C.ink }} />
                 {item.n === s.owner && <Icon name="crown" size={14} color="#facc15" />}
                 {!!users[item.n]?.bot && <BotBadge verified={typeof users[item.n]?.bot === 'object' && !!(users[item.n]!.bot as any).dogrulandi} />}
               </View>

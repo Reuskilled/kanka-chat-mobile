@@ -68,13 +68,14 @@ export type State = {
   watch: Record<string, WatchSt | null>; // birlikte izle (DM/grup)
   vLive: Record<string, string[]>; // ses odalarında ekran yayını yapanlar
   acct: Acct; // giriş sesi, gizlilik tercihleri, sunucu etiketleri
+  badgeInfo: Record<string, [string, string, string]>; // rozet: [simge, ad, açıklama] (sunucudaki BADGES)
 };
 export type TagDef = { t: string; i?: string; c?: string; st?: string; fx?: string; ad: string; simge?: string | null; simgeImg?: string | null };
 export type Onb = { msg?: boolean; voice?: boolean; invite?: boolean; profile?: boolean; done?: boolean; dismissed?: boolean; rewarded?: boolean };
 export type Acct = { onb: Onb | null; entry: { s: string | null; id: string; name: string; emoji?: string } | null; wrapOff: boolean; matchOff: boolean; botDmOff?: boolean; tagDefs: Record<string, TagDef>; tagCan: string[] };
 
 let state: State = {
-  phase: 'boot', connected: false, me: null, meUser: null, users: {}, presence: {}, servers: [], dms: [], voice: {},
+  badgeInfo: {}, phase: 'boot', connected: false, me: null, meUser: null, users: {}, presence: {}, servers: [], dms: [], voice: {},
   lastMsg: {}, msgs: {}, more: {}, typing: {}, cur: null, ageGate: null, u15: null, needVeli: false, warns: [], welcomeFor: null, friends: [], reqIn: [], reqOut: [], blocked: [], userSheet: null, dec: {}, ice: [], vflags: {}, myVoice: null, vPeers: [], vConnecting: false, muted: false, deaf: false, speaker: true, speaking: {}, ringing: null, outgoing: null, myCam: false, myScreen: false, camFront: true, vMedia: {}, vWatch: null, vVer: 0, vToast: null, vCount: null, vStage: null, minor: false, magaza: { play: false, apple: false }, e2eLocked: false, e2eBusy: false, notice: null, prefs: null, appForm: null, selServer: null, myEmail: null, toast: null, watch: {}, vLive: {}, acct: { onb: null, entry: null, wrapOff: false, matchOff: false, tagDefs: {}, tagCan: [] },
 };
 const subs = new Set<() => void>();
@@ -144,7 +145,7 @@ function applyLogin(r: LoginResult) {
   set({
     phase: 'in', me: r.user?.name ?? null, meUser: r.user ?? null, users, presence, servers: r.servers || [], dms: r.dms || [],
     voice: r.voice || {}, ice: (r as any).ice || [], lastMsg: r.lastMsg || {}, ageGate: r.ageGate ?? null, u15: r.u15 ?? null, needVeli: !!r.needVeli, warns: r.warns || [], minor: !!r.minor, magaza: (r as any).magaza || { play: false, apple: false }, friends: r.social?.friends || [], reqIn: r.social?.reqIn || [], reqOut: r.social?.reqOut || [], blocked: r.social?.blocked || [], prefs: r.prefs || state.prefs, myEmail: (r as any).myEmail ?? state.myEmail,
-    vLive: (r as any).live || {}, acct: { onb: (r as any).onb || null, entry: (r as any).entrySound || null, wrapOff: !!(r as any).wrapOff, matchOff: !!(r as any).matchOff, botDmOff: !!(r as any).botDmOff, tagDefs: (r as any).tagDefs || {}, tagCan: (r as any).tagCan || [] },
+    badgeInfo: (r as any).badgeInfo || {}, vLive: (r as any).live || {}, acct: { onb: (r as any).onb || null, entry: (r as any).entrySound || null, wrapOff: !!(r as any).wrapOff, matchOff: !!(r as any).matchOff, botDmOff: !!(r as any).botDmOff, tagDefs: (r as any).tagDefs || {}, tagCan: (r as any).tagCan || [] },
   });
   if (r.token) setItem(TOKEN, r.token);
   // Sunucu bildirim göndermeden önce "kişi şu an uygulamaya bakıyor mu" diye bakar: ön planda mıyız söyle

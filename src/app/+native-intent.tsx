@@ -12,6 +12,8 @@ export function redirectSystemPath({ path }: { path: string; initial: boolean })
     if (ml) { try { return `/kanal/${encodeURIComponent(decodeURIComponent(ml[2]))}?m=${encodeURIComponent(decodeURIComponent(ml[3]))}`; } catch { return '/'; } }
     const kn = /^\/?kanal\/([^/?#]{1,60})\/([^/?#]{1,120})\/?$/i.exec(p);
     if (kn) { try { return `/kanal/${encodeURIComponent(decodeURIComponent(kn[2]))}`; } catch { return '/'; } }
+    const be = /^\/?(?:bot-ekle\/([A-Za-z0-9_-]{3,40})|app\?(?:.*&)?botekle=([A-Za-z0-9_-]{3,40}))(?:[?&].*?izin=([A-Za-z,]{0,400}))?/i.exec(p);
+    if (be) return `/bot-ekle?id=${encodeURIComponent(be[1] || be[2])}${be[3] ? '&izin=' + encodeURIComponent(be[3]) : ''}`;
     const rst = /^\/?login\?(?:.*&)?sifirla=([A-Za-z0-9_-]{10,100})/i.exec(p);
     if (rst) return `/sifre?t=${encodeURIComponent(rst[1])}`;
     const kod = /^\/?kod\/([A-Za-z0-9_-]{3,40})/i.exec(p);
@@ -21,7 +23,7 @@ export function redirectSystemPath({ path }: { path: string; initial: boolean })
     if (SITE.test(path)) {
       // kankahq.com/isim özel davet linki olabilir
       const v = /^\/([a-z0-9-]{2,40})\/?$/i.exec(p);
-      if (v && !['app', 'davet', 'indir', 'giris', 'kayit', 'yardim', 'blog'].includes(v[1].toLowerCase())) return `/sunucu-ekle?kod=${encodeURIComponent('kankahq.com/' + v[1].toLowerCase())}`;
+      if (v && !['app', 'davet', 'indir', 'giris', 'kayit', 'yardim', 'blog', 'bot-ekle', 'gelistirici'].includes(v[1].toLowerCase())) return `/sunucu-ekle?kod=${encodeURIComponent('kankahq.com/' + v[1].toLowerCase())}`;
       return '/';
     }
     return path;

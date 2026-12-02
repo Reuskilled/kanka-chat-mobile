@@ -95,6 +95,11 @@ function MemberSheet({ s, name, onClose }: { s: Server; name: string | null; onC
         </View>
       </View>
       {!self && <Button kind="ghost" title="Mesaj gönder" icon={<Icon name="chat" size={18} />} onPress={() => { onClose(); router.push({ pathname: '/kanal/[id]', params: { id: dmIdWith(me || '', name) } }); }} />}
+      {!self && !owner && (isOwner(s) || can(s, 'administrator')) && (
+        <Section hint="Moderatörler mesaj siler, susturur, atar; Kanka Bot'un otomatik kuralları onlara dokunmaz.">
+          <ToggleRow title="Moderatör" value={s.roles?.[name] === 'mod'} disabled={busy === 'mod'} onChange={v => run('mod', 'setRole', { role: v ? 'mod' : 'member' })} last />
+        </Section>
+      )}
       {can(s, 'manageRoles') && roles.length > 0 && (!owner || isOwner(s)) && (
         <Section title="Roller">
           {roles.map((r, i) => <ToggleRow key={r.id} title={r.name} value={mine.includes(r.id)} disabled={busy === 'r' + r.id} onChange={v => setRole(r.id, v)} last={i === roles.length - 1} />)}

@@ -7,6 +7,9 @@ import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
 import { useKanka } from '@/lib/kanka';
 
+// Yuva ilk sekmede durur ama uygulama yine Sunucular'da açılır
+export const unstable_settings = { initialRouteName: 'index' };
+
 export default function TabsLayout() {
   const me = useKanka(s => s.me);
   const insets = useSafeAreaInsets();
@@ -23,6 +26,7 @@ export default function TabsLayout() {
         tabBarBadgeStyle: { backgroundColor: C.danger, fontFamily: F.black, fontSize: 10 },
       }}
     >
+      <Tabs.Screen name="yuva" options={{ title: 'Yuva', tabBarIcon: ({ color }) => <Icon name="sparkle" color={color} size={24} /> }} />
       <Tabs.Screen name="index" options={{ title: 'Sunucular', tabBarIcon: ({ color }) => <Icon name="home" color={color} size={24} /> }} />
       <Tabs.Screen name="mesajlar" options={{ title: 'Mesajlar', tabBarIcon: ({ color }) => <Icon name="chat" color={color} size={24} /> }} />
       <Tabs.Screen name="bildirimler" options={{ title: 'Bildirimler', tabBarIcon: ({ color }) => <Icon name="bell" color={color} size={24} /> }} />

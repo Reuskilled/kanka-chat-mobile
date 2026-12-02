@@ -19,7 +19,15 @@ export type User = {
   sp?: number | null; // Spark
   bot?: boolean | { app?: string; dogrulandi?: boolean; sahip?: string | null }; // geliştirici botu: uygulama bilgisi
   gizli?: boolean;
+  // görünüm (Market): avatar çerçevesi, profil efekti, isim afişi, isim stili (sadece Kurucu)
+  frame?: string | null;
+  effect?: string | null;
+  nameBanner?: string | null;
+  nameStyle?: NameStyle | null;
+  kurucu?: boolean;
+  badges?: string[]; // profilde gösterdiği rozetler
 };
+export type NameStyle = { font?: string; mode?: 'none' | 'solid' | 'gradient'; c1?: string; c2?: string; anim?: 'none' | 'flow' | 'shimmer' | 'glow' | 'rainbow' };
 
 export type Channel = {
   id: string;
@@ -61,6 +69,9 @@ export type Server = {
   description?: string;
   energy?: { total: number; level: number };
   bot?: BotCfg;
+  tag?: { t?: string; i?: string; c?: string; st?: string; fx?: string; on?: boolean } | null; // sunucu etiketi
+  tagAllowed?: boolean;
+  siteAdmin?: boolean;
   appCmds?: AppCmd[]; // sunucudaki botların / komutları
   emojis?: Record<string, string>;
   emojiMeta?: Record<string, { by: string; at: number }>;

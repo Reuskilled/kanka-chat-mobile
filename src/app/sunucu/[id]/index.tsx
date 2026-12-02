@@ -49,6 +49,8 @@ export default function SunucuMenu() {
         {can(s, 'manageRoles') && <Row icon="tag" title="Roller" sub={`${(s.customRoles || []).length} rol`} onPress={() => go('roller')} />}
         <Row icon="users" title="Üyeler" sub={isMod(s) ? 'Rol ver, sustur, at, yasakla' : 'Sunucudaki herkes'} onPress={() => go('uyeler')} last={!can(s, 'manageServer')} />
         {can(s, 'manageServer') && !s.public && <Row icon="userAdd" title="Davet linkleri" sub="Süreli ya da sınırlı link oluştur" onPress={() => go('davetler')} />}
+        {can(s, 'manageServer') && !!s.tagAllowed && <Row icon="tag" title="Sunucu etiketi" sub={s.tag?.on && s.tag.t ? `${s.tag.i && !s.tag.i.startsWith('px:') ? s.tag.i + ' ' : ''}${s.tag.t}` : 'Üyelerin ismine takabileceği rozet'} onPress={() => go('sunucu-etiketi')} />}
+        {can(s, 'manageServer') && !s.public && <Row icon="zap" title="Bot ekle" sub="Doğrulanmış botlar dizini" onPress={() => router.push('/botlar' as any)} />}
         {can(s, 'manageServer') && <Row icon="lock" title="Kanka Bot" sub={s.bot?.mod?.on ? `Koruma açık${s.bot.mod.spam ? ' · spam koruması açık' : ''}` : s.bot?.added ? 'Koruma kapalı' : 'Spam koruması, anti-nuke, filtreler'} onPress={() => go('bot')} last />}
       </Section>
       {(extras.length > 0) && <Section title="Topluluk">{extras.map((x, i) => <Row key={x[0]} icon={x[1]} title={x[2]} sub={x[3]} onPress={() => go(x[0])} last={i === extras.length - 1} />)}</Section>}

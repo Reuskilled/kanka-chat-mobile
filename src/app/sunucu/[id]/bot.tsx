@@ -71,6 +71,10 @@ export default function KankaBot() {
         </>}
       </Section>
       {!!w.on && <T style={{ fontSize: 12.5, color: C.faint, marginTop: -2 }}>{'{üye}, {sunucu} ve {sayı} yazabilirsin.'}</T>}
+      {!!w.on && <Button kind="ghost" title="Deneme mesajı gönder" busy={busy === 'wtest'} onPress={async () => {
+        setBusy('wtest'); const r = await ask<{ ok?: boolean; ch?: string; error?: string }>('botWelcomeTest', { serverId: s.id }); setBusy(null);
+        Alert.alert(r?.ok ? 'Gönderildi' : 'Gönderilemedi', r?.ok ? `Karşılama kartının denemesi #${r.ch} odasına düştü. Sen yazılmış gibi görünür.` : r?.error || 'Bir şeyler ters gitti');
+      }} />}
 
       <Section title="Oto-rol" hint="Sadece yetkisi olmayan roller verilebilir.">
         <ToggleRow title="Otomatik rol ver" value={!!ar.on} disabled={!!busy} onChange={v => save('autorole', { on: v })} last={!ar.on} />

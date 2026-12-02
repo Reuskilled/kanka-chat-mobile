@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View, Linking } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
 import { SERVER } from '@/lib/config';
-import { register } from '@/lib/kanka';
+import { ask, register, useKanka } from '@/lib/kanka';
 import { Button, ErrorText, Field, IconButton, T } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 
@@ -37,6 +37,26 @@ export default function Kayit() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<{ text: string; field?: string } | null>(null);
   const up = (k: keyof typeof f) => (v: string) => setF(o => ({ ...o, [k]: v }));
+  // Kapalı beta: kalan yer, kodun anında kontrolü, dolunca bekleme listesi (webdeki kayıtla aynı)
+  const [beta, setBeta] = useState<{ on?: boolean; full?: boolean; left?: number | null; waiting?: number } | null>(null);
+  const [codeRes, setCodeRes] = useState<{ c: string; ok?: boolean; by?: string | null; error?: string } | null>(null);
+  const [wait, setWait] = useState<{ open: boolean; email: string; busy?: boolean; err?: string; pos?: number; total?: number; invited?: boolean }>({ open: false, email: '' });
+  const connected = useKanka(st => st.connected);
+  useEffect(() => { if (connected) ask<typeof beta>('betaInfo').then(r => r && !(r as any).error && setBeta(r)); }, [connected]); // bağlantı kurulunca sor
+  const codeSeq = useRef(0);
+  useEffect(() => {
+    const c = f.code.trim();
+    if (c.replace(/^KNK-?/i, '').length < 6) return;
+    const my = ++codeSeq.current;
+    const t = setTimeout(async () => { const r = await ask<{ ok?: boolean; by?: string | null; error?: string }>('checkCode', c); if (my === codeSeq.current && r) setCodeRes({ c, ...r }); }, 300);
+    return () => clearTimeout(t);
+  }, [f.code]);
+  const codeOk = codeRes && codeRes.c === f.code.trim() ? codeRes : null; // sadece şu an yazılı kodun sonucu
+  const joinWait = async () => {
+    setWait(w => ({ ...w, busy: true, err: undefined }));
+    const r = await ask<{ ok?: boolean; error?: string; pos?: number; total?: number; invited?: boolean }>('waitlist', { email: wait.email.trim(), ref: f.code.trim() || null });
+    setWait(w => ({ ...w, busy: false, err: r?.error, ...(r?.ok ? { pos: r.pos, total: r.total, invited: r.invited } : null) }));
+  };
   const iso = parseDob(f.dob), age = ageOf(iso);
 
   const go = async () => {
@@ -44,7 +64,7 @@ export default function Kayit() {
     setBusy(true); setErr(null);
     const r = await register({ name: f.name.trim(), email: f.email.trim(), password: f.password, dob: iso, terms, veli: age !== null && age < 18 ? veli : undefined, code: f.code.trim() || undefined });
     setBusy(false);
-    if (r.error) setErr({ text: r.error, field: r.field });
+    if (r.error) { setErr({ text: r.error, field: r.field }); if ((r as any).full) setWait(w => ({ ...w, open: true, email: w.email || f.email.trim() })); }
   };
 
   return (
@@ -56,12 +76,35 @@ export default function Kayit() {
         <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 4, gap: 14 }} keyboardShouldPersistTaps="handled">
           <T accessibilityRole="header" style={{ fontFamily: F.black, fontSize: 28 }}>Hesap aç</T>
           <T style={{ color: C.muted, marginTop: -8, marginBottom: 6 }}>Bir dakika sürer, sonra kankalarınla buluş.</T>
+          {!!beta?.on && (
+            <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 28, borderRadius: 14, backgroundColor: C.accentSoft, marginTop: -4 }}>
+              <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: beta.full ? C.danger : C.accent }} />
+              <T style={{ fontSize: 12.5, fontFamily: F.heavy, color: C.accent }}>Kapalı beta{beta.full ? ' · şu an dolu' : beta.left != null && beta.left < 1000 ? ` · ${beta.left} yer kaldı` : ''}</T>
+            </View>
+          )}
+          {!!beta?.on && <T style={{ color: C.muted, fontSize: 13, marginTop: -4 }}>Kayıt için bir davet kodu ya da bir sunucunun davet linki gerekiyor.{beta.full ? ' Beta şu an dolu; bekleme listesine yazılabilirsin.' : ''}</T>}
+          {(wait.open || beta?.full) && (
+            <View style={{ padding: 14, borderRadius: 14, backgroundColor: C.card, gap: 10 }}>
+              <T style={{ fontFamily: F.black, fontSize: 16 }}>Bekleme listesi</T>
+              {wait.pos != null || wait.invited ? (
+                <T style={{ color: C.ink2 }}>{wait.invited ? 'Davetin gönderildi, e-postana bak ✉️' : `Listedesin! Sıran: ${wait.pos} / ${wait.total}. Yer açılınca e-postayla haber vereceğiz.`}</T>
+              ) : <>
+                <T style={{ color: C.muted, fontSize: 13.5 }}>Yer açılınca davet kodunu e-postana gönderelim.</T>
+                <Field label="E-posta" value={wait.email} onChangeText={v => setWait(w => ({ ...w, email: v }))} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder="ornek@gmail.com" />
+                <ErrorText>{wait.err}</ErrorText>
+                <Button title="Listeye yazıl" kind="ghost" busy={wait.busy} disabled={!wait.email.trim()} onPress={joinWait} />
+              </>}
+            </View>
+          )}
           <Field label="Kullanıcı adı" value={f.name} onChangeText={up('name')} autoCapitalize="none" autoCorrect={false} autoComplete="username-new" maxLength={20} placeholder="harf, rakam, _ . -" error={err?.field === 'name'} />
           <Field label="E-posta" value={f.email} onChangeText={up('email')} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder="ornek@gmail.com" error={err?.field === 'email'} />
           <Field label="Şifre" value={f.password} onChangeText={up('password')} secureTextEntry autoComplete="new-password" textContentType="newPassword" placeholder="En az 8 karakter" />
           <Field label="Doğum tarihi" value={f.dob} onChangeText={up('dob')} keyboardType="numbers-and-punctuation" placeholder="GG.AA.YYYY" maxLength={10} error={err?.field === 'dob'} />
           {age !== null && age < 15 && <ErrorText>{"Kanka'da hesap açmak için 15 yaşında ya da daha büyük olmalısın."}</ErrorText>}
           <Field label="Davet kodu (varsa)" value={f.code} onChangeText={up('code')} autoCapitalize="characters" placeholder="KNK-…" error={err?.field === 'code'} />
+          {!!codeOk && (codeOk.ok
+            ? <T style={{ color: C.online, fontSize: 13, fontFamily: F.heavy, marginTop: -8 }}>✓ Kod geçerli{codeOk.by ? ` · ${codeOk.by} seni davet etti` : ''}</T>
+            : <ErrorText>{codeOk.error}</ErrorText>)}
           <Check on={terms} onToggle={() => setTerms(v => !v)}>
             <T style={{ color: C.muted, fontSize: 14, lineHeight: 20 }}>
               <T onPress={() => Linking.openURL(SERVER + '/kosullar')} style={{ color: C.accent, fontSize: 14, fontFamily: F.heavy }}>Kullanım Koşulları</T>{"'nı ve "}

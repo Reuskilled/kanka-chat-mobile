@@ -15,6 +15,7 @@ import { UserTag } from './TagChip';
 import { Icon } from './Icon';
 import { BotBadge, CompRows, EmbedCard, EphFooter } from './BotParts';
 import { FwdTag, MsgKind, RichText, ThreadChip, TicketActions } from './MsgExtras';
+import { StilliIsim } from '@/components/Kozmetik';
 
 // Mesaj metni: @bahsetmeler vurgulu, linkler tıklanır
 function Reactions({ m, me }: { m: Msg; me: string | null }) {
@@ -199,7 +200,8 @@ export const Message = memo(function Message({ m, head, onLong, chId, onThread }
         )}
         {head && (
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-            <T numberOfLines={1} onPress={person ? () => openUser(author) : undefined} style={{ flexShrink: 1, fontFamily: F.black, fontSize: 15, color: m.color || u?.color || C.ink }}>{name}</T>
+            {u?.nameStyle ? <Pressable disabled={!person} onPress={() => openUser(author)} style={{ flexShrink: 1 }}><StilliIsim text={name} ns={u.nameStyle} style={{ fontFamily: F.black, fontSize: 15, color: m.color || u?.color || C.ink }} /></Pressable>
+              : <T numberOfLines={1} onPress={person ? () => openUser(author) : undefined} style={{ flexShrink: 1, fontFamily: F.black, fontSize: 15, color: m.color || u?.color || C.ink }}>{name}</T>}
             {!!m.author && <UserTag name={m.author} />}
             {(m.app || u?.bot || m.kind === 'bot') && <BotBadge verified={m.kind === 'bot' || !!m.appInfo?.dogrulandi || (typeof u?.bot === 'object' && !!u.bot.dogrulandi)} />}
             <T style={{ fontSize: 11.5, color: C.faint }}>{clock(m.time)}</T>

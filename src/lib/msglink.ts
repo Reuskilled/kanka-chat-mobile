@@ -1,7 +1,8 @@
 // kankahq.com/kanal/<sunucu ya da @me>/<oda>/<mesaj> bağlantıları uygulamanın içinde açılır (webdeki gibi)
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { router } from 'expo-router';
 import { ask, getState } from './kanka';
+import { redirectSystemPath } from '../app/+native-intent';
 
 const RE = /^https?:\/\/(?:www\.)?kankahq\.com\/kanal\/([^/\s?#]{1,60})\/([^/\s?#]{1,120})\/([^/\s?#]{1,80})\/?$/i;
 const dec = (x: string) => { try { return decodeURIComponent(x); } catch { return null; } };
@@ -29,4 +30,15 @@ export async function openMsgLink(u: string): Promise<boolean> {
   if ((r.geri || 0) > 1500) { Alert.alert('Açılamadı', 'Bu mesaj çok eski, buradan açılamıyor.'); return true; }
   router.push({ pathname: '/kanal/[id]', params: { id: p.ch, m: p.mid } });
   return true;
+}
+
+// Sohbetteki herhangi bir link: kankahq.com linkleri (davet, kayıt kodu, kanal, bot ekleme, özel sunucu linki)
+// uygulamanın içinde açılır; diğerleri tarayıcıda.
+export async function openUrl(u: string) {
+  if (await openMsgLink(u)) return;
+  if (/^https?:\/\/(?:www\.)?kankahq\.com/i.test(u)) {
+    const to = redirectSystemPath({ path: u, initial: false });
+    if (to && to !== '/' && !/^https?:/i.test(to)) { router.push(to as any); return; }
+  }
+  Linking.openURL(u).catch(() => {});
 }

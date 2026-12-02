@@ -9,6 +9,7 @@ import { VideoView } from '@/components/VideoView';
 import { T, IconButton } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
+import { AfisArka, StilliIsim } from '@/components/Kozmetik';
 import { InstrumentSheet } from '@/components/Instrument';
 import { PingSheet, SoundboardSheet, StageBar, VoiceModSheet, canModVoice } from '@/components/VoicePanels';
 
@@ -23,6 +24,7 @@ function Tile({ t, speaking, muted, deaf, onOpen, onLong }: { t: TileInfo; speak
       accessibilityRole={t.video || t.live || onLong ? 'button' : undefined}
       accessibilityLabel={`${name}${t.me ? ' (sen)' : ''}${speaking ? ', konuşuyor' : ''}${muted ? ', mikrofonu kapalı' : ''}${t.live && !t.watching ? ', ekran paylaşıyor, izlemek için dokun' : t.video ? ', görüntüyü büyütmek için dokun' : ''}`}
       style={{ flexBasis: big ? '100%' : '47%', flexGrow: 1, height: big ? 230 : 170, borderRadius: 18, backgroundColor: C.card, borderWidth: 1.5, borderColor: speaking ? C.online : C.line, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      {!t.video && speaking && <AfisArka id={u?.nameBanner} radius={0} dim={0.2} />}
       {t.video ? <VideoView stream={t.video} mirror={t.mirror} fit={t.live ? 'contain' : 'cover'} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         : <View style={{ borderRadius: 40, padding: 3, borderWidth: 3, borderColor: speaking ? C.online : 'transparent' }}><Avatar name={t.name} size={68} /></View>}
       {t.sharing && <T style={{ marginTop: 10, fontSize: 13, color: C.muted, fontFamily: F.bold }}>Ekranını paylaşıyorsun</T>}
@@ -39,7 +41,7 @@ function Tile({ t, speaking, muted, deaf, onOpen, onLong }: { t: TileInfo; speak
         </Pressable>
       )}
       <View style={{ position: 'absolute', left: 10, bottom: 10, right: 44, flexDirection: 'row' }}>
-        <T numberOfLines={1} style={{ fontFamily: F.heavy, fontSize: 13, backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: 'hidden' }}>{name}{t.me ? ' (sen)' : ''}</T>
+        <View style={{ flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, flexShrink: 1 }}><StilliIsim text={name + (t.me ? ' (sen)' : '')} ns={u?.nameStyle} style={{ fontFamily: F.heavy, fontSize: 13, color: C.ink }} /></View>
       </View>
       {(muted || deaf) && (
         <View style={{ position: 'absolute', right: 8, bottom: 8, width: 28, height: 28, borderRadius: 14, backgroundColor: C.danger, alignItems: 'center', justifyContent: 'center' }}>

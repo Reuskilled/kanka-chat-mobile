@@ -13,6 +13,7 @@ import { Sheet } from './AdminUI';
 import { T, Button } from './ui';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
+import { openUrl } from '@/lib/msglink';
 
 const tone = (c?: string | null) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c! : C.accent);
 const plain = (t?: string) => (t || '').replace(/\*\*|__|~~|`/g, '');
@@ -32,7 +33,7 @@ export function EmbedCard({ e }: { e: Embed }) {
     <View style={{ marginTop: 6, maxWidth: 340, borderRadius: 10, backgroundColor: C.card, borderLeftWidth: 4, borderLeftColor: tone(e.renk), padding: 12, gap: 6 }}>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          {!!e.baslik && <T onPress={e.url ? () => Linking.openURL(e.url!) : undefined} style={{ fontFamily: F.black, fontSize: 15, color: e.url ? '#7dd3fc' : C.ink }}>{e.baslik}</T>}
+          {!!e.baslik && <T onPress={e.url ? () => openUrl(e.url!) : undefined} style={{ fontFamily: F.black, fontSize: 15, color: e.url ? '#7dd3fc' : C.ink }}>{e.baslik}</T>}
           {!!e.aciklama && <T selectable style={{ fontSize: 14, lineHeight: 20, color: C.ink2 }}>{plain(e.aciklama)}</T>}
         </View>
         {th && <Image source={{ uri: th }} style={{ width: 64, height: 64, borderRadius: 8 }} contentFit="cover" />}
@@ -141,7 +142,7 @@ export function CompRows({ m, chId }: { m: Msg; chId: string }) {
       {m.comps.map((row, i) => (
         <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {row.map((c, j) => c.tur === 'buton'
-            ? <CompButton key={j} c={c} busy={busy === c.id} onPress={() => (c.stil === 'link' && c.url ? Linking.openURL(c.url) : run(c))} />
+            ? <CompButton key={j} c={c} busy={busy === c.id} onPress={() => (c.stil === 'link' && c.url ? openUrl(c.url) : run(c))} />
             : (
               <Pressable key={j} accessibilityRole="button" disabled={c.kapali} onPress={() => setPick(c)}
                 style={({ pressed }) => ({ flex: 1, minWidth: 200, maxWidth: 340, height: 42, borderRadius: 8, backgroundColor: pressed ? C.hover : C.field, borderWidth: 1, borderColor: C.lineStrong, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 8, opacity: c.kapali ? 0.45 : 1 })}>

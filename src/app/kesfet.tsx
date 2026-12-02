@@ -62,6 +62,10 @@ export default function Kesfet() {
       <View style={{ height: 60, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6 }}>
         <IconButton label="Geri" onPress={() => router.back()}><Icon name="back" stroke={2.4} /></IconButton>
         <T accessibilityRole="header" style={{ flex: 1, fontFamily: F.black, fontSize: 18 }}>Sunucu keşfet</T>
+        <Pressable accessibilityRole="button" accessibilityLabel="Bot dizini" onPress={() => router.push('/botlar' as any)}
+          style={({ pressed }) => ({ height: 36, paddingHorizontal: 12, marginRight: 8, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: pressed ? C.hover : C.field })}>
+          <Icon name="zap" size={15} color={C.accent} /><T style={{ fontFamily: F.heavy, fontSize: 13.5 }}>Botlar</T>
+        </Pressable>
       </View>
       <View style={{ paddingHorizontal: 14, gap: 10, paddingBottom: 8 }}>
         <View style={{ height: 44, borderRadius: 12, backgroundColor: C.field, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 }}>

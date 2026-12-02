@@ -8,6 +8,7 @@ import type { Dm } from '@/lib/types';
 import { T, IconButton } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
+import { AfisArka, Isim } from '@/components/Kozmetik';
 import { when } from '@/lib/time';
 
 function DmRow({ d }: { d: Dm }) {
@@ -24,12 +25,13 @@ function DmRow({ d }: { d: Dm }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${title} ile sohbet`} onPress={() => router.push({ pathname: '/kanal/[id]', params: { id: d.id } })}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: pressed ? C.hover : 'transparent', opacity: off ? 0.6 : 1 })}>
+      {!group && <AfisArka id={u?.nameBanner} radius={0} />}
       {group ? (
         <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#475569', alignItems: 'center', justifyContent: 'center' }}><Icon name="users" size={22} /></View>
       ) : <Avatar name={other} size={48} status />}
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <T numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.heavy, fontSize: 15.5 }}>{title}</T>
+          {group ? <T numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.heavy, fontSize: 15.5 }}>{title}</T> : <Isim name={other} style={{ flexShrink: 1, fontFamily: F.heavy, fontSize: 15.5, color: C.ink }} />}
           <T style={{ marginLeft: 'auto', fontSize: 12, color: C.faint, fontFamily: F.bold }}>{last ? when(last) : ''}</T>
         </View>
         {act ? <T numberOfLines={1} style={{ fontSize: 12.5, color: C.online, fontFamily: F.bold }}>{act.name}{act.detail ? ' · ' + act.detail : ''}</T>

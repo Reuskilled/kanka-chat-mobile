@@ -3,9 +3,11 @@ import { Image } from 'expo-image';
 import { C, F, statusColor } from '@/lib/theme';
 import { abs } from '@/lib/config';
 import { useKanka } from '@/lib/kanka';
+import { CerceveKatmani } from '@/components/Kozmetik';
 
 // Kullanıcı resmi: varsa resmi, yoksa baş harfi rengiyle. İsteğe bağlı durum noktası.
-export function Avatar({ name, size = 40, status = false, ring }: { name: string; size?: number; status?: boolean; ring?: string }) {
+// Market çerçevesi (frame) her yerde çizilir; çok küçük avatarlarda (20 px altı) ve frame={false} verilince çizilmez.
+export function Avatar({ name, size = 40, status = false, ring, frame = true }: { name: string; size?: number; status?: boolean; ring?: string; frame?: boolean }) {
   const u = useKanka(s => s.users[name]);
   const pres = useKanka(s => (status ? s.presence[name] : undefined));
   const url = abs(u?.avatar);
@@ -19,6 +21,7 @@ export function Avatar({ name, size = 40, status = false, ring }: { name: string
           <Text style={{ color: '#fff', fontFamily: F.black, fontSize: size * 0.42 }}>{(u?.displayName || name || '?').slice(0, 1).toLocaleUpperCase('tr')}</Text>
         )}
       </View>
+      {frame && size >= 20 && !ring && <CerceveKatmani id={u?.frame} size={size} />}
       {status && !u?.bot && name !== 'Kanka Bot' && (
         <View style={{ position: 'absolute', right: -1, bottom: -1, width: dot, height: dot, borderRadius: dot / 2, backgroundColor: statusColor(pres), borderWidth: Math.max(2, dot * 0.22), borderColor: C.bg }} />
       )}

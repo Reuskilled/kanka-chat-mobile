@@ -62,6 +62,11 @@
               "scheme": "https",
               "host": "kankahq.com",
               "pathPrefix": "/kanal/"
+            },
+            {
+              "scheme": "https",
+              "host": "kankahq.com",
+              "pathPrefix": "/bot-ekle/"
             }
           ],
           "category": [

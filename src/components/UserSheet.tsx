@@ -11,6 +11,7 @@ import { T, Button } from './ui';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { BotBadge } from './BotParts';
+import { Isim, ProfilEfekti } from '@/components/Kozmetik';
 
 // Engelle / şikayet et düğmeleri (üye listesindeki kartta da kullanılır)
 export function SafetyActions({ name, onDone }: { name: string; onDone?: () => void }) {
@@ -47,6 +48,70 @@ export function SafetyActions({ name, onDone }: { name: string; onDone?: () => v
   );
 }
 
+type Compat = { uyum: number; muzik: number | null; oyun: number | null; arenaUyum: number | null; sanatci: string[]; oyunlar: string[]; arena: string[]; neden: string | string[] };
+type BStat = { count?: number; total?: number; sample?: string[]; earned?: number | null; by?: string | null; error?: string };
+const tarih = (t: number) => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+// Profilde gösterilen rozetler; dokununca rozetin hikâyesi (kaç kişide var, ne zaman kazandı, arkadaşlarından kimde var)
+function Rozetler({ name }: { name: string }) {
+  const list = useKanka(s => s.users[name]?.badges) || [];
+  const info = useKanka(s => s.badgeInfo);
+  const [open, setOpen] = useState<string | null>(null);
+  const [res, setRes] = useState<{ k: string; r: BStat } | null>(null);
+  useEffect(() => { if (!open) return; ask<BStat>('badgeStats', { badge: open, owner: name }).then(r => setRes({ k: open + '|' + name, r: r || { error: 'Yüklenemedi' } })); }, [open, name]);
+  const st = open && res?.k === open + '|' + name ? res.r : null;
+  if (!list.length) return null;
+  const [e, ad, d] = (open && info[open]) || ['🏅', open || '', ''];
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {list.map(k => { const b = info[k] || ['🏅', k, '']; return (
+          <Pressable key={k} accessibilityRole="button" accessibilityLabel={`${b[1]} rozeti, ayrıntı`} onPress={() => setOpen(open === k ? null : k)}
+            style={{ height: 32, paddingHorizontal: 10, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: open === k ? C.accentSoft : C.card, borderWidth: 1, borderColor: open === k ? C.accent : 'transparent' }}>
+            <T style={{ fontSize: 15 }}>{b[0]}</T><T style={{ fontSize: 12.5, fontFamily: F.heavy }}>{b[1]}</T>
+          </Pressable>
+        ); })}
+      </View>
+      {!!open && (
+        <View style={{ padding: 12, borderRadius: 14, backgroundColor: C.card, gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><T style={{ fontSize: 26 }}>{e}</T><View style={{ flex: 1 }}><T style={{ fontFamily: F.black }}>{ad}</T>{!!d && <T style={{ fontSize: 12.5, color: C.muted }}>{d}</T>}</View></View>
+          {!st ? <T style={{ fontSize: 12.5, color: C.faint }}>Yükleniyor…</T> : st.error ? <T style={{ fontSize: 12.5, color: C.muted }}>{st.error}</T> : <>
+            {st.count != null && st.total ? <T style={{ fontSize: 13, color: C.ink2 }}>{"Kanka'da "}<T style={{ fontFamily: F.black, fontSize: 13 }}>{st.count} kişide</T>{` var · kullanıcıların %${Math.max(st.count ? 1 : 0, Math.round((st.count / st.total) * 100))}'i`}</T> : null}
+            {!!st.earned && <T style={{ fontSize: 13, color: C.ink2 }}>{tarih(st.earned)} tarihinde kazandı{st.by ? ` · veren: ${st.by}` : ''}</T>}
+            {!!st.sample?.length && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{st.sample.map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={n} onPress={() => openUser(n)}><Avatar name={n} size={26} /></Pressable>)}<T style={{ fontSize: 12.5, color: C.muted }}>da da var</T></View>}
+          </>}
+        </View>
+      )}
+    </View>
+  );
+}
+
+// Zevk uyumu: müzik, oyun ve Arena geçmişine göre (iki taraftan biri kapattıysa gösterilmez)
+function Uyum({ name }: { name: string }) {
+  const [c, setC] = useState<{ n: string; c: Compat | null } | null>(null);
+  useEffect(() => { ask<Compat | null>('compat', name).then(r => setC({ n: name, c: r || null })); }, [name]);
+  const x = c?.n === name ? c.c : null;
+  if (!x) return null;
+  const bar = (l: string, v: number | null) => v == null ? null : (
+    <View key={l} style={{ gap: 3 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T style={{ fontSize: 12.5, color: C.muted }}>{l}</T><T style={{ fontSize: 12.5, fontFamily: F.heavy }}>%{v}</T></View>
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: C.field, overflow: 'hidden' }}><View style={{ width: `${v}%`, height: '100%', backgroundColor: C.accent }} /></View>
+    </View>
+  );
+  return (
+    <View accessible accessibilityLabel={`Uyumunuz yüzde ${x.uyum}`} style={{ padding: 12, borderRadius: 14, backgroundColor: C.card, gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <T style={{ fontFamily: F.black, fontSize: 26, color: C.accent }}>%{x.uyum}</T>
+        <View style={{ flex: 1 }}><T style={{ fontFamily: F.black }}>Uyumunuz</T>{!!x.neden?.length && <T style={{ fontSize: 12.5, color: C.muted }}>{Array.isArray(x.neden) ? x.neden.slice(0, 3).join(' · ') : x.neden}</T>}</View>
+      </View>
+      {bar('Müzik', x.muzik)}{bar('Oyun', x.oyun)}{bar('Arena', x.arenaUyum)}
+      {!!x.sanatci.length && <T style={{ fontSize: 12.5, color: C.ink2 }}>🎧 Ortak sanatçılar: {x.sanatci.join(', ')}</T>}
+      {!!x.oyunlar.length && <T style={{ fontSize: 12.5, color: C.ink2 }}>🎮 Ortak oyunlar: {x.oyunlar.join(', ')}</T>}
+      {!!x.arena.length && <T style={{ fontSize: 12.5, color: C.ink2 }}>{`🃏 Arena'da: ${x.arena.join(', ')}`}</T>}
+    </View>
+  );
+}
+
 export function UserSheet() {
   const name = useKanka(s => s.userSheet);
   const me = useKanka(s => s.me);
@@ -67,11 +132,12 @@ export function UserSheet() {
   const bot = u?.bot ? (typeof u.bot === 'object' ? u.bot : {}) as { dogrulandi?: boolean; sahip?: string | null } : name === 'Kanka Bot' ? { dogrulandi: true, sahip: null } : null;
   return (
     <Sheet open onClose={close}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: u?.effect && u.effect !== 'none' ? 14 : 0, paddingTop: u?.effect && u.effect !== 'none' ? 34 : 0, borderRadius: 16, overflow: 'hidden' }}>
+        <ProfilEfekti id={u?.effect} h={140} />
         <Avatar name={name} size={60} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <T numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.black, fontSize: 20 }}>{u?.displayName || name}</T>
+            <Isim name={name} style={{ flexShrink: 1, fontFamily: F.black, fontSize: 20, color: C.ink }} />
             {bot && <BotBadge verified={!!bot.dogrulandi} />}
             <UserTag name={name} big onPress={sid => { close(); router.push({ pathname: '/etiket', params: { sid } }); }} />
           </View>
@@ -79,6 +145,8 @@ export function UserSheet() {
         </View>
       </View>
       {!!(u?.status || u?.bio) && <View style={{ padding: 12, borderRadius: 12, backgroundColor: C.card }}><T style={{ color: C.ink2 }}>{u?.status || u?.bio}</T></View>}
+      <Rozetler name={name} />
+      {name !== me && !bot && <Uyum name={name} />}
       {bot && (
         <View style={{ padding: 12, borderRadius: 12, backgroundColor: C.card, gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
