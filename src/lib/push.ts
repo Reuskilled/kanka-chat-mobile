@@ -7,8 +7,13 @@ import { AndroidImportance } from 'expo-notifications';
 import { ask, fire, getState } from './kanka';
 
 // Uygulama açıkken telefon bildirimi gösterme: sunucu zaten göndermiyor, gelse de uygulama içinde görünüyor
+// (Bildirim testi hariç: "Bildirimleri test et"e basınca test bildirimi uygulama açıkken de görünsün)
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false }),
+  handleNotification: async n => {
+    const d = (n.request.content.data as any) || (n.request.trigger as any)?.payload || {};
+    const test = d?.tag === 'test';
+    return { shouldShowBanner: test, shouldShowList: test, shouldPlaySound: test, shouldSetBadge: false };
+  },
 });
 
 let registered: string | null = null;
@@ -79,4 +84,32 @@ export function listenPush() {
   const tsub = Notifications.addPushTokenListener(t => { const tok = typeof t?.data === 'string' ? t.data : ''; if (tok && tok !== registered) register(tok); });
   const asub = AppState.addEventListener('change', s => { if (s === 'active') Notifications.dismissAllNotificationsAsync().catch(() => {}); });
   return () => { sub.remove(); tsub.remove(); asub.remove(); };
+}
+
+// Bildirim sorun gidericisi: zincirin her halkasını sırayla dener, ilk kopan yeri söyler.
+// 1) telefonun izni  2) Apple/Google'dan cihaz kodu  3) sunucuya kayıt + sunucuda APNs/FCM anahtarı  4) test gönderimi
+export type PushAdim = { ad: string; ok: boolean; not: string };
+export async function diagnosePush(): Promise<PushAdim[]> {
+  const out: PushAdim[] = [], ios = Platform.OS === 'ios', servis = ios ? 'Apple (APNs)' : 'Google (FCM)';
+  if (Platform.OS === 'web') return [{ ad: 'Telefon', ok: false, not: 'Bu test sadece telefon uygulamasında çalışır.' }];
+  let st = await Notifications.getPermissionsAsync().catch(() => null);
+  if (st && !st.granted && st.canAskAgain) st = await Notifications.requestPermissionsAsync().catch(() => st);
+  out.push({ ad: 'Bildirim izni', ok: !!st?.granted, not: st?.granted ? 'Açık' : ios ? 'Kapalı. Ayarlar › Bildirimler › Kanka Chat › Bildirimlere İzin Ver.' : 'Kapalı. Ayarlar › Uygulamalar › Kanka Chat › Bildirimler.' });
+  if (!st?.granted) return out;
+  let token = '';
+  try { const t = await Notifications.getDevicePushTokenAsync(); token = typeof t.data === 'string' ? t.data : ''; }
+  catch (e: any) { out.push({ ad: 'Cihaz kodu', ok: false, not: `${servis} cihaz kodu vermedi: ${String(e?.message || e).slice(0, 140)}` }); return out; }
+  out.push({ ad: 'Cihaz kodu', ok: !!token, not: token ? `${servis} kodu alındı (…${token.slice(-6)})` : `${servis} boş kod döndü` });
+  if (!token) return out;
+  const r = await ask<{ ok?: boolean; error?: string; hazir?: boolean }>('pushNative', { token, platform: ios ? 'ios' : 'android', ...(ios ? { sandbox: __DEV__ } : {}) });
+  if (r?.ok) registered = token;
+  out.push({ ad: 'Sunucuya kayıt', ok: !!r?.ok, not: r?.ok ? 'Bu telefon hesabına kayıtlı' : r?.error || 'Sunucu cevap vermedi' });
+  if (!r?.ok) return out;
+  out.push({ ad: 'Sunucunun bildirim anahtarı', ok: !!r.hazir, not: r.hazir ? `Sunucuda ${ios ? 'APNs' : 'Firebase'} anahtarı var` : `Sunucuda ${ios ? 'APNs anahtarı' : 'Firebase hizmet hesabı'} ayarlı değil: sunucu telefonlara bildirim gönderemez. Webde Yönetim paneli › Mobil bildirimler'den eklenmeli.` });
+  if (!r.hazir) return out;
+  const t0 = Date.now();
+  const x = await ask<{ ok?: boolean; error?: string; apns?: number; fcm?: number; hata?: number; sonHata?: { at: number; p: string; msg: string } | null }>('pushNativeTest', null);
+  const taze = x?.sonHata && x.sonHata.at >= t0 - 2000 ? x.sonHata : null;
+  out.push({ ad: 'Test bildirimi', ok: !!x?.ok && !taze, not: x?.error ? x.error : taze ? `${servis} reddetti: ${taze.msg}` : 'Gönderildi. Birkaç saniye içinde "Bildirimler çalışıyor 🎉" gelmeli. Gelmediyse telefonun Odak/Rahatsız Etmeyin modunu kontrol et.' });
+  return out;
 }

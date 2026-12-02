@@ -10,6 +10,7 @@ import { Image } from 'expo-image';
 import { Screen, Section, Row, Sheet, ToggleRow, Chips } from '@/components/AdminUI';
 import { T, Button } from '@/components/ui';
 import { getZil, preview, setZil, ZIL, type ZilId } from '@/lib/sounds';
+import { diagnosePush, type PushAdim } from '@/lib/push';
 
 type Lvl = 'all' | 'mentions' | 'none';
 const LVL: [Lvl, string][] = [['all', 'Tüm mesajlar'], ['mentions', 'Sadece etiketler'], ['none', 'Hiçbiri']];
@@ -57,6 +58,7 @@ export default function BildirimAyarlari() {
       <Sheet open={!!cur} onClose={() => setOpen(null)} title={cur?.name}>
         {cur && <SrvSettings s={cur} prefs={prefs} save={save} />}
       </Sheet>
+      <PushTest />
     </Screen>
   );
 }
@@ -85,5 +87,24 @@ function SrvSettings({ s, prefs, save }: { s: Server; prefs: Prefs | null; save:
       <Chips value={muteVal} options={MUTE} onChange={setMute} />
       <T style={{ fontSize: 12.5, color: C.muted }}>Susturulan sunucudan hiçbir bildirim gelmez. Tek tek odaların ayarı için odayı basılı tut.</T>
     </>
+  );
+}
+
+// Bildirim gelmiyorsa: izin → cihaz kodu → sunucuya kayıt → sunucunun anahtarı → test gönderimi; ilk kopan halkayı gösterir
+function PushTest() {
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<PushAdim[] | null>(null);
+  return (
+    <Section title="Sorun giderme" hint="Telefona bildirim gelmiyorsa buradan nerede takıldığını görebilirsin.">
+      <View style={{ padding: 12, gap: 10 }}>
+        <Button title={busy ? 'Kontrol ediliyor…' : 'Bildirimleri test et'} kind="ghost" busy={busy} onPress={async () => { setBusy(true); setRes(null); try { setRes(await diagnosePush()); } finally { setBusy(false); } }} />
+        {res?.map((a, i) => (
+          <View key={i} accessible accessibilityLabel={`${a.ad}: ${a.ok ? 'tamam' : 'sorun'}. ${a.not}`} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+            <T style={{ fontSize: 16, color: a.ok ? C.online : C.danger, width: 20 }}>{a.ok ? '✓' : '✕'}</T>
+            <View style={{ flex: 1 }}><T style={{ fontFamily: F.heavy, fontSize: 14 }}>{a.ad}</T><T selectable style={{ fontSize: 13, color: a.ok ? C.muted : C.ink2 }}>{a.not}</T></View>
+          </View>
+        ))}
+      </View>
+    </Section>
   );
 }
