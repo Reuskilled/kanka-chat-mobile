@@ -79,6 +79,8 @@ export type Server = {
   sbAll?: boolean;
   welcome?: Welcome | null;
   accepted?: boolean; // hoş geldin ekranı açıksa kuralları kabul etti mi
+  picks?: Picks | null; // ilgi alanı seçimi (seçenek → roller)
+  myPicks?: string[] | null; // benim seçtiklerim; null: hiç seçmedim
   gate?: { questions?: string[]; approval?: boolean } | null;
   secLevel?: number; // katılım güvenliği: 0 yok … 4 en yüksek
   sec?: { k: string; t: string; until?: number }[]; // benim için eksik hesap şartları
@@ -87,6 +89,7 @@ export type Server = {
 };
 export type SiteWarn = { id: string; at: number; reason: string; count?: number };
 export type Sound = { id: string; name: string; emoji?: string; vol?: number; url: string; by: string; at?: number; sec?: number };
+export type Picks = { title: string; multi: boolean; options: { id: string; emoji?: string; label: string; desc?: string; roles: string[] }[] };
 export type Welcome = { enabled?: boolean; message?: string; rules?: string[]; channels?: { id: string; desc?: string }[] };
 export type BotMod = { on?: boolean; antinuke?: boolean; spam?: boolean; invites?: boolean; links?: boolean; mentions?: boolean; caps?: boolean; words?: string };
 export type BotWelcome = { on?: boolean; ch?: string | null; text?: string; count?: boolean; role?: string | null; bye?: boolean; byeText?: string };

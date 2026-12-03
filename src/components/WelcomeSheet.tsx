@@ -3,18 +3,55 @@
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { acceptRules, openWelcome, useKanka } from '@/lib/kanka';
+import { acceptRules, openPicks, openWelcome, setPicks, useKanka } from '@/lib/kanka';
 import { C, F } from '@/lib/theme';
 import type { Server } from '@/lib/types';
 import { Sheet } from './AdminUI';
 import { T, Button } from './ui';
 import { Icon } from './Icon';
 
-const shown = new Set<string>();
-// Sunucu açıldığında bir kez kendiliğinden göster (kabul edilmemişse)
+const shown = new Set<string>(), pShown = new Set<string>();
+// Sunucu açıldığında bir kez kendiliğinden göster (kabul edilmemişse); kurallar tamamsa ilgi alanı seçimi
 export function maybeWelcome(s: Server | undefined) {
-  if (!s?.welcome?.enabled || s.accepted || shown.has(s.id)) return;
-  shown.add(s.id); openWelcome(s.id);
+  if (!s) return;
+  if (s.welcome?.enabled && !s.accepted) { if (!shown.has(s.id)) { shown.add(s.id); openWelcome(s.id); } return; }
+  maybePicks(s);
+}
+function maybePicks(s: Server) {
+  if (!s.picks || s.myPicks != null || pShown.has(s.id)) return;
+  pShown.add(s.id); setTimeout(() => openPicks(s.id), 350);
+}
+
+// İlgi alanı seçimi: seçeneğe bağlı roller verilir, odalar o rollerin izinlerine göre açılır
+export function PicksSheet() {
+  const id = useKanka(st => st.picksFor);
+  const s = useKanka(st => (id ? st.servers.find(x => x.id === id) || null : null));
+  return <Sheet open={!!s?.picks} onClose={() => openPicks(null)} title={s?.picks?.title}>{s?.picks && <PicksBody key={s.id} s={s} />}</Sheet>;
+}
+function PicksBody({ s }: { s: Server }) {
+  const p = s.picks!;
+  const [sel, setSel] = useState<string[]>(() => s.myPicks || []), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const first = s.myPicks == null;
+  const tap = (oid: string) => { setErr(''); setSel(x => (p.multi ? (x.includes(oid) ? x.filter(y => y !== oid) : [...x, oid]) : [oid])); };
+  const save = async () => { setBusy(true); const r = await setPicks(s.id, sel); setBusy(false); if (r.error) return setErr(r.error); openPicks(null); };
+  return (
+    <>
+      <T style={{ color: C.muted, lineHeight: 21 }}>{first ? `${s.name} sunucusunda seçtiklerine göre odalar açılır.` : 'Seçimini değiştirebilirsin; odaların ona göre güncellenir.'} {p.multi ? 'Birden fazla seçebilirsin.' : 'Birini seç.'}</T>
+      <View style={{ gap: 8 }}>
+        {p.options.map(o => { const on = sel.includes(o.id); return (
+          <Pressable key={o.id} accessibilityRole={p.multi ? 'checkbox' : 'radio'} accessibilityState={{ checked: on }} accessibilityLabel={o.label} onPress={() => tap(o.id)}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: on ? C.accent : C.line, backgroundColor: pressed ? C.hover : on ? C.accent + '18' : C.card })}>
+            {!!o.emoji && <T style={{ fontSize: 26 }}>{o.emoji}</T>}
+            <View style={{ flex: 1 }}><T style={{ fontFamily: F.heavy }}>{o.label}</T>{!!o.desc && <T style={{ fontSize: 12.5, color: C.muted }}>{o.desc}</T>}</View>
+            <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? C.accent : C.lineStrong, backgroundColor: on ? C.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on && <Icon name="check" size={13} color={C.onAccent} stroke={3} />}</View>
+          </Pressable>
+        ); })}
+      </View>
+      {!!err && <T style={{ color: '#f87171', fontSize: 13.5 }}>{err}</T>}
+      <Button title="Kaydet" busy={busy} onPress={save} />
+      <T style={{ color: C.faint, fontSize: 12.5, textAlign: 'center' }}>Sonra değiştirmek için sunucu menüsünden İlgi alanlarım satırına dokun.</T>
+    </>
+  );
 }
 
 export function WelcomeSheet() {
@@ -35,7 +72,7 @@ function Body({ s }: { s: Server }) {
     setBusy(true); const r = await acceptRules(s.id, ans.map(a => a.trim())); setBusy(false);
     if (r.error) return setErr(r.error);
     if (r.pending) return; // sayfa "başvurun inceleniyor" durumuna geçer
-    openWelcome(null); after?.();
+    openWelcome(null); after?.(); maybePicks({ ...s, accepted: true });
   };
   const openCh = (cid: string) => { const nav = () => router.push({ pathname: '/kanal/[id]', params: { id: cid } }); if (needs && !pend) go(nav); else { openWelcome(null); nav(); } };
   return (

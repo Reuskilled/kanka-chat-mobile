@@ -1,7 +1,7 @@
 import { Alert, Share } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
-import { useKanka, useSparkSatis } from '@/lib/kanka';
+import { useKanka, useSparkSatis, openPicks } from '@/lib/kanka';
 import { can, canAdmin, isMod, isOwner, inviteUrl, act } from '@/lib/admin';
 import { Screen, Section, Row, Empty } from '@/components/AdminUI';
 import { C } from '@/lib/theme';
@@ -61,6 +61,7 @@ export default function SunucuMenu() {
         </Section>
       )}
       <Section>
+        {!!s.picks && <Row icon="check" title="İlgi alanlarım" sub={s.myPicks?.length ? s.picks.options.filter(o => s.myPicks!.includes(o.id)).map(o => o.label).join(', ') : 'Neyle ilgilendiğini seç, odaların ona göre açılsın'} onPress={() => openPicks(s.id)} />}
         <Row icon="bell" title="Bildirimler" sub="Tüm mesajlar, sadece etiketler ya da sustur" onPress={() => router.push({ pathname: '/bildirim-ayarlari', params: { sid: s.id } })} last={!!s.public} />
         {!s.public && <Row icon="sparkle" title="Sunucunun yılı" sub="Kanka Wrapped: bu yıl burada neler oldu" onPress={() => router.push({ pathname: '/wrapped', params: { server: s.id } })} last />}
       </Section>

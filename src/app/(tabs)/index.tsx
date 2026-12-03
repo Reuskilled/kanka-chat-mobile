@@ -7,7 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
 import { abs } from '@/lib/config';
-import { fire, getState, liveInfo, type LiveInfo, orderServers, savePrefs, useKanka, railUnits, saveUnits, unitsWithout, newFolderId, folderName, FOLDER_COLORS, FOLDER_COLOR_AD, type Unit } from '@/lib/kanka';
+import { fire, getState, liveInfo, type LiveInfo, orderServers, savePrefs, useKanka, railUnits, saveUnits, unitsWithout, newFolderId, folderName, FOLDER_COLORS, FOLDER_COLOR_AD, type Unit, openPicks } from '@/lib/kanka';
 import { getItem, setItem } from '@/lib/storage';
 import type { Channel, Folder, Server } from '@/lib/types';
 import { T, Button } from '@/components/ui';
@@ -316,6 +316,7 @@ function ServerMenu({ s, index, count, folder, onClose, onMove, onFolder }: { s:
       </View>
       <View style={{ borderRadius: 14, backgroundColor: C.card, overflow: 'hidden' }}>
         <Row icon="bell" title="Bildirimler" onPress={() => { onClose(); router.push({ pathname: '/bildirim-ayarlari', params: { sid: s.id } }); }} />
+        {!!s.picks && <Row icon="check" title="İlgi alanlarım" onPress={() => { onClose(); openPicks(s.id); }} />}
         <Row icon={canAdmin(s) ? 'settings' : 'userAdd'} title={canAdmin(s) ? 'Sunucu ayarları' : 'Davet et ve bilgiler'} onPress={() => { onClose(); router.push(`/sunucu/${s.id}` as any); }} />
         {!!(s.invite || s.vanity) && <Row icon="userAdd" title="Davet linkini kopyala" onPress={() => { Clipboard.setStringAsync(inviteUrl(s)); onClose(); }} />}
         {!s.public && s.owner !== getMe() && <Row icon="logout" title="Sunucudan ayrıl" danger onPress={leave} last />}

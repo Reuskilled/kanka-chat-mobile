@@ -17,7 +17,7 @@ import { UserSheet } from '@/components/UserSheet';
 import { AppFormSheet } from '@/components/BotParts';
 import { LockScreen } from '@/components/LockScreen';
 import { AccountGates } from '@/components/AccountGates';
-import { WelcomeSheet } from '@/components/WelcomeSheet';
+import { PicksSheet, WelcomeSheet } from '@/components/WelcomeSheet';
 import { Toast } from '@/components/Toast';
 import { wireLock } from '@/lib/lock';
 import { wireWidget } from '@/widget/sync';
@@ -67,6 +67,7 @@ export default function RootLayout() {
       {phase === 'in' && <UserSheet />}
       {phase === 'in' && <AppFormSheet />}
       {phase === 'in' && <WelcomeSheet />}
+      {phase === 'in' && <PicksSheet />}
       {phase === 'in' && <AccountGates />}
       {phase === 'in' && <Toast />}
       {phase === 'in' && <CountOverlay />}

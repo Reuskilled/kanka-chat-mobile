@@ -31,6 +31,7 @@ export type State = {
   needVeli: boolean;
   warns: SiteWarn[];
   welcomeFor: string | null;
+  picksFor: string | null;
   friends: string[];
   reqIn: string[]; // bana gelen arkadaşlık istekleri
   reqOut: string[]; // benim gönderdiklerim
@@ -76,7 +77,7 @@ export type Acct = { onb: Onb | null; entry: { s: string | null; id: string; nam
 
 let state: State = {
   badgeInfo: {}, phase: 'boot', connected: false, me: null, meUser: null, users: {}, presence: {}, servers: [], dms: [], voice: {},
-  lastMsg: {}, msgs: {}, more: {}, typing: {}, cur: null, ageGate: null, u15: null, needVeli: false, warns: [], welcomeFor: null, friends: [], reqIn: [], reqOut: [], blocked: [], userSheet: null, dec: {}, ice: [], vflags: {}, myVoice: null, vPeers: [], vConnecting: false, muted: false, deaf: false, speaker: true, speaking: {}, ringing: null, outgoing: null, myCam: false, myScreen: false, camFront: true, vMedia: {}, vWatch: null, vVer: 0, vToast: null, vCount: null, vStage: null, minor: false, magaza: { play: false, apple: false }, e2eLocked: false, e2eBusy: false, notice: null, prefs: null, appForm: null, selServer: null, myEmail: null, toast: null, watch: {}, vLive: {}, acct: { onb: null, entry: null, wrapOff: false, matchOff: false, tagDefs: {}, tagCan: [] },
+  lastMsg: {}, msgs: {}, more: {}, typing: {}, cur: null, ageGate: null, u15: null, needVeli: false, warns: [], welcomeFor: null, picksFor: null, friends: [], reqIn: [], reqOut: [], blocked: [], userSheet: null, dec: {}, ice: [], vflags: {}, myVoice: null, vPeers: [], vConnecting: false, muted: false, deaf: false, speaker: true, speaking: {}, ringing: null, outgoing: null, myCam: false, myScreen: false, camFront: true, vMedia: {}, vWatch: null, vVer: 0, vToast: null, vCount: null, vStage: null, minor: false, magaza: { play: false, apple: false }, e2eLocked: false, e2eBusy: false, notice: null, prefs: null, appForm: null, selServer: null, myEmail: null, toast: null, watch: {}, vLive: {}, acct: { onb: null, entry: null, wrapOff: false, matchOff: false, tagDefs: {}, tagCan: [] },
 };
 const subs = new Set<() => void>();
 export const getState = () => state;
@@ -305,6 +306,12 @@ export async function setDob(iso: string): Promise<{ error?: string; locked?: bo
 export async function veliOnay() { const r = await ask<{ ok?: boolean; error?: string }>('veliOnay', {}); if (r?.ok) set({ needVeli: false }); return r?.error || null; }
 export function warnSeen(id: string) { fire('warnSeen', id); set(st => ({ warns: st.warns.filter(w => w.id !== id) })); }
 export const openWelcome = (serverId: string | null) => set({ welcomeFor: serverId });
+export const openPicks = (serverId: string | null) => set({ picksFor: serverId });
+export async function setPicks(serverId: string, ids: string[]): Promise<{ error?: string }> {
+  const r = await ask<{ ok?: boolean; error?: string; picks?: string[] }>('picksSet', { serverId, ids });
+  if (r?.ok) set(st => ({ servers: st.servers.map(s => (s.id === serverId ? { ...s, myPicks: r.picks || ids } : s)) }));
+  return r?.ok ? {} : { error: r?.error || 'Bağlantı yok' };
+}
 export async function acceptRules(serverId: string, answers: string[]): Promise<{ error?: string; pending?: boolean }> {
   const r = await ask<{ ok?: boolean; error?: string; pending?: boolean }>('acceptRules', { serverId, answers });
   if (r?.ok) set(st => ({ servers: st.servers.map(s => (s.id === serverId ? (r.pending ? { ...s, apply: 'bekliyor' } : { ...s, accepted: true }) : s)) }));
