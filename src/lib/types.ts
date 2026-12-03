@@ -80,6 +80,7 @@ export type Server = {
   welcome?: Welcome | null;
   accepted?: boolean; // hoş geldin ekranı açıksa kuralları kabul etti mi
   picks?: Picks | null; // ilgi alanı seçimi (seçenek → roller)
+  partnerCamp?: boolean; // partner kampanyası var ve ben sahibim/yönetimdenim
   myPicks?: string[] | null; // benim seçtiklerim; null: hiç seçmedim
   gate?: { questions?: string[]; approval?: boolean } | null;
   secLevel?: number; // katılım güvenliği: 0 yok … 4 en yüksek
