@@ -1,7 +1,6 @@
 import { memo, useState } from 'react';
 import { router } from 'expo-router';
 import { ActivityIndicator, Alert, Pressable, View, Linking } from 'react-native';
-import { Image } from 'expo-image';
 import { C, F } from '@/lib/theme';
 import { abs } from '@/lib/config';
 import { useKanka, react, openUser, displayName } from '@/lib/kanka';
@@ -13,6 +12,7 @@ import { T } from './ui';
 import { Avatar } from './Avatar';
 import { UserTag } from './TagChip';
 import { Icon } from './Icon';
+import { MsgImage, openImages } from './ImageViewer';
 import { BotBadge, CompRows, EmbedCard, EphFooter } from './BotParts';
 import { FwdTag, MsgKind, RichText, ThreadChip, TicketActions } from './MsgExtras';
 import { StilliIsim } from '@/components/Kozmetik';
@@ -62,6 +62,7 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
   }
   if (m.kind === 'arena' && (m as any).arena) return <ArenaCard a={(m as any).arena} ch={(m as any).channelId} />;
   const img = abs(m.image || (typeof m.gif === 'string' ? m.gif : (m.gif as any)?.url));
+  const gallery = [img, ...(m.files || []).filter(f => f.kind === 'image').map(f => abs(f.url))].filter((u): u is string => !!u);
   return (
     <View>
       {m.kind === 'bot' && m.bot ? (m.bot.plain ? (!!m.bot.text && <RichText text={m.bot.text} me={me} chId={chId} />) : (
@@ -81,15 +82,9 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
       ) : !!m.text && <RichText text={m.text} me={me} chId={chId} />}
       <MsgKind m={m} me={me} />
       {!!m.audio && <VoiceNote id={m.id} src={m.audio} dur={m.duration || 0} />}
-      {img && (
-        <Pressable accessibilityRole="imagebutton" accessibilityLabel="Görseli aç" onPress={() => Linking.openURL(img)}>
-          <Image source={{ uri: img }} style={{ marginTop: 6, width: 240, height: 170, borderRadius: 14, backgroundColor: C.card }} contentFit="cover" transition={150} />
-        </Pressable>
-      )}
+      {img && <MsgImage uri={img} onPress={() => openImages(gallery, 0)} />}
       {(m.files || []).map((f, i) => f.kind === 'image' ? (
-        <Pressable key={i} accessibilityRole="imagebutton" accessibilityLabel={`${f.name || 'Resim'} aç`} onPress={() => { const u = abs(f.url); if (u) Linking.openURL(u); }}>
-          <Image source={{ uri: abs(f.url) || undefined }} style={{ marginTop: 6, width: 240, height: 180, borderRadius: 14, backgroundColor: C.card }} contentFit="cover" transition={150} />
-        </Pressable>
+        abs(f.url) ? <MsgImage key={i} uri={abs(f.url)!} label={f.name} onPress={() => openImages(gallery, gallery.indexOf(abs(f.url)!))} /> : null
       ) : (
         <FileCard key={i} name={f.name || 'dosya'} note={f.size ? fmtSize(f.size) : undefined} onPress={() => { const u = abs(f.url); if (u) Linking.openURL(u); }} />
       ))}
@@ -127,9 +122,10 @@ function EncFileCard({ f }: { f: EncFile }) {
 function EncImage({ f }: { f: EncFile }) {
   const { url, failed } = useEncFile(f, true);
   if (failed) return <FileCard name={f.n || 'Resim'} note="açılamadı" />;
+  if (url) return <MsgImage uri={url} label={f.n || 'Şifreli resim'} onPress={() => openImages([url])} />;
   return (
     <View style={{ marginTop: 6, width: 240, height: 180, borderRadius: 14, backgroundColor: C.card, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-      {url ? <Image source={{ uri: url }} style={{ width: 240, height: 180 }} contentFit="cover" accessibilityLabel={f.n || 'Şifreli resim'} /> : <Icon name="lock" size={20} color={C.faint} />}
+      <Icon name="lock" size={20} color={C.faint} />
     </View>
   );
 }

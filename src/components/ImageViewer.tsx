@@ -1,0 +1,63 @@
+// Mesajdaki resimler: kendi oranında (kırpmadan) gösterim ve uygulama içi tam ekran görüntüleyici
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Dimensions, Linking, Modal, Pressable, ScrollView, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
+import { Image } from 'expo-image';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { C } from '@/lib/theme';
+import { Icon } from './Icon';
+import { T } from './ui';
+
+// Yüklenen resimlerin oranı: tekrar çizimde yer zıplamasın
+const ratios = new Map<string, number>();
+const MAX_W = 260, MAX_H = 340, MIN_SIDE = 90;
+
+export function MsgImage({ uri, label, onPress }: { uri: string; label?: string; onPress: () => void }) {
+  const [r, setR] = useState(() => ratios.get(uri) || 0);
+  let w = MAX_W, h = 180;
+  if (r) { h = w / r; if (h > MAX_H) { h = MAX_H; w = h * r; } w = Math.max(MIN_SIDE, w); h = Math.max(MIN_SIDE, h); }
+  return (
+    <Pressable accessibilityRole="imagebutton" accessibilityLabel={label ? `${label}, görseli aç` : 'Görseli aç'} onPress={onPress} style={{ marginTop: 6, alignSelf: 'flex-start' }}>
+      <Image source={{ uri }} style={{ width: w, height: h, borderRadius: 14, backgroundColor: C.card }} contentFit={r ? 'cover' : 'contain'} transition={150}
+        onLoad={e => { const { width, height } = e.source; if (width && height) { const x = width / height; ratios.set(uri, x); if (Math.abs(x - r) > 0.01) setR(x); } }} />
+    </Pressable>
+  );
+}
+
+// ---- Tam ekran görüntüleyici (tek kopya, _layout'ta) ----
+type St = { list: string[]; i: number } | null;
+let st: St = null; const subs = new Set<() => void>();
+export function openImages(list: string[], i = 0) { const l = list.filter(Boolean); if (!l.length) return; st = { list: l, i: Math.min(Math.max(i, 0), l.length - 1) }; subs.forEach(f => f()); }
+const close = () => { st = null; subs.forEach(f => f()); };
+const setIdx = (i: number) => { if (st && st.i !== i) { st = { ...st, i }; subs.forEach(f => f()); } };
+const useSt = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => st);
+
+export function ImageViewer() {
+  const s = useSt(), ins = useSafeAreaInsets();
+  const [W, setW] = useState(Dimensions.get('window').width), ref = useRef<ScrollViewInstance | null>(null), list = s?.list;
+  const idx = s?.i || 0;
+  // açılınca ya da ekran dönünce doğru resme kaydır
+  useEffect(() => { if (list) setTimeout(() => ref.current?.scrollTo({ x: (st?.i || 0) * W, animated: false }), 0); }, [list, W]);
+  if (!s) return null;
+  const cur = s.list[idx] || s.list[0], http = /^https?:/.test(cur);
+  return (
+    <Modal visible animationType="fade" transparent statusBarTranslucent onRequestClose={close} supportedOrientations={['portrait', 'landscape']}>
+      <View style={{ flex: 1, backgroundColor: '#000000f2' }} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
+        <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => setIdx(Math.round(e.nativeEvent.contentOffset.x / W))}>
+          {s.list.map((u, i) => (
+            // iOS'ta iki parmakla yakınlaştırma; Android'de resim ekrana sığar
+            <ScrollView key={i} style={{ width: W }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' }} maximumZoomScale={4} minimumZoomScale={1} centerContent bouncesZoom showsVerticalScrollIndicator={false}>
+              <Pressable onPress={close} style={{ width: W, flex: 1 }} accessibilityLabel="Kapat">
+                <Image source={{ uri: u }} style={{ width: W, flex: 1 }} contentFit="contain" accessibilityLabel={`Görsel ${i + 1}`} />
+              </Pressable>
+            </ScrollView>
+          ))}
+        </ScrollView>
+        <View style={{ position: 'absolute', top: ins.top + 10, left: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Kapat" hitSlop={10} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#ffffff22', alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={20} color="#fff" /></Pressable>
+          <View style={{ flex: 1, alignItems: 'center' }}>{s.list.length > 1 && <T style={{ color: '#fff', fontSize: 14 }}>{idx + 1} / {s.list.length}</T>}</View>
+          {http ? <Pressable onPress={() => Linking.openURL(cur)} accessibilityRole="button" accessibilityLabel="Tarayıcıda aç ve kaydet" hitSlop={10} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#ffffff22', alignItems: 'center', justifyContent: 'center' }}><Icon name="down" size={19} color="#fff" /></Pressable> : <View style={{ width: 40 }} />}
+        </View>
+      </View>
+    </Modal>
+  );
+}
