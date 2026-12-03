@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { acceptRules, openPicks, openWelcome, setPicks, useKanka } from '@/lib/kanka';
+import { acceptRules, getState, openPicks, openWelcome, setPicks, useKanka } from '@/lib/kanka';
 import { C, F } from '@/lib/theme';
 import type { Server } from '@/lib/types';
 import { Sheet } from './AdminUI';
@@ -18,7 +18,7 @@ export function maybeWelcome(s: Server | undefined) {
   maybePicks(s);
 }
 function maybePicks(s: Server) {
-  if (!s.picks || s.myPicks != null || pShown.has(s.id)) return;
+  if (!s.picks || s.myPicks != null || s.owner === getState().me || pShown.has(s.id)) return; // sahip kurduğu seçimi her girişte görmesin
   pShown.add(s.id); setTimeout(() => openPicks(s.id), 350);
 }
 
