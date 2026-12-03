@@ -20,7 +20,7 @@ import { LockScreen } from '@/components/LockScreen';
 import { AccountGates } from '@/components/AccountGates';
 import { PicksSheet, WelcomeSheet } from '@/components/WelcomeSheet';
 import { ImageViewer } from '@/components/ImageViewer';
-import { Toast } from '@/components/Toast';
+import { Banner, Toast } from '@/components/Toast';
 import { wireLock } from '@/lib/lock';
 import { wireWidget } from '@/widget/sync';
 
@@ -73,6 +73,7 @@ export default function RootLayout() {
       <ImageViewer />
       {phase === 'in' && <AccountGates />}
       {phase === 'in' && <Toast />}
+      {phase === 'in' && <Banner />}
       {phase === 'in' && <CountOverlay />}
       {phase === 'in' && inVoice && <InstrHost />}
       {phase === 'in' && <LockScreen />}

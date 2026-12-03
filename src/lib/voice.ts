@@ -12,7 +12,7 @@ import { playNote } from './instrEngine';
 import { abs } from './config';
 import { ask, fire, getState, type State, onSocket, setVoice, socketId, findChannel, displayName, dmPeers, afterAuth } from './kanka';
 import { router } from 'expo-router';
-import { RTCPeerConnection, mediaDevices, MediaStream, audioStart, audioStop, setSpeaker, bgStart, bgStop, webPlay, webStop } from './rtc';
+import { RTCPeerConnection, mediaDevices, MediaStream, audioStart, audioStop, setSpeaker, bgStart, bgStop, bgUpdate, setBgActionHandler, webPlay, webStop } from './rtc';
 
 type PC = any; // RTCPeerConnection (react-native-webrtc ya da tarayıcı)
 const peers: Record<string, PC> = {};
@@ -151,6 +151,7 @@ export function watchStream(sid: string, on = true) {
 const syncPeers = () => setVoice({ vPeers: [...new Set(Object.keys(peers).map(s => peerNames[s]).filter(Boolean))] });
 
 // Konuşan göstergesi: bağlantı istatistiklerindeki ses seviyesi
+const sbTalk: Record<string, number> = {}; // ses paneliyle ses çalan kişi: bu ana kadar konuşuyor görünür
 async function speakTick() {
   const speaking: Record<string, boolean> = {};
   let mine = 0;
@@ -164,6 +165,7 @@ async function speakTick() {
     } catch {}
   }
   const me = st().me; if (me && mine > 0.02 && !st().muted) speaking[me] = true;
+  const now = Date.now(); for (const [n, t] of Object.entries(sbTalk)) { if (t > now) speaking[n] = true; else delete sbTalk[n]; } // ses paneli çalan konuşuyor görünsün
   const prev = st().speaking;
   if (Object.keys(prev).join() !== Object.keys(speaking).join()) setVoice({ speaking });
 }
@@ -201,7 +203,7 @@ export async function joinVoice(ch: string): Promise<{ error?: string }> {
       setVoice({ speaking: {}, vPeers: [], vMedia: {}, vWatch: null, myCam: false, myScreen: false, vStage: null });
     }
     await audioStart(st().speaker); // kayıt modu yukarıda açıldı; ses yönü (hoparlör/ahize) en son InCallManager'da kalsın
-    setVoice({ myVoice: ch, speaking: {}, vStage: r.stage || null, ...(r.srvMuted ? { muted: true } : {}) });
+    setVoice({ myVoice: ch, speaking: {}, vStage: r.stage || null, ...(r.srvMuted || st().ptt ? { muted: true } : {}) });
     vSid = socketId();
     applyMute();
     const vm: State['vMedia'] = {};
@@ -210,7 +212,7 @@ export async function joinVoice(ch: string): Promise<{ error?: string }> {
     if (ch.startsWith('call:')) { const live = Object.entries(vm).find(([, m]) => m.screen); if (live) watchStream(live[0]); }
     speakT = setInterval(speakTick, 450);
     if (!ch.startsWith('call:')) playSound('join');
-    bgStart(voiceTitle(ch));
+    bgStart(voiceTitle(ch), st().muted || st().deaf);
     return {};
   } finally { joining = false; setVoice({ vConnecting: false }); }
 }
@@ -235,6 +237,17 @@ function applyMute() {
   localStream?.getAudioTracks().forEach((t: any) => { t.enabled = !muted && !deaf && !isListener(); });
   for (const pc of Object.values(peers)) pc.getReceivers?.().forEach((r: any) => { if (r.track?.kind === 'audio') r.track.enabled = !deaf; });
   if (st().myVoice) fire('vflags', { m: muted || deaf || isListener(), d: deaf });
+  if (!st().ptt) bgUpdate(muted || deaf);
+}
+// Bas-konuş: açınca mikrofon kapanır, düğmeye basılıyken açılır (sesler çalmaz, sadece bırakınca kısa bir tık)
+export function setPtt(on: boolean) {
+  setVoice({ ptt: on, ...(on ? { muted: true } : {}) }); applyMute();
+  setVoice({ vToast: on ? 'Bas-konuş açık: konuşmak için düğmeyi basılı tut.' : 'Bas-konuş kapandı. Mikrofonun kapalı, açmak için mikrofona dokun.' });
+}
+export function pttHold(down: boolean) {
+  if (!st().ptt || isListener()) return;
+  setVoice({ muted: !down, ...(down ? { deaf: false } : {}) }); applyMute();
+  if (Platform.OS !== 'web') Vibration.vibrate(down ? 15 : 8);
 }
 export function toggleMute() { if (isListener()) { setVoice({ vToast: 'Sahnede dinleyicisin. Konuşmak için söz iste.' }); return; } const m = !st().muted; setVoice({ muted: m, ...(m ? {} : { deaf: false }) }); applyMute(); playSound(m ? 'mute' : 'unmute'); const ch = st().myVoice; if (ch?.startsWith('call:')) muteCallKit(ch.slice(5), m); }
 export function toggleDeaf() { const d = !st().deaf; setVoice({ deaf: d }); applyMute(); playSound(d ? 'deafen' : 'undeafen'); }
@@ -295,6 +308,8 @@ export function declineCall() { const r = st().ringing; if (r) fire('callDecline
 // ---- Sunucu olayları ----
 let wired = false;
 export function wireVoice() {
+  // Android bildirimindeki düğmeler
+  setBgActionHandler(a => { if (!st().myVoice) return; if (a === 'leave') leaveVoice(); else { if (st().ptt) setVoice({ ptt: false }); toggleMute(); } });
   if (wired) return; wired = true;
   onSocket('voiceJoined', ({ sid, name }: { sid: string; name: string }) => { peerNames[sid] = name;
     if (st().myVoice?.startsWith('call:')) { const first = loopOn('out'); loopStop('out'); playSound(first ? 'callOk' : 'join'); } else playSound('join');
@@ -352,7 +367,12 @@ export function wireVoice() {
   onSocket('sbPlay', (d: { by: string; url: string; vol?: number; name?: string; emoji?: string; entry?: boolean }) => {
     if (!st().myVoice || st().deaf) return;
     const u = abs(d.url); if (!u) return;
-    try { const pl = createAudioPlayer(u); pl.volume = Math.max(0, Math.min(1, d.vol ?? 0.8)); pl.play(); setTimeout(() => { try { pl.remove(); } catch {} }, 8000); } catch {}
+    try {
+      const pl = createAudioPlayer(u); pl.volume = Math.max(0, Math.min(1, d.vol ?? 0.8)); pl.play();
+      if (d.by) { sbTalk[d.by] = Date.now() + 2500; setVoice({ speaking: { ...st().speaking, [d.by]: true } }); }
+      const sub = pl.addListener?.('playbackStatusUpdate', (x: any) => { if (d.by && x?.duration) sbTalk[d.by] = Date.now() + Math.max(0, (x.duration - (x.currentTime || 0)) * 1000); if (x?.didJustFinish) { sub?.remove(); } });
+      setTimeout(() => { try { sub?.remove(); pl.remove(); } catch {} }, 8000);
+    } catch {}
     if (!d.entry && d.by !== st().me) setVoice({ vToast: `${displayName(d.by)}: ${d.emoji || '🔊'} ${d.name || ''}` });
   });
   onSocket('voiceKicked', () => { leaveVoice(false); });

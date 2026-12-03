@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
 import { useKanka, setVoice } from '@/lib/kanka';
-import { leaveVoice, toggleDeaf, toggleMute, toggleSpeaker, voiceTitle, toggleCam, toggleScreen, flipCam, watchStream, getLocalVideo, getRemoteVideo, sidOf } from '@/lib/voice';
+import { leaveVoice, pttHold, setPtt, toggleDeaf, toggleMute, toggleSpeaker, voiceTitle, toggleCam, toggleScreen, flipCam, watchStream, getLocalVideo, getRemoteVideo, sidOf } from '@/lib/voice';
 import { VideoView } from '@/components/VideoView';
 import { T, IconButton } from '@/components/ui';
 import { Icon } from '@/components/Icon';
@@ -52,6 +52,29 @@ function Tile({ t, speaking, muted, deaf, onOpen, onLong }: { t: TileInfo; speak
   );
 }
 
+// Bas-konuş: tek dokunuşla aç/kapat; açıkken büyük düğmeye basılı tuttuğun sürece konuşursun
+function PttBar() {
+  const ptt = useKanka(s => s.ptt), muted = useKanka(s => s.muted);
+  const [down, setDown] = useState(false);
+  return (
+    <View style={{ backgroundColor: C.panel, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 12, paddingHorizontal: 14, gap: 12, alignItems: 'center' }}>
+      <Pressable accessibilityRole="switch" accessibilityState={{ checked: ptt }} accessibilityLabel="Bas-konuş" onPress={() => setPtt(!ptt)}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: ptt ? C.accentSoft : C.field, borderWidth: 1, borderColor: ptt ? C.accent : 'transparent' }}>
+        <Icon name="mic" size={16} color={ptt ? C.accent : C.muted} />
+        <T style={{ fontFamily: F.heavy, fontSize: 13.5, color: ptt ? C.accent : C.ink2 }}>Bas-konuş {ptt ? 'açık' : 'kapalı'}</T>
+      </Pressable>
+      {ptt && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Konuşmak için basılı tut" accessibilityState={{ selected: down }}
+          onPressIn={() => { setDown(true); pttHold(true); }} onPressOut={() => { setDown(false); pttHold(false); }}
+          style={{ width: '100%', height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10, backgroundColor: down && !muted ? C.online : C.field, transform: [{ scale: down ? 0.98 : 1 }] }}>
+          <Icon name={down && !muted ? 'mic' : 'micOff'} size={24} color={down && !muted ? '#062b16' : C.ink} />
+          <T style={{ fontFamily: F.black, fontSize: 16, color: down && !muted ? '#062b16' : C.ink }}>{down && !muted ? 'Konuşuyorsun…' : 'Konuşmak için basılı tut'}</T>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 function Ctl({ label, icon, on, danger, onPress, short }: { label: string; icon: string; on?: boolean; danger?: boolean; onPress: () => void; short?: string }) {
   const bg = danger ? C.danger : on ? C.ink : C.field, fg = danger ? '#fff' : on ? C.onAccent : C.ink;
   return (
@@ -73,7 +96,7 @@ export default function Ses() {
   const vPeers = useKanka(s => s.vPeers);
   const flags = useKanka(s => (ch ? s.vflags[ch] : undefined));
   const speaking = useKanka(s => s.speaking);
-  const muted = useKanka(s => s.muted), deaf = useKanka(s => s.deaf), speaker = useKanka(s => s.speaker);
+  const ptt = useKanka(s => s.ptt), muted = useKanka(s => s.muted), deaf = useKanka(s => s.deaf), speaker = useKanka(s => s.speaker);
   const outgoing = useKanka(s => s.outgoing);
   const connecting = useKanka(s => s.vConnecting);
   const myCam = useKanka(s => s.myCam), myScreen = useKanka(s => s.myScreen), camFront = useKanka(s => s.camFront);
@@ -138,7 +161,8 @@ export default function Ses() {
           <T style={{ fontSize: 13.5, fontFamily: F.bold }}>{vToast}</T>
         </Pressable>
       )}
-      <View style={{ paddingTop: 16, paddingBottom: insets.bottom + 22, paddingHorizontal: 12, backgroundColor: C.panel, borderTopLeftRadius: 24, borderTopRightRadius: 24, flexDirection: 'row', justifyContent: 'space-between' }}>
+      <PttBar />
+      <View style={{ paddingTop: 16, paddingBottom: insets.bottom + 22, paddingHorizontal: 12, backgroundColor: C.panel, borderTopLeftRadius: ptt ? 0 : 24, borderTopRightRadius: ptt ? 0 : 24, flexDirection: 'row', justifyContent: 'space-between' }}>
         <Ctl label={speaker ? 'Hoparlör' : 'Ahize'} icon="speaker" on={speaker} onPress={toggleSpeaker} />
         <Ctl label={muted || deaf ? 'Mikrofon kapalı' : 'Mikrofon'} short="Mikrofon" icon={muted || deaf ? 'micOff' : 'mic'} on={!(muted || deaf)} onPress={toggleMute} />
         <Ctl label={myCam ? 'Kamerayı kapat' : 'Kamerayı aç'} short="Kamera" icon={myCam ? 'video' : 'videoOff'} on={myCam} onPress={() => run(toggleCam)} />

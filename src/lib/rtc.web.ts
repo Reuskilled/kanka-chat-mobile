@@ -15,5 +15,9 @@ export function webStop(id: string) { for (const [k, a] of els) if (k === id || 
 export async function audioStart(_speaker: boolean) {}
 export function audioStop() {}
 export function setSpeaker(_on: boolean) {}
-export async function bgStart(_title: string) {}
+export async function bgStart(_title: string, _muted = false) {}
 export async function bgStop() {}
+
+export async function bgUpdate(_muted: boolean) {}
+export type BgAction = 'mic' | 'leave';
+export const setBgActionHandler = (_fn: (a: BgAction) => void) => {};

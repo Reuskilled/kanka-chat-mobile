@@ -48,6 +48,7 @@ export type State = {
   muted: boolean;
   deaf: boolean;
   speaker: boolean;
+  ptt: boolean; // bas-konuş: sadece düğmeye basılıyken mikrofon açık
   speaking: Record<string, boolean>;
   ringing: { from: string; chatId: string; callId: string; video?: boolean; title: string } | null;
   outgoing: string | null; // aradığımız sohbet
@@ -67,6 +68,7 @@ export type State = {
   appForm: AppForm | null; // botun açtığı form
   selServer: { id: string; n: number } | null;
   myEmail: string | null; // ana ekranda açılacak sunucu (katılınca / kurunca)
+  banner: { from: string; text: string; ch: string | null; friend?: boolean; where?: string; n: number } | null; // uygulama açıkken gelen bildirim (üstte kayan kart)
   toast: { t: string; n: number } | null; // sunucudan gelen kısa bilgi (ör. başvurun onaylandı)
   watch: Record<string, WatchSt | null>; // birlikte izle (DM/grup)
   vLive: Record<string, string[]>; // ses odalarında ekran yayını yapanlar
@@ -79,7 +81,7 @@ export type Acct = { onb: Onb | null; entry: { s: string | null; id: string; nam
 
 let state: State = {
   badgeInfo: {}, phase: 'boot', connected: false, me: null, meUser: null, users: {}, presence: {}, servers: [], dms: [], voice: {},
-  lastMsg: {}, read: {}, dmCnt: {}, msgs: {}, more: {}, typing: {}, cur: null, ageGate: null, u15: null, needVeli: false, warns: [], welcomeFor: null, picksFor: null, friends: [], reqIn: [], reqOut: [], blocked: [], userSheet: null, dec: {}, ice: [], vflags: {}, myVoice: null, vPeers: [], vConnecting: false, muted: false, deaf: false, speaker: true, speaking: {}, ringing: null, outgoing: null, myCam: false, myScreen: false, camFront: true, vMedia: {}, vWatch: null, vVer: 0, vToast: null, vCount: null, vStage: null, minor: false, magaza: { play: false, apple: false }, e2eLocked: false, e2eBusy: false, notice: null, prefs: null, appForm: null, selServer: null, myEmail: null, toast: null, watch: {}, vLive: {}, acct: { onb: null, entry: null, wrapOff: false, matchOff: false, tagDefs: {}, tagCan: [] },
+  lastMsg: {}, read: {}, dmCnt: {}, banner: null, msgs: {}, more: {}, typing: {}, cur: null, ageGate: null, u15: null, needVeli: false, warns: [], welcomeFor: null, picksFor: null, friends: [], reqIn: [], reqOut: [], blocked: [], userSheet: null, dec: {}, ice: [], vflags: {}, myVoice: null, vPeers: [], vConnecting: false, muted: false, deaf: false, speaker: true, ptt: false, speaking: {}, ringing: null, outgoing: null, myCam: false, myScreen: false, camFront: true, vMedia: {}, vWatch: null, vVer: 0, vToast: null, vCount: null, vStage: null, minor: false, magaza: { play: false, apple: false }, e2eLocked: false, e2eBusy: false, notice: null, prefs: null, appForm: null, selServer: null, myEmail: null, toast: null, watch: {}, vLive: {}, acct: { onb: null, entry: null, wrapOff: false, matchOff: false, tagDefs: {}, tagCan: [] },
 };
 const subs = new Set<() => void>();
 export const getState = () => state;
@@ -207,7 +209,10 @@ function onEvents(s: Socket) {
   s.on('activity', ({ name, activities }: { name: string; activities: User['activities'] }) => name && set(st => (st.users[name] ? { users: { ...st.users, [name]: { ...st.users[name], activities } } } : {})));
   s.on('readSync', ({ id, t }: { id: string; t: number }) => id && set(st => ({ read: { ...st.read, [id]: t }, dmCnt: { ...st.dmCnt, [id]: 0 } })));
   // Bildirim (özel mesaj, etiket, yanıt): sohbet listesindeki okunmamış işareti için
-  s.on('notify', (n: { channelId?: string; dm?: boolean; from?: string }) => {
+  s.on('notify', (n: { channelId?: string; dm?: boolean; from?: string; text?: string; friend?: boolean; where?: string }) => {
+    // Uygulama açıkken: o sohbette değilsen üstte kısa bir kart (arkadaşlık isteği, DM, etiket)
+    if (n?.from && n.from !== state.me && AppState.currentState === 'active' && (n.friend || (n.channelId && state.cur !== n.channelId)))
+      set({ banner: { from: n.from, text: n.friend ? 'sana arkadaşlık isteği gönderdi' : String(n.text || 'Yeni mesaj'), ch: n.channelId || null, friend: !!n.friend, where: n.dm ? '' : n.where || '', n: Date.now() } });
     const ch = n?.channelId; if (!ch || n.from === state.me) return;
     set(st => ({ lastMsg: { ...st.lastMsg, [ch]: Date.now() }, ...(n.dm && st.cur !== ch ? { dmCnt: { ...st.dmCnt, [ch]: (st.dmCnt[ch] || 0) + 1 } } : {}) }));
     if (state.cur === ch) markReadSoon(ch);
@@ -353,6 +358,7 @@ export async function pinsGet(chId: string): Promise<Msg[] | null> {
   return r.messages;
 }
 // Okundu: sunucuya bildir (diğer cihazlar da günceller), sayaç sıfırlanır
+export const closeBanner = () => set({ banner: null });
 export function markRead(chId: string) {
   set(st => ({ read: { ...st.read, [chId]: Date.now() }, dmCnt: st.dmCnt[chId] ? { ...st.dmCnt, [chId]: 0 } : st.dmCnt }));
   fire('read', chId);
