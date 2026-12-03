@@ -12,7 +12,8 @@ import { fmtDur } from './VoiceNote';
 import { T, IconButton } from './ui';
 import { Icon } from './Icon';
 import { Avatar } from './Avatar';
-import type { AppCmd } from '@/lib/types';
+import type { AppCmd, Server } from '@/lib/types';
+import { EmojiSheet } from './EmojiPicker';
 
 const MAX = 25 * 1024 * 1024;
 // Konuşma için yeterli kalite, küçük dosya (5 dakika ≈ 2,4 MB)
@@ -26,7 +27,8 @@ const sheetGone = () => new Promise<void>(r => setTimeout(r, Platform.OS === 'io
 // iPhone fotoğrafları sıkıştırılınca JPEG olur ama adı .HEIC kalır
 const fixExt = (name?: string | null, mime?: string | null) => (name && mime === 'image/jpeg' ? name.replace(/\.(heic|heif)$/i, '.jpg') : name);
 
-export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secure, cmds, onCmd, extras, initial }: {
+export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secure, cmds, onCmd, extras, initial, server, onGif }: {
+  server?: Server | null; onGif?: () => void;
   initial?: { text: string; atts: Att[] } | null;
   placeholder: string; bottom: number; secure?: boolean; cmds?: AppCmd[]; onCmd?: (c: AppCmd) => void; extras?: { t: string; ic: string; on: (text: string) => void; takesText?: boolean }[];
   onSend: (text: string, atts: Att[]) => Promise<boolean>; onVoice?: (v: Voice) => Promise<boolean>; onTyping: () => void;
@@ -37,6 +39,10 @@ export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secur
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [warn, setWarn] = useState<string | null>(null);
+  const [emo, setEmo] = useState(false);
+  const sel = useRef({ start: 0, end: 0 });
+  // Emoji imlecin olduğu yere girer
+  const insert = (x: string) => setText(t => { const a = Math.min(sel.current.start, t.length), b = Math.min(sel.current.end, t.length); const n = t.slice(0, a) + x + t.slice(b); sel.current = { start: a + x.length, end: a + x.length }; return n; });
 
   const add = (list: Att[]) => {
     const ok = list.filter(a => !a.size || a.size <= MAX);
@@ -167,6 +173,13 @@ export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secur
           <TextInput
             value={text}
             onChangeText={v => { setText(v); if (v) onTyping(); }}
+            onSelectionChange={e => { sel.current = e.nativeEvent.selection; }}
+            // Enter'a basınca gönder (klavyedeki tuş da "Gönder" olur)
+            returnKeyType="send"
+            submitBehavior="submit"
+            onSubmitEditing={() => { go(); }}
+            // Web önizlemesi / klavyeli tablet: Enter gönderir, Shift+Enter alt satır
+            onKeyPress={Platform.OS === 'web' ? (e: any) => { if (e.nativeEvent?.key === 'Enter' && !e.nativeEvent?.shiftKey && !e.nativeEvent?.isComposing) { e.preventDefault?.(); go(); } } : undefined}
             placeholder={placeholder}
             placeholderTextColor={C.faint}
             accessibilityLabel="Mesaj"
@@ -174,7 +187,10 @@ export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secur
             maxLength={4000}
             style={{ flex: 1, color: C.ink, fontFamily: F.regular, fontSize: 15, paddingVertical: 10, maxHeight: 140 }}
           />
-          {secure && <View accessibilityLabel="Şifreli gönderilecek" style={{ paddingHorizontal: 8 }}><Icon name="lock" size={15} color={C.online} /></View>}
+          {secure && <View accessibilityLabel="Şifreli gönderilecek" style={{ paddingHorizontal: 4 }}><Icon name="lock" size={15} color={C.online} /></View>}
+          <Pressable accessibilityRole="button" accessibilityLabel="Emoji ve GIF" hitSlop={6} onPress={() => setEmo(true)} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="smile" size={22} color={C.muted} />
+          </Pressable>
         </View>
         {mic && !busy ? (
           <IconButton label="Sesli mesaj kaydet" bg={C.field} onPress={startRec}><Icon name="mic" size={21} color={C.ink} /></IconButton>
@@ -186,6 +202,8 @@ export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secur
       </View>
       )}
 
+      <EmojiSheet open={emo} onClose={() => setEmo(false)} server={server} onPick={x => insert(x)}
+        onGif={onGif && !secure ? () => { setEmo(false); setTimeout(onGif, Platform.OS === 'ios' ? 450 : 0); } : undefined} />
       <Modal visible={sheet} transparent animationType="fade" onRequestClose={() => setSheet(false)}>
         <Pressable accessibilityLabel="Kapat" onPress={() => setSheet(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' }}>
           <Pressable style={{ backgroundColor: C.panel, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, paddingBottom: insets.bottom + 16, gap: 8 }}>

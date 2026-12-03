@@ -198,7 +198,7 @@ export const Message = memo(function Message({ m, head, onLong, chId, onThread }
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
             {u?.nameStyle ? <Pressable disabled={!person} onPress={() => openUser(author)} style={{ flexShrink: 1 }}><StilliIsim text={name} ns={u.nameStyle} style={{ fontFamily: F.black, fontSize: 15, color: m.color || u?.color || C.ink }} /></Pressable>
               : <T numberOfLines={1} onPress={person ? () => openUser(author) : undefined} style={{ flexShrink: 1, fontFamily: F.black, fontSize: 15, color: m.color || u?.color || C.ink }}>{name}</T>}
-            {!!m.author && <UserTag name={m.author} />}
+            {!!m.author && <UserTag name={m.author} onPress={sid => router.push({ pathname: '/etiket', params: { sid } })} />}
             {(m.app || u?.bot || m.kind === 'bot') && <BotBadge verified={m.kind === 'bot' || !!m.appInfo?.dogrulandi || (typeof u?.bot === 'object' && !!u.bot.dogrulandi)} />}
             <T style={{ fontSize: 11.5, color: C.faint }}>{clock(m.time)}</T>
             {!!m.edited && <T style={{ fontSize: 11, color: C.faint }}>(düzenlendi)</T>}

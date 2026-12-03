@@ -73,7 +73,7 @@ function MemberSheet({ s, name, onClose }: { s: Server; name: string | null; onC
   if (!name) return <Sheet open={false} onClose={onClose}>{null}</Sheet>;
   const self = name === me, owner = name === s.owner;
   const mine = s.memberRoles?.[name] || [];
-  const roles = (s.customRoles || []).filter(r => !r.bot);
+  const roles = (s.customRoles || []).filter(r => !r.bot && !r.managed);
   const run = async (key: string, ev: string, payload: Record<string, unknown>, ok?: () => void) => {
     setBusy(key); const e = await act(ev, { serverId: s.id, name, ...payload }); setBusy(null);
     if (e) Alert.alert('Olmadı', e); else ok?.();

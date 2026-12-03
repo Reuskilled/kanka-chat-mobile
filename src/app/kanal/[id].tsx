@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, TextInput, View } from 'react-native';
+import { Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { C, F } from '@/lib/theme';
-import { type Att, type Voice, ask, dmAppCmds, getState, msgLink, sendKind, delMsg, pinMsg, dmPeers, e2e, findChannel, join, leave, loadOlder, react, send, takeShare, typing, unlockE2E, useKanka, openWelcome, watchStart } from '@/lib/kanka';
+import { displayName, openUser, pinsGet, type Att, type Voice, ask, dmAppCmds, getState, msgLink, sendKind, delMsg, pinMsg, dmPeers, e2e, findChannel, join, leave, loadOlder, react, send, takeShare, typing, unlockE2E, useKanka, openWelcome, watchStart } from '@/lib/kanka';
 import type { AppCmd, Msg } from '@/lib/types';
 import { dayLabel } from '@/lib/time';
 import { T, IconButton } from '@/components/ui';
@@ -14,13 +14,14 @@ import { Message } from '@/components/Message';
 import { Composer } from '@/components/Composer';
 import { WatchPanel } from '@/components/WatchPanel';
 import { startCall } from '@/lib/voice';
-import { Alert } from 'react-native';
 import { can, isMod } from '@/lib/admin';
 
 import { REASONS } from '@/lib/report';
 import { FollowSheet, GroupSheet, MembersPanel, SearchPanel } from '@/components/ChannelPanels';
 import { EditSheet, ForwardSheet, GifSheet, NotesSheet, PlanSheet, PollSheet, ScheduleSheet, ThreadPanel } from '@/components/ChatTools';
 import { CmdSheet } from '@/components/BotParts';
+import { EmojiSheet } from '@/components/EmojiPicker';
+import { Sheet, Row } from '@/components/AdminUI';
 
 const QUICK = ['👍', '❤️', '😂', '🔥', '😮', '😢'];
 const EMPTY: Msg[] = [];
@@ -47,7 +48,8 @@ export default function Kanal() {
   const [upw, setUpw] = useState('');
   const [ubusy, setUbusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const [panel, setPanel] = useState<'uyeler' | 'ara' | 'grup' | 'not' | 'gif' | 'anket' | 'plan' | 'zaman' | 'takip' | null>(null);
+  const [panel, setPanel] = useState<'uyeler' | 'ara' | 'grup' | 'not' | 'gif' | 'anket' | 'plan' | 'zaman' | 'takip' | 'daha' | 'pin' | null>(null);
+  const [reactFor, setReactFor] = useState<Msg | null>(null);
   const [edit, setEdit] = useState<Msg | null>(null), [fwd, setFwd] = useState<Msg | null>(null), [thread, setThread] = useState<string | null>(null), [schedText, setSchedText] = useState('');
   const onThread = useCallback((m: Msg) => setThread(m.id), []);
   const [cmd, setCmd] = useState<AppCmd | null>(null);
@@ -134,6 +136,23 @@ export default function Kanal() {
     const ok = await unlockE2E(upw); setUbusy(false);
     if (ok) { setUpw(''); setErr(null); } else setErr('Şifre yanlış');
   };
+  const [srvPins, setSrvPins] = useState<Msg[] | null>(null);
+  useEffect(() => { if (panel === 'pin' || panel === 'daha') pinsGet(id).then(l => l && setSrvPins(l)); }, [panel, id]);
+  // Sunucudan gelenler + ekranda yüklü olanlar (sabitleme kaldırılınca anında düşsün diye yüklü olanın durumu esas)
+  const pins = useMemo(() => {
+    const loaded = new Map(msgs.map(x => [x.id, x]));
+    const out = new Map<string, Msg>();
+    for (const x of srvPins || []) { const l = loaded.get(x.id); if (l ? (l as any).pinned : true) out.set(x.id, l || x); }
+    for (const x of msgs) if ((x as any).pinned) out.set(x.id, x);
+    return [...out.values()].sort((a, b) => b.time - a.time);
+  }, [msgs, srvPins]);
+  const pinText = (pm: Msg) => pm.enc ? (dec[pm.id] && 'inner' in dec[pm.id] ? String((dec[pm.id] as any).inner.t || 'Dosya') : 'Şifreli mesaj') : pm.text || (pm as any).plan?.title || (pm as any).poll?.question || (pm.image || pm.files?.length ? 'Görsel / dosya' : 'Mesaj');
+  const jumpToMsg = (mid: string) => {
+    const idx = rows.findIndex(r => r.k === 'm' && r.m.id === mid);
+    if (idx < 0) { router.setParams({ m: mid }); return; } // eski mesaj: yüklenene kadar geriye gidilir
+    setTimeout(() => { setHl(mid); listRef.current?.scrollToIndex({ index: idx, viewPosition: 0.5, animated: true }); }, 350);
+    setTimeout(() => setHl(null), 2600);
+  };
   const menuText = menu ? (menu.enc ? (dec[menu.id] && 'inner' in dec[menu.id] ? String((dec[menu.id] as any).inner.t || '') : '') : menu.text || '') : '';
 
   const watchX = isDm ? [{ t: 'Birlikte izle', ic: '📺', takesText: true, on: (t: string) => (/youtu/.test(t) || /^[\w-]{11}$/.test(t.trim()) ? watchStart(t.trim()) : Alert.alert('Birlikte izle', 'Önce mesaj kutusuna bir YouTube linki yapıştır, sonra buna dokun.')) }] : [];
@@ -142,7 +161,7 @@ export default function Kanal() {
       <View style={{ paddingTop: insets.top, backgroundColor: C.panel, borderBottomWidth: 1, borderBottomColor: C.line }}>
         <View style={{ height: 60, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8 }}>
           <IconButton label="Geri" onPress={() => router.back()}><Icon name="back" stroke={2.4} /></IconButton>
-          {!!other && <Avatar name={other} size={34} status />}
+          {!!other && <Pressable accessibilityRole="button" accessibilityLabel={`${title} profili`} onPress={() => openUser(other)}><Avatar name={other} size={34} status /></Pressable>}
           <View style={{ flex: 1, minWidth: 0, marginLeft: isDm ? 4 : 0 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <T accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.black, fontSize: 17 }}>
@@ -150,17 +169,13 @@ export default function Kanal() {
               </T>
               {secure && <View accessibilityLabel="Uçtan uca şifreli"><Icon name="lock" size={14} color={C.online} stroke={2.6} /></View>}
             </View>
-            <T numberOfLines={1} style={{ fontSize: 12, color: C.muted }}>{isDm ? (secure ? 'Uçtan uca şifreli' : users[other]?.status || 'Özel mesaj') : f?.server.name}</T>
+            <T numberOfLines={1} style={{ fontSize: 12, color: C.muted }}>{isDm ? (id.startsWith('g:') ? 'Grup sohbeti' : users[other]?.status || (secure ? 'Uçtan uca şifreli' : 'Özel mesaj')) : f?.channel.topic || f?.server.name}</T>
           </View>
           {isDm ? (<>
             <IconButton label="Sesli ara" onPress={async () => { const r = await startCall(id); if (r.error) Alert.alert('Arama başlatılamadı', r.error); else router.push('/ses'); }}><Icon name="phone" size={20} color={C.ink} /></IconButton>
             <IconButton label="Görüntülü ara" onPress={async () => { const r = await startCall(id, true); if (r.error) Alert.alert('Arama başlatılamadı', r.error); else router.push('/ses'); }}><Icon name="video" size={21} color={C.ink} /></IconButton>
-          </>) : <IconButton label="Mesajlarda ara" onPress={() => setPanel('ara')}><Icon name="search" size={20} color={C.ink} /></IconButton>}
-          {!isDm && f?.channel.news && <IconButton label="Duyuruları takip et" onPress={() => setPanel('takip')}><Icon name="bell" size={20} color={C.ink} /></IconButton>}
-          {!isDm && <IconButton label="Üyeler" onPress={() => setPanel('uyeler')}><Icon name="users" size={21} color={C.ink} /></IconButton>}
-          {isDm && <IconButton label="Paylaşılan fotoğraf ve dosyalar" onPress={() => setPanel('ara')}><Icon name="file" size={19} color={C.ink} /></IconButton>}
-          <IconButton label="Notlarım" onPress={() => setPanel('not')}><Icon name="pen" size={19} color={C.ink} /></IconButton>
-          {id.startsWith('g:') && <IconButton label="Grup ayarları" onPress={() => setPanel('grup')}><Icon name="settings" size={20} color={C.ink} /></IconButton>}
+          </>) : <IconButton label="Üyeler" onPress={() => setPanel('uyeler')}><Icon name="users" size={21} color={C.ink} /></IconButton>}
+          <IconButton label="Diğer: sabitlenenler, arama, notlar" onPress={() => setPanel('daha')}><Icon name="more" size={22} color={C.ink} stroke={3} /></IconButton>
         </View>
       </View>
       {isDm && <WatchPanel chId={id} />}
@@ -234,7 +249,7 @@ export default function Kanal() {
           <IconButton label="Yanıtı iptal et" size={30} onPress={() => setReply(null)}><T style={{ color: C.muted, fontFamily: F.black }}>✕</T></IconButton>
         </View>
       )}
-      <Composer initial={shared} placeholder={isDm ? `${title} kişisine yaz` : `#${title} kanalına yaz`} onSend={onSend} onVoice={onVoice} onTyping={typing} bottom={Math.max(insets.bottom, 10) + 4} secure={secure} cmds={cmds} onCmd={setCmd} extras={secure ? watchX : [
+      <Composer server={f?.server || null} onGif={() => setPanel('gif')} initial={shared} placeholder={isDm ? `${title} kişisine yaz` : `#${title} kanalına yaz`} onSend={onSend} onVoice={onVoice} onTyping={typing} bottom={Math.max(insets.bottom, 10) + 4} secure={secure} cmds={cmds} onCmd={setCmd} extras={secure ? watchX : [
         { t: 'GIF', ic: '🎞️', on: () => setPanel('gif') },
         { t: 'Anket', ic: '📊', on: () => setPanel('anket') },
         { t: 'Plan', ic: '🗓️', on: () => setPanel('plan') },
@@ -262,21 +277,27 @@ export default function Kanal() {
         <Pressable accessibilityLabel="Kapat" onPress={() => setMenu(null)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' }}>
           <Pressable style={{ backgroundColor: C.panel, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, paddingBottom: insets.bottom + 16, gap: 8 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-              {QUICK.map(e => (
+              {QUICK.slice(0, 5).map(e => (
                 <Pressable key={e} accessibilityRole="button" accessibilityLabel={`${e} tepkisi ver`} onPress={() => { if (menu) react(menu.id, e); setMenu(null); }}
                   style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' }}>
                   <T style={{ fontSize: 24 }}>{e}</T>
                 </Pressable>
               ))}
+              <Pressable accessibilityRole="button" accessibilityLabel="Başka bir emojiyle tepki ver" onPress={() => { const m0 = menu; setMenu(null); setTimeout(() => setReactFor(m0), Platform.OS === 'ios' ? 450 : 0); }}
+                style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="smile" size={22} color={C.muted} /><View style={{ position: 'absolute', right: 6, bottom: 6, width: 16, height: 16, borderRadius: 8, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={11} color={C.onAccent} stroke={3} /></View>
+              </Pressable>
             </View>
+            <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 8 }}>
             {[
               { t: 'Yanıtla', ic: 'reply', on: () => menu && setReply(menu) },
-              ...(menu && menu.author === me && (menu.kind || 'text') === 'text' && !menu.enc && !!menu.text ? [{ t: 'Düzenle', ic: 'pen', on: () => setEdit(menu) }] : []),
+              ...(menu && menu.author === me && (menu.kind || 'text') === 'text' && !!menuText ? [{ t: 'Düzenle', ic: 'pen', on: () => setEdit(menu) }] : []),
               ...(menu && !secure && !menu.ephemeral && menu.kind !== 'system' ? [{ t: 'Yanıt dizisi', ic: 'chat', on: () => setThread(menu.id) }] : []),
               ...(menu && !menu.enc && !menu.ephemeral && ['text', 'bot', 'plan', 'poll', 'song'].includes(menu.kind || 'text') ? [{ t: 'İlet', ic: 'send', on: () => setFwd(menu) }] : []),
               ...(menuText ? [{ t: 'Metni kopyala', ic: 'file', on: () => Clipboard.setStringAsync(menuText) }] : []),
               ...(menu && !menu.ephemeral ? [{ t: 'Bağlantıyı kopyala', ic: 'tag', on: () => Clipboard.setStringAsync(msgLink(id, menu.id)) }] : []),
-              ...(menu && canPin ? [{ t: (menu as any).pinned ? 'Sabitlemeyi kaldır' : 'Sabitle', ic: 'tag', on: () => pinMsg(menu.id) }] : []),
+              ...(menu && canPin && !menu.ephemeral && !!menu.author ? [{ t: (menu as any).pinned ? 'Sabitlemeyi kaldır' : 'Sabitle', ic: 'pin', on: () => pinMsg(menu.id) }] : []),
+              ...(menu && menu.author && menu.author !== me && users[menu.author] ? [{ t: 'Profili gör', ic: 'users', on: () => openUser(menu.author!) }] : []),
               ...(menu && menu.author && menu.author !== me && !menu.enc ? [{ t: 'Şikayet et', ic: 'bell', on: () => setReport(menu) }] : []),
               ...(menu && (menu.author === me || canDel) ? [{ t: 'Mesajı sil', ic: 'trash', danger: true, on: () => askDel(menu) }] : []),
             ].map((a: { t: string; ic: string; on: () => void; danger?: boolean }) => (
@@ -284,9 +305,35 @@ export default function Kanal() {
                 <Icon name={a.ic} size={20} color={a.danger ? C.danger : C.muted} /><T style={{ fontFamily: F.heavy, fontSize: 15.5, color: a.danger ? '#f87171' : C.ink }}>{a.t}</T>
               </Pressable>
             ))}
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
+      <EmojiSheet open={!!reactFor} title="Tepki ver" server={f?.server || null} onClose={() => setReactFor(null)} onPick={(_, key) => { if (reactFor) react(reactFor.id, key); setReactFor(null); }} />
+      <Sheet open={panel === 'daha'} onClose={() => setPanel(null)} title={isDm ? title : '#' + title}>
+        <View style={{ borderRadius: 14, backgroundColor: C.card, overflow: 'hidden' }}>
+          <Row icon="pin" title="Sabitlenen mesajlar" sub={`${pins.length} mesaj`} onPress={() => setPanel('pin')} />
+          <Row icon="search" title={isDm ? 'Ara, fotoğraflar ve dosyalar' : 'Mesajlarda ara'} onPress={() => setPanel('ara')} />
+          {!isDm && f?.channel.news && <Row icon="bell" title="Duyuruları takip et" onPress={() => setPanel('takip')} />}
+          {id.startsWith('g:') && <Row icon="settings" title="Grup ayarları" onPress={() => setPanel('grup')} />}
+          {!!other && <Row icon="users" title="Profili gör" onPress={() => { setPanel(null); setTimeout(() => openUser(other), Platform.OS === 'ios' ? 450 : 0); }} />}
+          <Row icon="pen" title="Notlarım" sub="Sadece sen görürsün" onPress={() => setPanel('not')} last />
+        </View>
+      </Sheet>
+      <Sheet open={panel === 'pin'} onClose={() => setPanel(null)} title="Sabitlenen mesajlar">
+        {!pins.length ? <T style={{ color: C.muted, textAlign: 'center', padding: 16 }}>{canPin ? 'Henüz sabitlenen mesaj yok. Bir mesaja basılı tutup "Sabitle"ye dokun.' : 'Henüz sabitlenen mesaj yok.'}</T>
+          : pins.map(pm => (
+            <Pressable key={pm.id} accessibilityRole="button" accessibilityLabel={`${displayName(pm.author || '')} mesajına git`} onPress={() => { setPanel(null); jumpToMsg(pm.id); }}
+              style={({ pressed }) => ({ padding: 12, borderRadius: 14, backgroundColor: pressed ? C.hover : C.card, gap: 4 })}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Avatar name={pm.author || ''} size={22} />
+                <T numberOfLines={1} style={{ flex: 1, fontFamily: F.heavy, fontSize: 14 }}>{displayName(pm.author || '')}</T>
+                <T style={{ fontSize: 11.5, color: C.faint }}>{dayLabel(pm.time)}</T>
+              </View>
+              <T numberOfLines={3} style={{ fontSize: 14, color: C.ink2 }}>{pinText(pm)}</T>
+            </Pressable>
+          ))}
+      </Sheet>
       <Modal visible={!!report} transparent animationType="fade" onRequestClose={() => setReport(null)}>
         <Pressable accessibilityLabel="Kapat" onPress={() => setReport(null)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' }}>
           <Pressable style={{ backgroundColor: C.panel, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, paddingBottom: insets.bottom + 16, gap: 8 }}>

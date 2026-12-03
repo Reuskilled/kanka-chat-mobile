@@ -7,7 +7,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
 import { abs } from '@/lib/config';
-import { ask, discover, displayName, friendAccept, friendRemove, joinInvite, openDM, selectServer, useKanka, useReady, type DiscoverItem, type InvitePeek } from '@/lib/kanka';
+import { activityText, ask, discover, displayName, friendAccept, friendRemove, joinInvite, openDM, selectServer, useKanka, useReady, type DiscoverItem, type InvitePeek } from '@/lib/kanka';
 import { joinVoice } from '@/lib/voice';
 import { T } from '@/components/ui';
 import { Icon } from '@/components/Icon';
@@ -79,10 +79,10 @@ export default function YuvaScreen() {
 
   // kankalar şu an: yayında > seste > oyunda > çevrimiçi
   const acts = friends.filter(online).map(n => {
-    const v = voiceOf(n), live = !!v && (vLive[v.c.id] || []).includes(n), g = users[n]?.activities?.[0];
+    const v = voiceOf(n), live = !!v && (vLive[v.c.id] || []).includes(n), g = users[n]?.activities?.game?.name || '';
     const w = live ? 4 : v ? 3 : g ? 2 : 1;
     const line = live ? `Yayında · ${v!.sv.name} › ${v!.c.name}` : v ? `Seste · ${v.c.name}${(voice[v.c.id] || []).length > 1 ? ` · ${(voice[v.c.id] || []).length} kişi` : ''}`
-      : g ? `${g.name || 'Bir oyun'} oynuyor${g.detail ? ' · ' + g.detail : ''}` : users[n]?.status || 'Çevrimiçi';
+      : g ? `${g} oynuyor` : users[n]?.status || activityText(users[n]) || 'Çevrimiçi';
     return { n, w, line, v, live };
   }).sort((a, b) => b.w - a.w);
   const inVoice = acts.filter(a => a.v).length, playing = acts.filter(a => a.w === 2).length;

@@ -22,6 +22,8 @@ export type State = {
   dms: Dm[];
   voice: Record<string, string[]>;
   lastMsg: Record<string, number>;
+  read: Record<string, number>; // okunduğu an (her cihazda aynı)
+  dmCnt: Record<string, number>; // açılmamış özel mesaj sayısı
   msgs: Record<string, Msg[]>;
   more: Record<string, boolean>; // daha eski mesaj var mı
   typing: Record<string, Record<string, number>>; // kanal -> kişi -> zaman
@@ -77,7 +79,7 @@ export type Acct = { onb: Onb | null; entry: { s: string | null; id: string; nam
 
 let state: State = {
   badgeInfo: {}, phase: 'boot', connected: false, me: null, meUser: null, users: {}, presence: {}, servers: [], dms: [], voice: {},
-  lastMsg: {}, msgs: {}, more: {}, typing: {}, cur: null, ageGate: null, u15: null, needVeli: false, warns: [], welcomeFor: null, picksFor: null, friends: [], reqIn: [], reqOut: [], blocked: [], userSheet: null, dec: {}, ice: [], vflags: {}, myVoice: null, vPeers: [], vConnecting: false, muted: false, deaf: false, speaker: true, speaking: {}, ringing: null, outgoing: null, myCam: false, myScreen: false, camFront: true, vMedia: {}, vWatch: null, vVer: 0, vToast: null, vCount: null, vStage: null, minor: false, magaza: { play: false, apple: false }, e2eLocked: false, e2eBusy: false, notice: null, prefs: null, appForm: null, selServer: null, myEmail: null, toast: null, watch: {}, vLive: {}, acct: { onb: null, entry: null, wrapOff: false, matchOff: false, tagDefs: {}, tagCan: [] },
+  lastMsg: {}, read: {}, dmCnt: {}, msgs: {}, more: {}, typing: {}, cur: null, ageGate: null, u15: null, needVeli: false, warns: [], welcomeFor: null, picksFor: null, friends: [], reqIn: [], reqOut: [], blocked: [], userSheet: null, dec: {}, ice: [], vflags: {}, myVoice: null, vPeers: [], vConnecting: false, muted: false, deaf: false, speaker: true, speaking: {}, ringing: null, outgoing: null, myCam: false, myScreen: false, camFront: true, vMedia: {}, vWatch: null, vVer: 0, vToast: null, vCount: null, vStage: null, minor: false, magaza: { play: false, apple: false }, e2eLocked: false, e2eBusy: false, notice: null, prefs: null, appForm: null, selServer: null, myEmail: null, toast: null, watch: {}, vLive: {}, acct: { onb: null, entry: null, wrapOff: false, matchOff: false, tagDefs: {}, tagCan: [] },
 };
 const subs = new Set<() => void>();
 export const getState = () => state;
@@ -145,7 +147,7 @@ function applyLogin(r: LoginResult) {
   for (const [n, s] of r.online || []) presence[n] = s;
   set({
     phase: 'in', me: r.user?.name ?? null, meUser: r.user ?? null, users, presence, servers: r.servers || [], dms: r.dms || [],
-    voice: r.voice || {}, ice: (r as any).ice || [], lastMsg: r.lastMsg || {}, ageGate: r.ageGate ?? null, u15: r.u15 ?? null, needVeli: !!r.needVeli, warns: r.warns || [], minor: !!r.minor, magaza: (r as any).magaza || { play: false, apple: false }, friends: r.social?.friends || [], reqIn: r.social?.reqIn || [], reqOut: r.social?.reqOut || [], blocked: r.social?.blocked || [], prefs: r.prefs || state.prefs, myEmail: (r as any).myEmail ?? state.myEmail,
+    voice: r.voice || {}, ice: (r as any).ice || [], lastMsg: r.lastMsg || {}, read: (r as any).prefs?.read || {}, dmCnt: {}, ageGate: r.ageGate ?? null, u15: r.u15 ?? null, needVeli: !!r.needVeli, warns: r.warns || [], minor: !!r.minor, magaza: (r as any).magaza || { play: false, apple: false }, friends: r.social?.friends || [], reqIn: r.social?.reqIn || [], reqOut: r.social?.reqOut || [], blocked: r.social?.blocked || [], prefs: r.prefs || state.prefs, myEmail: (r as any).myEmail ?? state.myEmail,
     badgeInfo: (r as any).badgeInfo || {}, vLive: (r as any).live || {}, acct: { onb: (r as any).onb || null, entry: (r as any).entrySound || null, wrapOff: !!(r as any).wrapOff, matchOff: !!(r as any).matchOff, botDmOff: !!(r as any).botDmOff, tagDefs: (r as any).tagDefs || {}, tagCan: (r as any).tagCan || [] },
   });
   if (r.token) setItem(TOKEN, r.token);
@@ -178,7 +180,9 @@ function onEvents(s: Socket) {
     if (msg.enc) decrypt(channelId, [msg]);
     set(st => {
       const list = st.msgs[channelId];
-      const lastMsg = { ...st.lastMsg, [channelId]: msg.time };
+      const mine = msg.author === st.me;
+      const lastMsg = mine ? st.lastMsg : { ...st.lastMsg, [channelId]: msg.time };
+      if (!mine && st.cur === channelId) markReadSoon(channelId);
       const typing = st.typing[channelId] ? { ...st.typing, [channelId]: { ...st.typing[channelId], [msg.author]: 0 } } : st.typing;
       if (!list) return { lastMsg, typing };
       if (list.some(m => m.id === msg.id)) return { lastMsg };
@@ -200,6 +204,15 @@ function onEvents(s: Socket) {
   });
   s.on('servers', (servers: Server[]) => set({ servers }));
   s.on('dms', (dms: Dm[]) => set({ dms }));
+  s.on('activity', ({ name, activities }: { name: string; activities: User['activities'] }) => name && set(st => (st.users[name] ? { users: { ...st.users, [name]: { ...st.users[name], activities } } } : {})));
+  s.on('readSync', ({ id, t }: { id: string; t: number }) => id && set(st => ({ read: { ...st.read, [id]: t }, dmCnt: { ...st.dmCnt, [id]: 0 } })));
+  // Bildirim (özel mesaj, etiket, yanıt): sohbet listesindeki okunmamış işareti için
+  s.on('notify', (n: { channelId?: string; dm?: boolean; from?: string }) => {
+    const ch = n?.channelId; if (!ch || n.from === state.me) return;
+    set(st => ({ lastMsg: { ...st.lastMsg, [ch]: Date.now() }, ...(n.dm && st.cur !== ch ? { dmCnt: { ...st.dmCnt, [ch]: (st.dmCnt[ch] || 0) + 1 } } : {}) }));
+    if (state.cur === ch) markReadSoon(ch);
+  });
+  s.on('chanActivity', ({ channelId }: { channelId: string }) => { if (channelId) { set(st => ({ lastMsg: { ...st.lastMsg, [channelId]: Date.now() } })); if (state.cur === channelId) markReadSoon(channelId); } });
   s.on('users', (list: User[]) => { const users: Record<string, User> = {}; for (const u of list) users[u.name] = u; set(st => ({ users, meUser: st.me ? users[st.me] ?? st.meUser : st.meUser })); });
   s.on('usersPatch', ({ upd = [], del = [] }: { upd?: User[]; del?: string[] }) => set(st => {
     const users = { ...st.users }; for (const u of upd) users[u.name] = u; for (const n of del) delete users[n];
@@ -328,9 +341,33 @@ export async function join(chId: string): Promise<{ error?: string }> {
   if (r?.error) return r;
   set(st => ({ watch: { ...st.watch, [chId]: r.watch || null }, msgs: { ...st.msgs, [chId]: r.messages || [] }, more: { ...st.more, [chId]: (r.messages?.length || 0) >= 150 } }));
   if (isPriv(chId)) e2e.enter(chId).then(() => decrypt(chId, state.msgs[chId] || [])); 
+  markRead(chId);
   return {};
 }
-export function leave(chId: string) { if (state.cur === chId) set({ cur: null }); }
+export function leave(chId: string) { if (state.cur === chId) { markRead(chId); set({ cur: null }); } }
+// Odadaki bütün sabitlenen mesajlar (şifreliyse cihazda açılır)
+export async function pinsGet(chId: string): Promise<Msg[] | null> {
+  const r = await ask<{ messages?: Msg[]; error?: string }>('pins', null);
+  if (!r?.messages || state.cur !== chId) return null;
+  if (r.messages.some(m => m.enc)) decrypt(chId, r.messages);
+  return r.messages;
+}
+// Okundu: sunucuya bildir (diğer cihazlar da günceller), sayaç sıfırlanır
+export function markRead(chId: string) {
+  set(st => ({ read: { ...st.read, [chId]: Date.now() }, dmCnt: st.dmCnt[chId] ? { ...st.dmCnt, [chId]: 0 } : st.dmCnt }));
+  fire('read', chId);
+}
+let readT: ReturnType<typeof setTimeout> | null = null;
+function markReadSoon(chId: string) { if (readT) return; readT = setTimeout(() => { readT = null; if (state.cur === chId) markRead(chId); }, 1500); }
+// Okunmamış mı: başkasının son mesajı, okunduğu andan sonra
+// Oynadığı oyun ya da dinlediği şarkı (masaüstü uygulaması bildirir)
+export function activityText(u?: User | null): string {
+  const a = u?.activities; if (!a) return '';
+  if (a.game?.name) return `🎮 ${a.game.name} oynuyor`;
+  if (a.music?.title) return `🎧 ${a.music.title}${a.music.artist ? ' · ' + a.music.artist : ''}`;
+  return '';
+}
+export const isUnread = (st: Pick<State, 'lastMsg' | 'read'>, chId: string) => (st.lastMsg[chId] || 0) > (st.read[chId] || 0) + 500;
 
 export async function loadOlder(chId: string) {
   const list = state.msgs[chId]; if (!list?.length || state.cur !== chId || state.more[chId] === false) return;
@@ -589,7 +626,18 @@ export const selectServer = (id: string) => set({ selServer: { id, n: Date.now()
 
 // ---- Mesajlaşma (2. paket) ----
 // Not: düzenleme / oylama / plan / xox sunucuda "şu an açık oda" (cur) üzerinden çalışır; bu ekranlar zaten o odadayken kullanılır
-export const editMsg = (msgId: string, text: string) => fire('edit', { msgId, text });
+// Düzenle: şifreli sohbette yeni metin cihazda şifrelenip gider (webdeki gibi)
+export async function editMsg(m: Msg, text: string): Promise<string | null> {
+  const ch = state.cur; if (!ch) return 'Sohbet açık değil';
+  if (!m.enc) { fire('edit', { msgId: m.id, text }); return null; }
+  const d = state.dec[m.id];
+  if (!d || !('inner' in d)) return 'Bu mesaj açılamadığı için düzenlenemiyor';
+  const inner = { ...d.inner, t: text };
+  const sl = await e2e.seal(ch, inner); if (!sl) return 'Şifreli düzenleme yapılamadı, biraz sonra tekrar dene';
+  set(st => ({ dec: { ...st.dec, [m.id]: { inner } } }));
+  fire('edit', { msgId: m.id, enc: sl.enc, fc: sl.fc });
+  return null;
+}
 export const vote = (msgId: string, index: number) => fire('vote', { msgId, index });
 export const planToggle = (msgId: string) => fire('planToggle', msgId);
 export const xoxMove = (msgId: string, i: number) => fire('xoxMove', { msgId, i });

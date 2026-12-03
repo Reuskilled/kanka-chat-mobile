@@ -12,6 +12,58 @@ import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { BotBadge } from './BotParts';
 import { Isim, ProfilEfekti } from '@/components/Kozmetik';
+import { act, can } from '@/lib/admin';
+import { RoleIcon } from './RoleIcon';
+import { findChannel } from '@/lib/kanka';
+
+// Bulunduğun sunucudaki rolleri; rol yönetme yetkin varsa buradan ver / al (Discord'daki gibi profil kartından)
+function Roller({ name }: { name: string }) {
+  const s = useKanka(st => { const f = st.cur ? findChannel(st.cur) : null; const sid = f?.server.id || st.selServer?.id; return sid ? st.servers.find(x => x.id === sid) || null : null; });
+  const me = useKanka(st => st.me);
+  const [edit, setEdit] = useState(false), [busy, setBusy] = useState<string | null>(null);
+  if (!s || !s.members.includes(name)) return null;
+  const all = (s.customRoles || []).filter(r => !r.bot && !r.managed);
+  const mine = s.memberRoles?.[name] || [];
+  const has = all.filter(r => mine.includes(r.id));
+  const manage = can(s, 'manageRoles') && (name !== s.owner || s.owner === me);
+  if (!has.length && !manage) return null;
+  const toggle = async (rid: string, on: boolean) => {
+    setBusy(rid);
+    const e = await act('memberRoles', { serverId: s.id, name, roles: on ? [...new Set([...mine, rid])] : mine.filter(x => x !== rid) });
+    setBusy(null); if (e) Alert.alert('Olmadı', e);
+  };
+  return (
+    <View style={{ padding: 12, borderRadius: 12, backgroundColor: C.card, gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <T style={{ flex: 1, fontSize: 12, fontFamily: F.black, color: C.muted, letterSpacing: 0.5 }}>{`ROLLER · ${s.name.toLocaleUpperCase('tr')}`}</T>
+        {manage && all.length > 0 && <Pressable accessibilityRole="button" onPress={() => setEdit(!edit)} hitSlop={8}><T style={{ fontSize: 13, fontFamily: F.heavy, color: C.accent }}>{edit ? 'Bitti' : 'Düzenle'}</T></Pressable>}
+      </View>
+      {edit ? (
+        <View style={{ gap: 6 }}>
+          {all.map(r => { const on = mine.includes(r.id); return (
+            <Pressable key={r.id} accessibilityRole="checkbox" accessibilityState={{ checked: on, busy: busy === r.id }} accessibilityLabel={r.name} disabled={!!busy} onPress={() => toggle(r.id, !on)}
+              style={({ pressed }) => ({ height: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, borderRadius: 10, backgroundColor: pressed ? C.hover : C.field, opacity: busy && busy !== r.id ? 0.6 : 1 })}>
+              <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: r.color || '#99aab5' }} />
+              <RoleIcon icon={r.icon} /><T numberOfLines={1} style={{ flex: 1, fontFamily: F.heavy }}>{r.name}</T>
+              <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: on ? C.accent : C.lineStrong, backgroundColor: on ? C.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                {on && <Icon name="check" size={14} color={C.onAccent} stroke={3} />}
+              </View>
+            </Pressable>
+          ); })}
+        </View>
+      ) : has.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {has.map(r => (
+            <View key={r.id} style={{ height: 28, paddingHorizontal: 10, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.field }}>
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: r.color || '#99aab5' }} />
+              <RoleIcon icon={r.icon} size={13} /><T style={{ fontSize: 13, fontFamily: F.heavy }}>{r.name}</T>
+            </View>
+          ))}
+        </View>
+      ) : <T style={{ fontSize: 13, color: C.faint }}>{"Rolü yok. Vermek için Düzenle'ye dokun."}</T>}
+    </View>
+  );
+}
 
 // Engelle / şikayet et düğmeleri (üye listesindeki kartta da kullanılır)
 export function SafetyActions({ name, onDone }: { name: string; onDone?: () => void }) {
@@ -146,6 +198,7 @@ export function UserSheet() {
       </View>
       {!!(u?.status || u?.bio) && <View style={{ padding: 12, borderRadius: 12, backgroundColor: C.card }}><T style={{ color: C.ink2 }}>{u?.status || u?.bio}</T></View>}
       <Rozetler name={name} />
+      <Roller name={name} />
       {name !== me && !bot && <Uyum name={name} />}
       {bot && (
         <View style={{ padding: 12, borderRadius: 12, backgroundColor: C.card, gap: 6 }}>

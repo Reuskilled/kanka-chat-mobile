@@ -126,12 +126,14 @@ export function ScheduleSheet({ open, onClose, chId, initial }: { open: boolean;
 
 // ---- Düzenle ----
 export function EditSheet({ m, onClose }: { m: Msg | null; onClose: () => void }) {
+  const dec = useKanka(s => (m ? s.dec[m.id] : undefined));
+  const orig = m ? (m.enc ? (dec && 'inner' in dec ? String(dec.inner.t || '') : '') : m.text || '') : '';
   const [t, setT] = useState(''), [key, setKey] = useState('');
-  if (m && m.id !== key) { setKey(m.id); setT(m.text || ''); }
+  if (m && m.id !== key) { setKey(m.id); setT(orig); }
   return (
     <Sheet open={!!m} onClose={onClose} title="Mesajı düzenle">
       <TextInput value={t} onChangeText={setT} multiline autoFocus maxLength={4000} accessibilityLabel="Mesaj" style={[input, { minHeight: 100, paddingTop: 12, textAlignVertical: 'top' }]} />
-      <Button title="Kaydet" disabled={!t.trim() || t === m?.text} onPress={() => { if (m) editMsg(m.id, t.trim()); onClose(); }} />
+      <Button title="Kaydet" disabled={!t.trim() || t === orig} onPress={async () => { if (!m) return; onClose(); const e = await editMsg(m, t.trim()); if (e) Alert.alert('Düzenlenemedi', e); }} />
     </Sheet>
   );
 }

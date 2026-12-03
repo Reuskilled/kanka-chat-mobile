@@ -15,7 +15,7 @@ export type User = {
   friendCount?: number;
   theme?: string[] | null;
   bannerImg?: string | null;
-  activities?: { name?: string; type?: string; detail?: string }[];
+  activities?: { game?: { name?: string } | null; music?: { title?: string; artist?: string } | null } | null; // masaüstünün algıladığı oyun / müzik
   sp?: number | null; // Spark
   bot?: boolean | { app?: string; dogrulandi?: boolean; sahip?: string | null }; // geliştirici botu: uygulama bilgisi
   gizli?: boolean;
@@ -97,7 +97,7 @@ export type BotWelcome = { on?: boolean; ch?: string | null; text?: string; coun
 export type BotAutorole = { on?: boolean; roles?: string[]; when?: 'join' | 'rules' | 'delay'; delayMin?: number };
 export type BotTicket = { on?: boolean; panelCh?: string | null; role?: string | null; askReason?: boolean; panelText?: string; welcome?: string; cooldownMin?: number };
 export type BotCfg = { added?: boolean; mod?: BotMod & { logCh?: string | null; warnLimit?: number }; welcome?: BotWelcome; autorole?: BotAutorole; ticket?: BotTicket };
-export type Role = { id: string; name: string; color?: string; perms?: string[]; hoist?: boolean; bot?: boolean; mention?: boolean };
+export type Role = { id: string; name: string; color?: string; perms?: string[]; hoist?: boolean; bot?: boolean; mention?: boolean; icon?: string | null; managed?: string | null };
 
 // Geliştirici botları: komut, kart (embed), bileşen (buton / seçim / kişi-rol-oda seçici), form
 export type AppOpt = { ad: string; aciklama?: string; tur: string; zorunlu?: boolean; secimler: { ad: string; deger: string | number }[] };
@@ -110,7 +110,7 @@ export type Comp = {
 export type AppFormField = { id: string; etiket: string; tur: 'kisa' | 'uzun' | 'dosya' | 'kisi' | 'rol' | 'oda'; kabul?: string; zorunlu?: boolean; yerTutucu?: string; deger?: string; min?: number; max?: number };
 export type AppForm = { iid: string; app: string; bot: string; baslik: string; alanlar: AppFormField[] };
 
-export type Dm = { id: string; with?: string; name?: string; members?: string[]; owner?: string | null; last?: number };
+export type Dm = { id: string; with?: string; name?: string; members?: string[]; owner?: string | null; last?: number; prev?: { a: string | null; t: string | null; e?: number } | null };
 
 export type Msg = {
   id: string;

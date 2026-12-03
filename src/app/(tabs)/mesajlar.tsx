@@ -3,7 +3,7 @@ import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
-import { useKanka, dmPeers } from '@/lib/kanka';
+import { useKanka, dmPeers, activityText, displayName, isUnread } from '@/lib/kanka';
 import type { Dm } from '@/lib/types';
 import { T, IconButton } from '@/components/ui';
 import { Icon } from '@/components/Icon';
@@ -15,11 +15,16 @@ function DmRow({ d }: { d: Dm }) {
   const me = useKanka(s => s.me)!;
   const users = useKanka(s => s.users);
   const pres = useKanka(s => s.presence);
-  const last = useKanka(s => s.lastMsg[d.id] || d.last || 0);
+  const last = useKanka(s => Math.max(s.lastMsg[d.id] || 0, d.last || 0));
+  const unread = useKanka(s => isUnread(s, d.id));
+  const cnt = useKanka(s => s.dmCnt[d.id] || 0);
   const group = !d.with;
   const other = d.with || dmPeers(d.id).find(n => n !== me) || '';
   const u = users[other];
-  const act = !group && u?.activities?.[0];
+  const act = !group ? activityText(u) : '';
+  const p = d.prev;
+  const who = p?.a ? (p.a === me ? 'Sen: ' : group ? `${displayName(p.a)}: ` : '') : '';
+  const prevText = p ? (p.e ? '🔒 Şifreli mesaj' : p.t || '') : '';
   const off = !group && (!pres[other] || pres[other] === 'offline');
   const title = group ? d.name || (d.members || []).filter(n => n !== me).join(', ') : u?.displayName || other;
   return (
@@ -31,12 +36,19 @@ function DmRow({ d }: { d: Dm }) {
       ) : <Avatar name={other} size={48} status />}
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          {group ? <T numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.heavy, fontSize: 15.5 }}>{title}</T> : <Isim name={other} style={{ flexShrink: 1, fontFamily: F.heavy, fontSize: 15.5, color: C.ink }} />}
-          <T style={{ marginLeft: 'auto', fontSize: 12, color: C.faint, fontFamily: F.bold }}>{last ? when(last) : ''}</T>
+          {group ? <T numberOfLines={1} style={{ flexShrink: 1, fontFamily: unread ? F.black : F.heavy, fontSize: 15.5 }}>{title}</T> : <Isim name={other} style={{ flexShrink: 1, fontFamily: unread ? F.black : F.heavy, fontSize: 15.5, color: C.ink }} />}
+          <T style={{ marginLeft: 'auto', fontSize: 12, color: unread ? C.accent : C.faint, fontFamily: F.bold }}>{last ? when(last) : ''}</T>
         </View>
-        {act ? <T numberOfLines={1} style={{ fontSize: 12.5, color: C.online, fontFamily: F.bold }}>{act.name}{act.detail ? ' · ' + act.detail : ''}</T>
-          : u?.status ? <T numberOfLines={1} style={{ fontSize: 13, color: C.muted }}>{u.status}</T>
-          : group ? <T style={{ fontSize: 13, color: C.muted }}>{(d.members || []).length} kişi</T> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {prevText ? <T numberOfLines={1} style={{ flex: 1, fontSize: 13, color: unread ? C.ink : C.muted, fontFamily: unread ? F.heavy : F.regular }}>{who}{prevText}</T>
+            : act ? <T numberOfLines={1} style={{ flex: 1, fontSize: 12.5, color: C.online, fontFamily: F.bold }}>{act}</T>
+            : u?.status ? <T numberOfLines={1} style={{ flex: 1, fontSize: 13, color: C.muted }}>{u.status}</T>
+            : group ? <T style={{ flex: 1, fontSize: 13, color: C.muted }}>{(d.members || []).length} kişi</T> : <View style={{ flex: 1 }} />}
+          {unread && !cnt && <View accessibilityLabel="Yeni mesaj" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.accent }} />}
+          {unread && cnt > 0 && <View accessibilityLabel={`${cnt} yeni mesaj`} style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: C.danger, alignItems: 'center', justifyContent: 'center' }}>
+            <T style={{ fontSize: 11, fontFamily: F.black, color: '#fff' }}>{cnt > 99 ? '99+' : cnt}</T>
+          </View>}
+        </View>
       </View>
     </Pressable>
   );
@@ -57,7 +69,7 @@ export default function Mesajlar() {
     const qq = q.trim().toLocaleLowerCase('tr');
     return [...dms]
       .filter(d => !qq || (d.with || d.name || '').toLocaleLowerCase('tr').includes(qq) || (users[d.with || '']?.displayName || '').toLocaleLowerCase('tr').includes(qq))
-      .sort((a, b) => (lastMsg[b.id] || b.last || 0) - (lastMsg[a.id] || a.last || 0));
+      .sort((a, b) => Math.max(lastMsg[b.id] || 0, b.last || 0) - Math.max(lastMsg[a.id] || 0, a.last || 0));
   }, [dms, q, lastMsg, users]);
   const onlineFriends = friends.filter(f => pres[f] && pres[f] !== 'offline').slice(0, 20);
 

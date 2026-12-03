@@ -7,7 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
 import { abs } from '@/lib/config';
-import { fire, getState, liveInfo, type LiveInfo, orderServers, savePrefs, useKanka, railUnits, saveUnits, unitsWithout, newFolderId, folderName, FOLDER_COLORS, FOLDER_COLOR_AD, type Unit, openPicks } from '@/lib/kanka';
+import { fire, getState, liveInfo, type LiveInfo, orderServers, savePrefs, useKanka, railUnits, saveUnits, unitsWithout, newFolderId, folderName, FOLDER_COLORS, FOLDER_COLOR_AD, type Unit, openPicks, isUnread } from '@/lib/kanka';
 import { getItem, setItem } from '@/lib/storage';
 import type { Channel, Folder, Server } from '@/lib/types';
 import { T, Button } from '@/components/ui';
@@ -36,8 +36,11 @@ function FolderFace({ f, servers }: { f: Folder; servers: Server[] }) {
 }
 function ServerIcon({ s, active, onPress, onLongPress, onPressOut, lifted }: { s: Server; active: boolean; onPress: () => void; onLongPress: () => void; onPressOut: () => void; lifted?: boolean }) {
   const img = abs(s.iconImg);
+  // Okunmamış oda varsa solda küçük beyaz çizgi (Discord gibi); susturulmuş sunucuda gösterme
+  const unread = useKanka(st => !active && !(st.prefs as any)?.muted?.includes(s.id) && s.channels.some(c => c.type !== 'voice' && c.type !== 'stage' && isUnread(st, c.id)));
   return (
     <View style={{ width: 72, alignItems: 'center', opacity: lifted ? 0.3 : 1 }}>
+      {unread && <View style={{ position: 'absolute', left: 0, top: 19, width: 4, height: 10, borderTopRightRadius: 4, borderBottomRightRadius: 4, backgroundColor: C.ink }} />}
       {active && <View style={{ position: 'absolute', left: 0, top: 10, width: 4, height: 28, borderTopRightRadius: 4, borderBottomRightRadius: 4, backgroundColor: C.ink }} />}
       <Pressable accessibilityRole="button" accessibilityLabel={s.name} accessibilityHint="Taşımak ya da seçenekler için basılı tut" accessibilityState={{ selected: active }} onPress={onPress} onLongPress={onLongPress} delayLongPress={350} onPressOut={onPressOut}
         style={{ width: 48, height: 48, borderRadius: active ? 16 : 24, backgroundColor: C.field, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
@@ -55,6 +58,7 @@ function ChannelRow({ c, active, voiceUsers, onLong }: { c: Channel; active?: bo
   const voice = c.type === 'voice' || c.type === 'stage';
   const n = voiceUsers?.length || 0;
   const live = useKanka(st => st.vLive[c.id]);
+  const unread = useKanka(st => !voice && !active && isUnread(st, c.id));
   const [peek, setPeek] = useState<string | null>(null);
   return (
     <View>
@@ -72,7 +76,8 @@ function ChannelRow({ c, active, voiceUsers, onLong }: { c: Channel; active?: bo
         style={({ pressed }) => ({ height: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, borderRadius: 10, backgroundColor: active ? C.accentSoft : pressed ? C.hover : 'transparent' })}
       >
         {voice ? <Icon name="speaker" size={17} color={n ? C.online : C.faint} /> : c.private || c.locked ? <Icon name="lock" size={16} color={C.faint} /> : <T style={{ fontSize: 19, color: C.faint, width: 16, textAlign: 'center' }}>#</T>}
-        <T numberOfLines={1} style={{ flex: 1, fontFamily: n ? F.heavy : F.bold, fontSize: 15, color: n ? C.ink : C.muted }}>{c.name}</T>
+        <T numberOfLines={1} style={{ flex: 1, fontFamily: n || unread ? F.heavy : F.bold, fontSize: 15, color: n || unread ? C.ink : C.muted }}>{c.name}</T>
+        {unread && <View accessibilityLabel="Okunmamış mesaj var" style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.ink }} />}
         {n > 0 && <T style={{ fontSize: 12, color: C.online, fontFamily: F.heavy }}>{n} kişi</T>}
       </Pressable>
       {n > 0 && (

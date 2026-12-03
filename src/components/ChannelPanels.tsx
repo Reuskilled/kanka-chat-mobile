@@ -6,7 +6,8 @@ import { abs } from '@/lib/config';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
-import { ask, groupUpdate, openUser, useKanka } from '@/lib/kanka';
+import { RoleIcon } from './RoleIcon';
+import { activityText, ask, groupUpdate, openUser, useKanka } from '@/lib/kanka';
 import { can } from '@/lib/admin';
 import type { Msg, Server } from '@/lib/types';
 import { dayLabel, clock } from '@/lib/time';
@@ -36,7 +37,7 @@ function Panel({ open, onClose, title, sub, children }: { open: boolean; onClose
   );
 }
 
-type MRow = { k: 'h'; id: string; label: string } | { k: 'u'; id: string; n: string; color?: string; role?: string };
+type MRow = { k: 'h'; id: string; label: string; icon?: string | null } | { k: 'u'; id: string; n: string; color?: string; role?: string };
 
 // Üyeler: çevrimiçi olanlar öne çıkan rollerine göre gruplanır (webdeki gibi), çevrimdışılar en altta
 export function MembersPanel({ s, open, onClose }: { s: Server; open: boolean; onClose: () => void }) {
@@ -53,18 +54,18 @@ export function MembersPanel({ s, open, onClose }: { s: Server; open: boolean; o
     const all = s.members.filter(n => !k || n.toLocaleLowerCase('tr').includes(k) || (users[n]?.displayName || '').toLocaleLowerCase('tr').includes(k));
     const on = (n: string) => !!presence[n] && presence[n] !== 'offline' && presence[n] !== 'invisible';
     const dn = (n: string) => users[n]?.displayName || n;
-    const groups = new Map<string, { label: string; list: string[]; order: number }>();
+    const groups = new Map<string, { label: string; icon: string | null; list: string[]; order: number }>();
     const off: string[] = [];
     for (const n of all) {
       if (!on(n)) { off.push(n); continue; }
       const h = roles.find(r => r.hoist && (s.memberRoles?.[n] || []).includes(r.id));
       const key = h ? h.id : '_on', order = h ? roles.indexOf(h) : 1e4;
-      if (!groups.has(key)) groups.set(key, { label: h ? h.name : 'Çevrimiçi', list: [], order });
+      if (!groups.has(key)) groups.set(key, { label: h ? h.name : 'Çevrimiçi', icon: h?.icon || null, list: [], order });
       groups.get(key)!.list.push(n);
     }
     const out: MRow[] = [];
     for (const [key, g] of [...groups.entries()].sort((a, b) => a[1].order - b[1].order)) {
-      out.push({ k: 'h', id: 'h' + key, label: `${g.label.toLocaleUpperCase('tr')} — ${g.list.length}` });
+      out.push({ k: 'h', id: 'h' + key, label: `${g.label.toLocaleUpperCase('tr')} — ${g.list.length}`, icon: g.icon });
       for (const n of g.list.sort((a, b) => dn(a).localeCompare(dn(b), 'tr'))) { const r = top(n); out.push({ k: 'u', id: n, n, color: roles.find(x => x.color && (s.memberRoles?.[n] || []).includes(x.id))?.color, role: r?.name }); }
     }
     if (off.length) {
@@ -74,6 +75,12 @@ export function MembersPanel({ s, open, onClose }: { s: Server; open: boolean; o
     return out;
   }, [open, s, users, presence, q]);
   const onlineN = s.members.filter(n => presence[n] && presence[n] !== 'offline').length;
+  // Alt satır: özel durum > oynadığı/dinlediği > boşta/rahatsız etmeyin (rol adı değil; rol başlıkta ve renkte görünür)
+  const subOf = (n: string) => {
+    const u = users[n]; if (u?.status) return u.status;
+    const a = activityText(u); if (a) return a;
+    const p = presence[n]; return p === 'idle' ? 'Boşta' : p === 'dnd' ? 'Rahatsız etmeyin' : '';
+  };
   return (
     <Panel open={open} onClose={onClose} title="Üyeler" sub={`${s.members.length} üye · ${onlineN} çevrimiçi`}>
       <View style={{ padding: 12 }}>
@@ -85,7 +92,10 @@ export function MembersPanel({ s, open, onClose }: { s: Server; open: boolean; o
       <FlatList data={rows} keyExtractor={r => r.id} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 24 }}
         ListEmptyComponent={<T style={{ color: C.muted, textAlign: 'center', padding: 24 }}>Kimse bulunamadı</T>}
         renderItem={({ item }) => item.k === 'h' ? (
-          <T style={{ fontSize: 11.5, fontFamily: F.black, color: C.muted, letterSpacing: 0.6, paddingHorizontal: 10, paddingTop: 14, paddingBottom: 6 }}>{item.label}</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingTop: 14, paddingBottom: 6 }}>
+            <RoleIcon icon={item.icon} size={12} />
+            <T style={{ fontSize: 11.5, fontFamily: F.black, color: C.muted, letterSpacing: 0.6 }}>{item.label}</T>
+          </View>
         ) : (
           <Pressable accessibilityRole="button" accessibilityLabel={`${users[item.n]?.displayName || item.n} profilini aç`} onPress={() => { onClose(); setTimeout(() => openUser(item.n), Platform.OS === 'ios' ? 450 : 0); }}
             style={({ pressed }) => ({ height: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, borderRadius: 10, backgroundColor: pressed ? C.hover : 'transparent', opacity: presence[item.n] && presence[item.n] !== 'offline' ? 1 : 0.55 })}>
@@ -97,7 +107,7 @@ export function MembersPanel({ s, open, onClose }: { s: Server; open: boolean; o
                 {item.n === s.owner && <Icon name="crown" size={14} color="#facc15" />}
                 {!!users[item.n]?.bot && <BotBadge verified={typeof users[item.n]?.bot === 'object' && !!(users[item.n]!.bot as any).dogrulandi} />}
               </View>
-              {!!(users[item.n]?.status || item.role) && <T numberOfLines={1} style={{ fontSize: 12.5, color: C.muted }}>{users[item.n]?.status || item.role}</T>}
+              {!!subOf(item.n) && <T numberOfLines={1} style={{ fontSize: 12.5, color: C.muted }}>{subOf(item.n)}</T>}
             </View>
           </Pressable>
         )} />
