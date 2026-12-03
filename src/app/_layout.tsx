@@ -9,6 +9,7 @@ import { useFonts, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, Nuni
 import { C } from '@/lib/theme';
 import { start, useKanka } from '@/lib/kanka';
 import { listenPush, setupPush } from '@/lib/push';
+import { wireCallKit } from '@/lib/callkit';
 import { wireVoice } from '@/lib/voice';
 import { wireSpark } from '@/lib/sparkSync';
 import { CountOverlay, IncomingCall } from '@/components/VoiceUI';
@@ -33,7 +34,7 @@ export default function RootLayout() {
   const gq = useGlobalSearchParams();
   const afterLogin = useRef<string | null>(null);
 
-  useEffect(() => { wireLock(); wireWidget(); wireVoice(); wireSpark(); start(); return listenPush(); }, []);
+  useEffect(() => { wireLock(); wireWidget(); wireVoice(); wireCallKit(); wireSpark(); start(); return listenPush(); }, []);
   // Giriş yapılınca telefon bildirimlerini aç (ilk seferde izin sorulur)
   useEffect(() => { if (phase === 'in') { const t = setTimeout(() => setupPush(true), 1500); return () => clearTimeout(t); } }, [phase]);
   useEffect(() => { if (fontsOk && phase !== 'boot') SplashScreen.hideAsync().catch(() => {}); }, [fontsOk, phase]);

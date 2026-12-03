@@ -283,6 +283,7 @@ export async function unlockE2E(pw: string) { set({ e2eBusy: true }); const ok =
 export async function logout() {
   const t = await getItem(TOKEN);
   try { (await import('./push')).stopPush(); } catch {}
+  try { (await import('./callkit')).stopVoip(); } catch {}
   fire('logout', t);
   await setItem(TOKEN, null);
   await e2e.wipe(); // çıkışta bu cihazdaki şifreleme anahtarı silinir (sonraki girişte şifreyle yedekten geri gelir)

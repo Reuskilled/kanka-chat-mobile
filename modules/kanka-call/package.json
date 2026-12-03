@@ -1,0 +1,8 @@
+{
+  "name": "kanka-call",
+  "version": "1.0.0",
+  "description": "iPhone arama ekranı (CallKit) ve arama bildirimi (PushKit VoIP)",
+  "main": "index.ts",
+  "license": "MIT",
+  "private": true
+}

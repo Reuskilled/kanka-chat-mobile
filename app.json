@@ -91,7 +91,8 @@
         "NSCameraUsageDescription": "Görüntülü görüşmede kameranı açmak ve sohbete fotoğraf çekip göndermek için kamera kullanılır.",
         "NSPhotoLibraryUsageDescription": "Sohbete ya da profiline koymak istediğin fotoğrafı seçebilmen için.",
         "UIBackgroundModes": [
-          "audio"
+          "audio",
+          "voip"
         ],
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleDevelopmentRegion": "tr",

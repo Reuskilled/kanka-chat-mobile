@@ -4,6 +4,7 @@
 import { Alert, AppState, Platform, Vibration } from 'react-native';
 import { createAudioPlayer } from 'expo-audio';
 import { loopOn, loopStart, loopStop, playSound as playSound0, type Snd } from './sounds';
+import { callKitOn, endCallKit, muteCallKit } from './callkit';
 // iPhone: uygulama sesi çalınınca ses oturumu yeniden ayarlanıp hoparlör seçimi düşebiliyor; seste isek hemen geri koy
 function playSound(k: Snd) { playSound0(k); if (Platform.OS === 'ios' && st().myVoice) setTimeout(() => setSpeaker(st().speaker), 350); }
 import { setRecording } from './audioMode';
@@ -216,6 +217,7 @@ export async function joinVoice(ch: string): Promise<{ error?: string }> {
 
 export async function leaveVoice(notify = true) {
   const ch = st().myVoice; loopStop('out');
+  if (ch?.startsWith('call:')) endCallKit(ch.slice(5)); // iPhone arama ekranı da kapansın
   if (ch) playSound(ch.startsWith('call:') ? 'callEnd' : 'leave');
   if (speakT) { clearInterval(speakT); speakT = null; }
   if (videoStream) stopVideo(true);
@@ -234,7 +236,7 @@ function applyMute() {
   for (const pc of Object.values(peers)) pc.getReceivers?.().forEach((r: any) => { if (r.track?.kind === 'audio') r.track.enabled = !deaf; });
   if (st().myVoice) fire('vflags', { m: muted || deaf || isListener(), d: deaf });
 }
-export function toggleMute() { if (isListener()) { setVoice({ vToast: 'Sahnede dinleyicisin. Konuşmak için söz iste.' }); return; } const m = !st().muted; setVoice({ muted: m, ...(m ? {} : { deaf: false }) }); applyMute(); playSound(m ? 'mute' : 'unmute'); }
+export function toggleMute() { if (isListener()) { setVoice({ vToast: 'Sahnede dinleyicisin. Konuşmak için söz iste.' }); return; } const m = !st().muted; setVoice({ muted: m, ...(m ? {} : { deaf: false }) }); applyMute(); playSound(m ? 'mute' : 'unmute'); const ch = st().myVoice; if (ch?.startsWith('call:')) muteCallKit(ch.slice(5), m); }
 export function toggleDeaf() { const d = !st().deaf; setVoice({ deaf: d }); applyMute(); playSound(d ? 'deafen' : 'undeafen'); }
 export function toggleSpeaker() { const s = !st().speaker; setVoice({ speaker: s }); setSpeaker(s); }
 
@@ -246,6 +248,26 @@ export async function joinCallFromPush(chatId: string) {
   if (r.error) { Alert.alert('Aramaya katılamadın', r.error); return; }
   if (!Object.keys(peers).length) { leaveVoice(); Alert.alert('Arama bitmiş', 'İstersen sen geri arayabilirsin.'); return; }
   router.push('/ses');
+}
+
+// iPhone arama ekranında "Aç"a basıldı (uygulama kapalıyken de): aramaya katıl, arayan kapattıysa ekranı kapat
+export async function joinCallFromCallKit(chatId: string, video = false) {
+  if (st().myVoice === 'call:' + chatId) return;
+  stopRing();
+  const r = await joinVoice('call:' + chatId);
+  if (r.error) { endCallKit(chatId, 'failed'); Alert.alert('Aramaya katılamadın', r.error); return; }
+  if (!Object.keys(peers).length) { leaveVoice(); Alert.alert('Arama bitmiş', 'İstersen sen geri arayabilirsin.'); return; }
+  if (video) await toggleCam();
+  router.push('/ses');
+}
+// Arama ekranından kapatıldı
+export function callKitEnded(chatId: string) {
+  if (st().ringing?.chatId === chatId) stopRing();
+  if (st().myVoice === 'call:' + chatId) leaveVoice();
+}
+// Arama ekranındaki sessize alma düğmesi
+export function callKitMute(chatId: string, muted: boolean) {
+  if (st().myVoice === 'call:' + chatId && st().muted !== muted && !isListener()) toggleMute();
 }
 
 export async function startCall(chatId: string, video = false) {
@@ -341,12 +363,13 @@ export function wireVoice() {
   onSocket('srvMute', ({ on }: { on: boolean }) => { if (on) { setVoice({ muted: true }); applyMute(); } });
   onSocket('ring', (r: NonNullable<ReturnType<typeof st>['ringing']>) => {
     if (st().myVoice === r.callId) return;
+    if (callKitOn() && AppState.currentState !== 'active') return; // iPhone arka planda: telefonun kendi arama ekranı çalıyor
     setVoice({ ringing: r });
     Vibration.vibrate([0, 700, 500, 700, 500], true);
     if (getState().presence[getState().me || ''] !== 'dnd') loopStart('ring'); // rahatsız etmeyin: sadece titrer
     if (ringT) clearTimeout(ringT); ringT = setTimeout(stopRing, 32000);
   });
-  onSocket('ringCancel', ({ chatId }: { chatId: string }) => { if (st().ringing?.chatId === chatId) stopRing(); });
+  onSocket('ringCancel', ({ chatId }: { chatId: string }) => { if (st().ringing?.chatId === chatId) stopRing(); if (st().myVoice !== 'call:' + chatId) endCallKit(chatId, 'remote'); });
   onSocket('callDecline', ({ chatId }: { chatId: string }) => { if (st().outgoing === chatId) loopStop('out'); if (st().outgoing === chatId && chatId.startsWith('dm:')) leaveVoice(); });
   // Bağlantı koptu ve geri geldiyse sunucu bizi odadan çıkarmıştır: aynı odaya yeniden gir
   afterAuth.push(() => {
