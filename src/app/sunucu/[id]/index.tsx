@@ -24,7 +24,7 @@ export default function SunucuMenu() {
     can(s, 'manageServer') && ['karsilama', 'smile', 'Hoş geldin ekranı', s.welcome?.enabled ? 'Açık' : 'Yeni gelenlere mesaj, kurallar, odalar'],
     can(s, 'manageServer') && !s.public && ['katilim', 'shield', 'Katılım güvenliği', s.gate?.approval ? 'Onaylı katılım açık' : s.secLevel ? `Seviye ${s.secLevel}` : 'Hesap şartları, sorular, onay'],
     isMod(s) && !s.public && !!s.gate?.approval && ['basvurular', 'users', 'Başvurular', 'Onay bekleyenler'],
-    isOwner(s) && !s.public && ['sablon', 'zap', 'Discord şablonu uygula', 'Eksik odaları ve rolleri ekle'],
+    (isOwner(s) || can(s, 'administrator')) && !s.public && ['sablon', 'zap', 'Şablon uygula', 'Albion guild’i, Rob Run ailesi ya da Discord şablonu'],
     isOwner(s) && !s.public && ['rozetler', 'star', 'Sunucu rozetleri', 'Topluluk, Yükselen, Yıldız, Doğrulanmış'],
     can(s, 'manageServer') && !s.public && ['kesif', 'search', 'Keşif', s.discoverable ? 'Keşfette görünüyor' : 'Keşfet’te listelenmek için'],
     can(s, 'manageServer') && !s.public && ['seviyeler', 'star', 'Seviyeler', 'Duyuru ve seviye rol ödülleri'],
