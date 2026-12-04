@@ -143,6 +143,8 @@ async function decrypt(chId: string, list: Msg[]) {
   }
   set(st => ({ dec: { ...st.dec, ...out } }));
 }
+// Sohbet listesindeki son mesajın önizlemesi: şifreli hali bu cihazda açılır (sonuç state.dec'e)
+export const decPrev = (chId: string, m: NonNullable<NonNullable<Dm['prev']>['em']>) => decrypt(chId, [{ ...(m as any), channelId: chId, enc: m.enc } as Msg]);
 function retryDec() { const ch = state.cur; if (ch && state.msgs[ch]) decrypt(ch, state.msgs[ch]); }
 const isPriv = (ch: string) => /^(dm|g):/.test(ch);
 

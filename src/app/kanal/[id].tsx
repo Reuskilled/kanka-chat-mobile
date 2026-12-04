@@ -127,13 +127,14 @@ export default function Kanal() {
   const W = useWindowDimensions().width;
   const [tx] = useState(() => new Animated.Value(W));
   const gest = useRef({ members: false, w: W, leaving: false });
+  const [leaving, setLeaving] = useState(false);
   useEffect(() => { gest.current.members = !isDm && !!f; gest.current.w = W; });
   useEffect(() => {
     setSonKanal(id);
     Animated.timing(tx, { toValue: 0, duration: 230, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [id, tx]);
   const goBack = useCallback(() => {
-    if (gest.current.leaving) return; gest.current.leaving = true;
+    if (gest.current.leaving) return; gest.current.leaving = true; setLeaving(true); // kapanırken dokunuş tutmasın
     Animated.timing(tx, { toValue: gest.current.w, duration: 190, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => router.back());
   }, [tx]);
   // Android geri tuşu da kayarak dönsün (sadece bu ekran öndeyken)
@@ -191,7 +192,7 @@ export default function Kanal() {
 
   const watchX = isDm ? [{ t: 'Birlikte izle', ic: '📺', takesText: true, on: (t: string) => (/youtu/.test(t) || /^[\w-]{11}$/.test(t.trim()) ? watchStart(t.trim()) : Alert.alert('Birlikte izle', 'Önce mesaj kutusuna bir YouTube linki yapıştır, sonra buna dokun.')) }] : [];
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1 }} pointerEvents={leaving ? 'none' : 'box-none'}>
     <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#000', opacity: tx.interpolate({ inputRange: [0, W], outputRange: [0.45, 0], extrapolate: 'clamp' }) }} />
     <Animated.View style={{ flex: 1, transform: [{ translateX: tx }], shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: -4, height: 0 }, elevation: 12 }} {...swipe.panHandlers}>
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>

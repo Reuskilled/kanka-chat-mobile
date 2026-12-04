@@ -1,10 +1,11 @@
 import { useSolaKaydir } from '@/lib/kaydir';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
-import { useKanka, dmPeers, activityText, displayName, isUnread } from '@/lib/kanka';
+import { useKanka, dmPeers, activityText, displayName, isUnread, decPrev } from '@/lib/kanka';
+import type { Inner } from '@/lib/e2e';
 import type { Dm } from '@/lib/types';
 import { T, IconButton } from '@/components/ui';
 import { Icon } from '@/components/Icon';
@@ -25,7 +26,11 @@ function DmRow({ d }: { d: Dm }) {
   const act = !group ? activityText(u) : '';
   const p = d.prev;
   const who = p?.a ? (p.a === me ? 'Sen: ' : group ? `${displayName(p.a)}: ` : '') : '';
-  const prevText = p ? (p.e ? '🔒 Şifreli mesaj' : p.t || '') : '';
+  // Şifreli son mesaj bu cihazda açılıp yazılır; açılamazsa sadece "Mesaj" (şifreleme gözüne sokulmaz)
+  const em = p?.em, pdec = useKanka(s => (em ? s.dec[em.id] : undefined));
+  useEffect(() => { if (em && !pdec) decPrev(d.id, em); }, [em, pdec, d.id]);
+  const inner = pdec && 'inner' in pdec ? (pdec as { inner: Inner }).inner : null;
+  const prevText = p ? (p.e ? (inner ? inner.t || (inner.g ? 'GIF' : inner.au ? 'Sesli mesaj' : inner.f ? 'Dosya' : 'Mesaj') : 'Mesaj') : p.t || '') : '';
   const off = !group && (!pres[other] || pres[other] === 'offline');
   const title = group ? d.name || (d.members || []).filter(n => n !== me).join(', ') : u?.displayName || other;
   return (

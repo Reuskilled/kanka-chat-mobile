@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { HesapGecis } from '@/components/Hesaplar';
+import { guardChatPush } from '@/lib/nav';
 import { YayinPicker } from '@/components/YayinPicker';
 import '@/lib/webAlert';
 import { View, ActivityIndicator } from 'react-native';
@@ -25,6 +26,8 @@ import { ImageViewer } from '@/components/ImageViewer';
 import { Banner, Toast } from '@/components/Toast';
 import { wireLock } from '@/lib/lock';
 import { wireWidget } from '@/widget/sync';
+
+guardChatPush(); // hızlı çift dokunuşta iki sohbet üst üste açılmasın
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
