@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { HesapGecis } from '@/components/Hesaplar';
 import '@/lib/webAlert';
 import { View, ActivityIndicator } from 'react-native';
 import { Stack, router, useGlobalSearchParams, useSegments } from 'expo-router';
@@ -71,6 +72,7 @@ export default function RootLayout() {
       {phase === 'in' && <WelcomeSheet />}
       {phase === 'in' && <PicksSheet />}
       <ImageViewer />
+      <HesapGecis />
       {phase === 'in' && <AccountGates />}
       {phase === 'in' && <Toast />}
       {phase === 'in' && <Banner />}

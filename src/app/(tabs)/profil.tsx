@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, statusColor } from '@/lib/theme';
 import { Sheet, Row as AdminRow } from '@/components/AdminUI';
 import { NelerYeniSheet } from '@/components/NelerYeni';
+import { HesapSheet } from '@/components/Hesaplar';
 import { abs, SERVER, APP_VERSION } from '@/lib/config';
 import { fire, logout, openUser, useKanka, useSparkSatis } from '@/lib/kanka';
 import { T, IconButton } from '@/components/ui';
@@ -54,6 +55,8 @@ export default function Profil() {
   const [stOpen, setStOpen] = useState(false);
   const [enOpen, setEnOpen] = useState(false);
   const [nyOpen, setNyOpen] = useState(false);
+  const [hsOpen, setHsOpen] = useState(false);
+  const hesapN = useKanka(s => s.hesaplar.length);
   const entry = useKanka(s => s.acct.entry);
   const tagNow = useKanka(s => { const id = s.users[s.me || '']?.tg; return id ? s.acct.tagDefs[id] : undefined; });
   if (!u) return null;
@@ -135,6 +138,8 @@ export default function Profil() {
         <Row icon="chat" label="Destek ve iletişim" onPress={() => web('/destek')} />
       </View>
       <View style={{ marginHorizontal: 16, marginTop: 12, borderRadius: 16, backgroundColor: C.panel, overflow: 'hidden' }}>
+        <Row icon="users" label="Hesap değiştir" value={hesapN > 1 ? `${hesapN} hesap` : undefined} onPress={() => setHsOpen(true)} />
+        <Sep />
         <Row icon="logout" label="Çıkış yap" danger onPress={logout} />
         <Sep />
         <Row icon="trash" label="Hesabı sil" danger onPress={() => router.push('/hesap-sil' as any)} />
@@ -153,6 +158,7 @@ export default function Profil() {
         </View>
       </Sheet>
       <NelerYeniSheet open={nyOpen} onClose={() => setNyOpen(false)} />
+      <HesapSheet open={hsOpen} onClose={() => setHsOpen(false)} />
     </ScrollView>
   );
 }

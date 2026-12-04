@@ -13,6 +13,8 @@ import { readBytes } from './files';
 export type Dec = { inner: Inner } | { bad: true } | { wait: true };
 export type State = {
   phase: 'boot' | 'out' | 'in';
+  hesaplar: { name: string; dn?: string | null }[]; // bu telefonda kayıtlı hesaplar (hesap değiştirme)
+  switching: string | null;
   connected: boolean;
   me: string | null;
   meUser: User | null;
@@ -81,9 +83,10 @@ export type Onb = { msg?: boolean; voice?: boolean; invite?: boolean; profile?: 
 export type Acct = { onb: Onb | null; entry: { s: string | null; id: string; name: string; emoji?: string } | null; wrapOff: boolean; matchOff: boolean; botDmOff?: boolean; tagDefs: Record<string, TagDef>; tagCan: string[] };
 
 let state: State = {
-  badgeInfo: {}, phase: 'boot', connected: false, me: null, meUser: null, users: {}, presence: {}, onMobile: {}, servers: [], dms: [], voice: {},
+  hesaplar: [], switching: null, badgeInfo: {}, phase: 'boot', connected: false, me: null, meUser: null, users: {}, presence: {}, onMobile: {}, servers: [], dms: [], voice: {},
   lastMsg: {}, read: {}, dmCnt: {}, banner: null, msgs: {}, more: {}, typing: {}, cur: null, ageGate: null, u15: null, needVeli: false, warns: [], welcomeFor: null, picksFor: null, friends: [], reqIn: [], reqOut: [], blocked: [], userSheet: null, dec: {}, ice: [], vflags: {}, myVoice: null, vPeers: [], vConnecting: false, muted: false, deaf: false, speaker: true, ptt: false, speaking: {}, ringing: null, outgoing: null, myCam: false, myScreen: false, camFront: true, vMedia: {}, vWatch: null, vVer: 0, vToast: null, vCount: null, vStage: null, minor: false, magaza: { play: false, apple: false }, e2eLocked: false, e2eBusy: false, notice: null, prefs: null, appForm: null, selServer: null, myEmail: null, toast: null, watch: {}, vLive: {}, acct: { onb: null, entry: null, wrapOff: false, matchOff: false, tagDefs: {}, tagCan: [] },
 };
+const INIT: State = { ...state };
 const subs = new Set<() => void>();
 export const getState = () => state;
 // Bağlı ve girişli miyiz: sunucudan veri isteyen ekranlar bunu bekler (soğuk açılışta erken istek boş dönmesin)
@@ -154,6 +157,8 @@ function applyLogin(r: LoginResult) {
     badgeInfo: (r as any).badgeInfo || {}, vLive: (r as any).live || {}, acct: { onb: (r as any).onb || null, entry: (r as any).entrySound || null, wrapOff: !!(r as any).wrapOff, matchOff: !!(r as any).matchOff, botDmOff: !!(r as any).botDmOff, tagDefs: (r as any).tagDefs || {}, tagCan: (r as any).tagCan || [] },
   });
   if (r.token) setItem(TOKEN, r.token);
+  if (r.user?.name) (r.token ? Promise.resolve(r.token) : getItem(TOKEN)).then(tk => { if (tk) rememberAcct(r.user!.name, tk, r.user!.displayName); });
+  if (state.switching) set({ switching: null });
   // Sunucu bildirim göndermeden önce "kişi şu an uygulamaya bakıyor mu" diye bakar: ön planda mıyız söyle
   fire('vis', AppState.currentState === 'active');
   // Açık bir sohbet varsa (bağlantı koptu ve geri geldi) odaya yeniden gir ve kaçırılanları al
@@ -168,7 +173,7 @@ function onEvents(s: Socket) {
     const t = await getItem(TOKEN);
     if (!t) return set({ phase: 'out' });
     s.emit('auth', t, (r: LoginResult) => {
-      if (r?.error) { setItem(TOKEN, null); set({ phase: 'out', notice: r.banned ? r.error : null }); return; }
+      if (r?.error) { setItem(TOKEN, null); forgetToken(t); set({ phase: 'out', switching: null, notice: r.banned ? r.error : null }); return; }
       applyLogin(r); bootE2E(null);
     });
   });
@@ -247,11 +252,12 @@ function onEvents(s: Socket) {
   s.on('siteWarn', (w: SiteWarn) => w?.id && set(st => ({ warns: [...st.warns.filter(x => x.id !== w.id), w] })));
   s.on('ageGate', () => { reauth(); }); // yetkili yaş kilidini kaldırdı: güncel durumu al
   for (const [ev, fn] of pendingHandlers) s.on(ev, fn);
-  s.on('forceLogout', (msg: string) => { setItem(TOKEN, null); set({ phase: 'out', notice: String(msg || 'Oturumun kapatıldı.'), cur: null, msgs: {} }); });
+  s.on('forceLogout', (msg: string) => { getItem(TOKEN).then(forgetToken); setItem(TOKEN, null); set({ phase: 'out', notice: String(msg || 'Oturumun kapatıldı.'), cur: null, msgs: {} }); });
 }
 
 export async function start() {
   if (socket) return;
+  loadHesaplar();
   AppState.addEventListener('change', st => { if (state.phase === 'in') fire('vis', st === 'active'); });
   const d = await deviceId();
   socket = io(SERVER, {
@@ -307,10 +313,40 @@ export async function logout() {
   try { (await import('./push')).stopPush(); } catch {}
   try { (await import('./callkit')).stopVoip(); } catch {}
   fire('logout', t);
+  if (t) await forgetToken(t);
   await setItem(TOKEN, null);
   await e2e.wipe(); // çıkışta bu cihazdaki şifreleme anahtarı silinir (sonraki girişte şifreyle yedekten geri gelir)
   set({ phase: 'out', me: null, meUser: null, msgs: {}, dec: {}, cur: null, servers: [], dms: [] });
 }
+
+// ---- Hesap değiştirme (Discord gibi): oturum jetonları bu telefonun şifreli deposunda, en fazla 5 hesap ----
+const ACCTS = 'kanka-hesaplar';
+type Hesap = { name: string; token: string; dn?: string | null };
+async function loadAccts(): Promise<Hesap[]> { try { const l = JSON.parse((await getItem(ACCTS)) || '[]'); return Array.isArray(l) ? l.filter(a => a?.name && a?.token) : []; } catch { return []; } }
+async function saveAccts(l: Hesap[]) { l = l.slice(0, 5); await setItem(ACCTS, JSON.stringify(l)); set({ hesaplar: l.map(a => ({ name: a.name, dn: a.dn })) }); }
+async function rememberAcct(name: string, token: string, dn?: string | null) {
+  const l = await loadAccts(), i = l.findIndex(a => a.name === name);
+  if (i >= 0) { l[i] = { name, token, dn }; } else l.unshift({ name, token, dn });
+  await saveAccts(l);
+}
+async function forgetToken(token: string | null) { if (!token) return; const l = await loadAccts(); if (l.some(a => a.token === token)) await saveAccts(l.filter(a => a.token !== token)); }
+export const loadHesaplar = () => loadAccts().then(l => set({ hesaplar: l.map(a => ({ name: a.name, dn: a.dn })) }));
+export async function forgetAccount(name: string) { await saveAccts((await loadAccts()).filter(a => a.name !== name)); }
+// Bu hesaptan çık ama kayıtlı kalsın; bağlantıyı tazele (sunucu tarafında eski hesabın soketi kapanır)
+async function leaveCurrent(next: string | null, label: string | null = null) {
+  try { (await import('./voice')).leaveVoice(); } catch {}
+  try { (await import('./push')).stopPush(); } catch {}
+  try { (await import('./callkit')).stopVoip(); } catch {}
+  await setItem(TOKEN, next);
+  set({ ...INIT, hesaplar: state.hesaplar, phase: next ? 'boot' : 'out', switching: label });
+  socket?.disconnect(); socket?.connect();
+}
+export async function switchAccount(name: string) {
+  if (name === state.me) return;
+  const a = (await loadAccts()).find(x => x.name === name); if (!a) return;
+  await leaveCurrent(a.token, a.dn || a.name);
+}
+export const addAccount = () => leaveCurrent(null);
 
 export function clearNotice() { set({ notice: null }); }
 

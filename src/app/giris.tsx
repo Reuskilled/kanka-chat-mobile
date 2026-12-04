@@ -6,6 +6,7 @@ import { C, F } from '@/lib/theme';
 import { SERVER } from '@/lib/config';
 import { login, useKanka, clearNotice } from '@/lib/kanka';
 import { Button, ErrorText, Field, T, type InputRef } from '@/components/ui';
+import { KayitliHesaplar } from '@/components/Hesaplar';
 
 export default function Giris() {
   const [name, setName] = useState('');
@@ -41,6 +42,7 @@ export default function Giris() {
             </View>
             <View style={{ gap: 14 }}>
               <ErrorText>{notice}</ErrorText>
+              <KayitliHesaplar />
               <Field label="Kullanıcı adı ya da e-posta" value={name} onChangeText={setName} autoCapitalize="none" autoCorrect={false} autoComplete="username" textContentType="username" returnKeyType="next" onSubmitEditing={() => pwRef.current?.focus()} placeholder="kullanici_adi" />
               <Field ref={pwRef} label="Şifre" value={pw} onChangeText={setPw} secureTextEntry autoComplete="current-password" textContentType="password" returnKeyType="go" onSubmitEditing={go} placeholder="••••••••" />
               {needTfa && (

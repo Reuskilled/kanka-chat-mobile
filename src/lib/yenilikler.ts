@@ -10,6 +10,7 @@ export const YENILIKLER: Yenilik[] = [
     'Rol ve kişi bazında ayrıntılı izinler (✕ / varsayılan / ✓)',
     'Kategori izinleri ve "kategoriyle eşitle"',
     'Ses odalarında kişi sınırı ve ses kalitesi, odayı çoğaltma',
+    'Discord gibi hesap değiştirme: Sen → Hesap değiştir (5 hesaba kadar)',
     'Güncellemeden sonra bu "Neler yeni" paneli',
   ] },
   { id: 3, tarih: '2 Aralık 2026', baslik: 'Profil, rozetler ve kolaylıklar', maddeler: [
