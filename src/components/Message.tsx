@@ -68,10 +68,10 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
       {m.kind === 'bot' && m.bot ? (m.bot.plain ? (!!m.bot.text && <RichText text={m.bot.text} me={me} chId={chId} />) : (
         <View style={{ marginTop: 2, padding: 12, borderRadius: 12, backgroundColor: C.card, borderLeftWidth: 3, borderLeftColor: m.bot.tone === 'good' ? C.online : m.bot.tone === 'warn' ? C.idle : m.bot.tone === 'bad' || m.bot.tone === 'danger' ? C.danger : C.accent, gap: 4 }}>
           {!!m.bot.title && <T style={{ fontFamily: F.black, fontSize: 15 }}>{m.bot.title}</T>}
-          {!!m.bot.text && <T selectable style={{ fontSize: 14, lineHeight: 20, color: C.ink2 }}>{m.bot.text.replace(/\*\*/g, '')}</T>}
+          {!!m.bot.text && <RichText text={m.bot.text} me={me} chId={chId || m.channelId} size={14} />}
           {!!m.bot.fields?.length && (
             <View style={{ gap: 6, marginTop: 4 }}>
-              {m.bot.fields.map(([k, v], i) => <View key={i}><T style={{ fontSize: 12, fontFamily: F.black, color: C.muted }}>{k}</T><T style={{ fontSize: 14, color: C.ink2 }}>{v}</T></View>)}
+              {m.bot.fields.map(([k, v], i) => <View key={i}><T style={{ fontSize: 12, fontFamily: F.black, color: C.muted }}>{k}</T><RichText text={String(v ?? '')} me={me} chId={chId || m.channelId} size={14} /></View>)}
             </View>
           )}
         </View>
@@ -88,7 +88,7 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
       ) : (
         <FileCard key={i} name={f.name || 'dosya'} note={f.size ? fmtSize(f.size) : undefined} onPress={() => { const u = abs(f.url); if (u) Linking.openURL(u); }} />
       ))}
-      {(m.embeds || []).map((e, i) => <EmbedCard key={'e' + i} e={e} />)}
+      {(m.embeds || []).map((e, i) => <EmbedCard key={'e' + i} e={e} chId={chId || m.channelId} />)}
       {!!m.comps?.length && <CompRows m={m} chId={chId || m.channelId || ''} />}
       <TicketActions m={m} chId={chId || m.channelId} />
       {m.ephemeral && <EphFooter m={m} chId={chId || m.channelId || ''} />}

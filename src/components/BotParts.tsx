@@ -14,9 +14,9 @@ import { T, Button } from './ui';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { openUrl } from '@/lib/msglink';
+import { RichText } from './MsgExtras';
 
 const tone = (c?: string | null) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c! : C.accent);
-const plain = (t?: string) => (t || '').replace(/\*\*|__|~~|`/g, '');
 
 export function BotBadge({ verified }: { verified?: boolean }) {
   return (
@@ -27,14 +27,15 @@ export function BotBadge({ verified }: { verified?: boolean }) {
   );
 }
 
-export function EmbedCard({ e }: { e: Embed }) {
+export function EmbedCard({ e, chId }: { e: Embed; chId?: string }) {
+  const me = useKanka(s => s.me);
   const img = abs(e.resim), th = abs(e.kucukResim);
   return (
     <View style={{ marginTop: 6, maxWidth: 340, borderRadius: 10, backgroundColor: C.card, borderLeftWidth: 4, borderLeftColor: tone(e.renk), padding: 12, gap: 6 }}>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
           {!!e.baslik && <T onPress={e.url ? () => openUrl(e.url!) : undefined} style={{ fontFamily: F.black, fontSize: 15, color: e.url ? '#7dd3fc' : C.ink }}>{e.baslik}</T>}
-          {!!e.aciklama && <T selectable style={{ fontSize: 14, lineHeight: 20, color: C.ink2 }}>{plain(e.aciklama)}</T>}
+          {!!e.aciklama && <RichText text={e.aciklama} me={me} chId={chId} size={14} />}
         </View>
         {th && <Image source={{ uri: th }} style={{ width: 64, height: 64, borderRadius: 8 }} contentFit="cover" />}
       </View>
@@ -43,7 +44,7 @@ export function EmbedCard({ e }: { e: Embed }) {
           {e.alanlar.map((f, i) => (
             <View key={i} style={{ width: f.satir ? '45%' : '100%', gap: 1 }}>
               {!!f.ad && <T style={{ fontSize: 12.5, fontFamily: F.black, color: C.ink }}>{f.ad}</T>}
-              {!!f.deger && <T selectable style={{ fontSize: 13.5, color: C.ink2 }}>{plain(f.deger)}</T>}
+              {!!f.deger && <RichText text={f.deger} me={me} chId={chId} size={13.5} />}
             </View>
           ))}
         </View>

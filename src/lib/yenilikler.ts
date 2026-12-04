@@ -9,6 +9,7 @@ export const YENILIKLER: Yenilik[] = [
     'Sohbette sağa kaydır: oda listesine dön (parmağını takip eder)',
     'Oda ya da mesaj listesinde sola kaydır: en son sohbetine geri dön',
     'Yanıtlamak için mesajı artık sola kaydır',
+    'Bot kartlarında @kişi ve #oda etiketleri tıklanabilir, mesajlarda #oda bağlantısı',
     'Kayıtlı tüm hesaplarının bildirimleri gelir, basınca o hesaba geçer',
   ] },
   { id: 4, tarih: '4 Aralık 2026', baslik: 'Oda ayarları ve izinler telefonda', maddeler: [

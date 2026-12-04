@@ -14,9 +14,9 @@ import { Icon } from './Icon';
 import { Avatar } from './Avatar';
 
 // ---- Zengin metin ----
-type Tok = { t: 'txt' | 'b' | 'i' | 's' | 'sp' | 'code' | 'men' | 'url' | 'emo'; v: string; u?: string };
-const RE = /(\*\*[^*\n]+\*\*|~~[^~\n]+~~|\|\|[^|\n]+\|\||`[^`\n]+`|(?<![\w*])\*[^*\n]+\*(?!\w)|(?<![\w_])_[^_\n]+_(?!\w)|@[\p{L}\p{N}_.-]{2,20}|https?:\/\/[^\s<>"']+|:[a-z0-9_]{2,24}:)/u;
-function toks(text: string, em: Record<string, string>): Tok[] {
+type Tok = { t: 'txt' | 'b' | 'i' | 's' | 'sp' | 'code' | 'men' | 'url' | 'emo' | 'ch'; v: string; u?: string };
+const RE = /(\*\*[^*\n]+\*\*|~~[^~\n]+~~|\|\|[^|\n]+\|\||`[^`\n]+`|(?<![\w*])\*[^*\n]+\*(?!\w)|(?<![\w_])_[^_\n]+_(?!\w)|@[\p{L}\p{N}_.-]{2,20}|(?<![\w&/])#[\p{L}\p{N}_-]{1,32}|https?:\/\/[^\s<>"']+|:[a-z0-9_]{2,24}:)/u;
+function toks(text: string, em: Record<string, string>, chans: Record<string, string>): Tok[] {
   const out: Tok[] = [];
   for (const p of text.split(new RegExp(RE.source, 'gu'))) {
     if (!p) continue;
@@ -26,37 +26,46 @@ function toks(text: string, em: Record<string, string>): Tok[] {
     else if (/^`.+`$/.test(p)) out.push({ t: 'code', v: p.slice(1, -1) });
     else if (/^\*.+\*$/.test(p) || /^_.+_$/.test(p)) out.push({ t: 'i', v: p.slice(1, -1) });
     else if (/^@/.test(p)) out.push({ t: 'men', v: p });
+    else if (/^#/.test(p) && chans[p.slice(1).toLocaleLowerCase('tr')]) out.push({ t: 'ch', v: p, u: chans[p.slice(1).toLocaleLowerCase('tr')] });
     else if (/^https?:\/\//.test(p)) out.push({ t: 'url', v: p });
     else if (/^:[a-z0-9_]+:$/.test(p) && em[p.slice(1, -1)]) out.push({ t: 'emo', v: p, u: em[p.slice(1, -1)] });
     else out.push({ t: 'txt', v: p });
   }
   return out;
 }
-function Spoiler({ v }: { v: string }) {
+function Spoiler({ v, size = 15 }: { v: string; size?: number }) {
   const [open, setOpen] = useState(false);
-  return <T onPress={() => setOpen(true)} accessibilityLabel={open ? v : 'Spoiler, görmek için dokun'} style={{ fontSize: 15, backgroundColor: open ? C.field : '#3f3f46', color: open ? C.ink2 : 'transparent', borderRadius: 4 }}>{v}</T>;
+  return <T onPress={() => setOpen(true)} accessibilityLabel={open ? v : 'Spoiler, görmek için dokun'} style={{ fontSize: size, backgroundColor: open ? C.field : '#3f3f46', color: open ? C.ink2 : 'transparent', borderRadius: 4 }}>{v}</T>;
 }
-export function RichText({ text, me, chId }: { text: string; me: string | null; chId?: string }) {
+// #oda-adı → o sunucudaki oda (yazı, ses, forum): dokununca açılır
+function chanMap(chId?: string): Record<string, string> {
+  const f = chId && !/^(dm|g):/.test(chId) ? findChannel(chId) : null;
+  const o: Record<string, string> = {};
+  for (const c of f?.server.channels || []) o[c.name.toLocaleLowerCase('tr')] = c.id;
+  return o;
+}
+export function RichText({ text, me, chId, size = 15 }: { text: string; me: string | null; chId?: string; size?: number }) {
   const em = emojiMap(chId);
-  const parts = toks(text, em);
+  const parts = toks(text, em, chanMap(chId));
   const onlyEmo = parts.every(p => p.t === 'emo' || (p.t === 'txt' && !p.v.trim())) && parts.some(p => p.t === 'emo');
-  const sz = onlyEmo ? 40 : 21;
+  const sz = onlyEmo ? 40 : Math.round(size * 1.4), lh = Math.round(size * 1.4);
   return (
-    <T selectable style={{ fontSize: 15, lineHeight: onlyEmo ? 46 : 21, color: C.ink2 }}>
+    <T selectable style={{ fontSize: size, lineHeight: onlyEmo ? 46 : lh, color: C.ink2 }}>
       {parts.map((p, i) => {
         switch (p.t) {
-          case 'b': return <T key={i} style={{ fontSize: 15, fontFamily: F.black, color: C.ink }}>{p.v}</T>;
-          case 'i': return <T key={i} style={{ fontSize: 15, fontStyle: 'italic', color: C.ink2 }}>{p.v}</T>;
-          case 's': return <T key={i} style={{ fontSize: 15, textDecorationLine: 'line-through', color: C.muted }}>{p.v}</T>;
-          case 'code': return <T key={i} style={{ fontSize: 14, fontFamily: 'monospace', backgroundColor: C.field, color: C.ink }}>{p.v}</T>;
-          case 'sp': return <Spoiler key={i} v={p.v} />;
+          case 'b': return <T key={i} style={{ fontSize: size, fontFamily: F.black, color: C.ink }}>{p.v}</T>;
+          case 'i': return <T key={i} style={{ fontSize: size, fontStyle: 'italic', color: C.ink2 }}>{p.v}</T>;
+          case 's': return <T key={i} style={{ fontSize: size, textDecorationLine: 'line-through', color: C.muted }}>{p.v}</T>;
+          case 'code': return <T key={i} style={{ fontSize: size - 1, fontFamily: 'monospace', backgroundColor: C.field, color: C.ink }}>{p.v}</T>;
+          case 'sp': return <Spoiler key={i} v={p.v} size={size} />;
           case 'men': {
             const n = p.v.slice(1), mine = n.toLocaleLowerCase('tr') === (me || '').toLocaleLowerCase('tr') || /^(everyone|herkes)$/i.test(n);
-            return <T key={i} onPress={() => openUser(n)} style={{ fontSize: 15, fontFamily: F.heavy, color: '#e5ff66', backgroundColor: mine ? 'rgba(212,255,0,0.28)' : C.accentSoft, borderRadius: 5 }}>{p.v}</T>;
+            return <T key={i} onPress={() => openUser(n)} style={{ fontSize: size, fontFamily: F.heavy, color: '#e5ff66', backgroundColor: mine ? 'rgba(212,255,0,0.28)' : C.accentSoft, borderRadius: 5 }}>{p.v}</T>;
           }
+          case 'ch': return <T key={i} onPress={() => router.push({ pathname: '/kanal/[id]', params: { id: p.u! } })} style={{ fontSize: size, fontFamily: F.heavy, color: '#e5ff66', backgroundColor: C.accentSoft, borderRadius: 5 }}>{p.v}</T>;
           case 'url': { const ml = msgLinkLabel(p.v);
-            return ml ? <T key={i} onPress={() => openMsgLink(p.v)} style={{ fontSize: 14, color: C.accent, fontFamily: F.heavy, backgroundColor: C.accentSoft }}> {ml} </T>
-              : <T key={i} onPress={() => openUrl(p.v)} style={{ fontSize: 15, color: '#7dd3fc', textDecorationLine: 'underline' }}>{p.v}</T>; }
+            return ml ? <T key={i} onPress={() => openMsgLink(p.v)} style={{ fontSize: size - 1, color: C.accent, fontFamily: F.heavy, backgroundColor: C.accentSoft }}> {ml} </T>
+              : <T key={i} onPress={() => openUrl(p.v)} style={{ fontSize: size, color: '#7dd3fc', textDecorationLine: 'underline' }}>{p.v}</T>; }
           case 'emo': return <Image key={i} source={{ uri: abs(p.u) || undefined }} accessibilityLabel={p.v} style={{ width: sz, height: sz, marginBottom: onlyEmo ? 0 : -4 }} contentFit="contain" />;
           default: return p.v;
         }
