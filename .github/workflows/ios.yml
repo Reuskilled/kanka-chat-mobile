@@ -8,10 +8,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      simulator:
+        description: 'İmzasız simülatör derlemesi (ekran paylaşımı eklentisi dahil, TestFlight yok)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
-  group: ios-derleme
+  group: ios-derleme-${{ inputs.simulator && 'sim' || 'imza' }}
   cancel-in-progress: true
 jobs:
   build:
@@ -38,6 +43,7 @@ jobs:
           xcodebuild -version
       - name: İmzalı mı, imzasız mı
         run: |
+          if [ "${{ inputs.simulator }}" = "true" ]; then echo "IMZA=0" >> "$GITHUB_ENV"; echo "Elle seçildi: simülatör derlemesi"; exit 0; fi
           if [ -n "$APPLE_TEAM_ID" ] && [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_KEY" ] && [ -n "$IOS_DIST_KEY" ]; then
             echo "IMZA=1" >> "$GITHUB_ENV"; echo "Sırlar tamam: imzalı derleme + TestFlight"
           else
