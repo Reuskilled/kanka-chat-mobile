@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Animated, PanResponder, Platform, Pressable, 
 import { C, F } from '@/lib/theme';
 import { abs } from '@/lib/config';
 import { useKanka, react, openUser, displayName } from '@/lib/kanka';
+import { RoleIcon } from './RoleIcon';
 import { clock } from '@/lib/time';
 import { encFileOk, isImg, useEncFile, openEncFile, type EncFile } from '@/lib/encfile';
 import { VoiceNote } from './VoiceNote';
@@ -196,6 +197,13 @@ export const Message = memo(function Message(p: { m: Msg; head: boolean; onLong:
 const MessageBody = memo(function MessageBody({ m, head, onLong, chId, onThread }: { m: Msg; head: boolean; onLong: (m: Msg) => void; chId?: string; onThread?: (m: Msg) => void; onReply?: (m: Msg) => void }) {
   const me = useKanka(s => s.me);
   const u = useKanka(s => (m.author ? s.users[m.author] : undefined));
+  // Sunucu odasında yazanın rol simgesi (en üstteki simgeli rolü), webdeki gibi isminin yanında
+  const rIcon = useKanka(s => {
+    const cid = chId || m.channelId; if (!m.author || !cid || /^(dm|g):/.test(cid)) return null;
+    const sv = s.servers.find(x => x.channels.some(c => c.id === cid)); if (!sv) return null;
+    const mine = sv.memberRoles?.[m.author] || [];
+    return (sv.customRoles || []).find(r => r.icon && mine.includes(r.id))?.icon || null;
+  });
   const repDec = useKanka(s => (m.replyTo?.enc ? s.dec[m.replyTo.id] : undefined));
   const blocked = useKanka(s => !!m.author && s.blocked.includes(m.author));
   const [showB, setShowB] = useState(false);
@@ -233,6 +241,7 @@ const MessageBody = memo(function MessageBody({ m, head, onLong, chId, onThread 
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
             {u?.nameStyle ? <Pressable disabled={!person} onPress={() => openUser(author)} style={{ flexShrink: 1 }}><StilliIsim text={name} ns={u.nameStyle} style={{ fontFamily: F.black, fontSize: 15, color: m.color || u?.color || C.ink }} /></Pressable>
               : <T numberOfLines={1} onPress={person ? () => openUser(author) : undefined} style={{ flexShrink: 1, fontFamily: F.black, fontSize: 15, color: m.color || u?.color || C.ink }}>{name}</T>}
+            {!!rIcon && <RoleIcon icon={rIcon} chId={chId || m.channelId} size={14} />}
             {!!m.author && <UserTag name={m.author} onPress={sid => router.push({ pathname: '/etiket', params: { sid } })} />}
             {(m.app || u?.bot || m.kind === 'bot') && <BotBadge verified={m.kind === 'bot' || !!m.appInfo?.dogrulandi || (typeof u?.bot === 'object' && !!u.bot.dogrulandi)} />}
             <T style={{ fontSize: 11.5, color: C.faint }}>{clock(m.time)}</T>
