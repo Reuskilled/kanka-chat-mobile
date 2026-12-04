@@ -4,28 +4,31 @@ import { AppState, Platform } from 'react-native';
 import { router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
-import { ask, fire, getState } from './kanka';
+import { altTokens, ask, fire, getState, switchAccount } from './kanka';
 
 // Uygulama açıkken telefon bildirimi gösterme: sunucu zaten göndermiyor, gelse de uygulama içinde görünüyor
 // (Bildirim testi hariç: "Bildirimleri test et"e basınca test bildirimi uygulama açıkken de görünsün)
 Notifications.setNotificationHandler({
   handleNotification: async n => {
     const d = (n.request.content.data as any) || (n.request.trigger as any)?.payload || {};
-    const test = d?.tag === 'test';
+    // Yan hesaba gelen bildirim (uygulama başka hesapta açık): uygulama içinde görünmez, telefon bildirimi gösterilsin
+    const test = d?.tag === 'test' || (typeof d?.acct === 'string' && !!d.acct);
     return { shouldShowBanner: test, shouldShowList: test, shouldPlaySound: test, shouldSetBadge: false };
   },
 });
 
-let registered: string | null = null;
+let registered: string | null = null; // "jeton|yan hesaplar" anahtarı: hesap listesi değişince yeniden kayıt
 // Jetonu sunucuya kaydet: aynı jeton için aynı anda tek istek, hata olursa 10 dk tekrar denenmez
 let inFlight: string | null = null; const failedAt: Record<string, number> = {};
 async function register(token: string) {
-  if (inFlight === token || Date.now() - (failedAt[token] || 0) < 600e3) return;
-  inFlight = token;
+  const alts = await altTokens().catch(() => [] as string[]);
+  const key = token + '|' + alts.length + ':' + alts.map(a => a.slice(-6)).join(',');
+  if (registered === key || inFlight === key || Date.now() - (failedAt[key] || 0) < 600e3) return;
+  inFlight = key;
   try {
     // iPhone: geliştirme derlemesi APNs deneme ortamına, TestFlight/App Store derlemesi yayın ortamına kayıtlıdır
-    const r = await ask<{ error?: string }>('pushNative', { token, platform: Platform.OS === 'ios' ? 'ios' : 'android', ...(Platform.OS === 'ios' ? { sandbox: __DEV__ } : {}) });
-    if (!r?.error) registered = token; else if (!/Bağlantı yok/.test(r.error)) failedAt[token] = Date.now();
+    const r = await ask<{ error?: string }>('pushNative', { token, platform: Platform.OS === 'ios' ? 'ios' : 'android', ...(Platform.OS === 'ios' ? { sandbox: __DEV__ } : {}), alts });
+    if (!r?.error) registered = key; else if (!/Bağlantı yok/.test(r.error)) failedAt[key] = Date.now();
   } finally { inFlight = null; }
 }
 export async function setupPush(askUser = true): Promise<'acik' | 'kapali' | 'yok'> {
@@ -43,14 +46,14 @@ export async function setupPush(askUser = true): Promise<'acik' | 'kapali' | 'yo
     const t = await Notifications.getDevicePushTokenAsync();
     const token = typeof t.data === 'string' ? t.data : '';
     if (!token) return 'yok';
-    if (registered !== token) await register(token);
+    await register(token);
     return 'acik';
   } catch (e) { console.warn('bildirim', e); return 'yok'; }
 }
 
 export async function stopPush() {
   if (!registered) return;
-  fire('pushNativeOff', { token: registered }); registered = null;
+  fire('pushNativeOff', { token: registered.split('|')[0] }); registered = null;
 }
 
 // iPhone'da sunucunun ek verisi bildirimin tam yükünde (trigger.payload) durur; Android'de content.data'da
@@ -63,6 +66,12 @@ function dataOf(r: Notifications.NotificationResponse): Record<string, unknown> 
 // Bildirime basıldı: sohbeti aç; arama bildirimiyse doğrudan aramaya katıl (uygulama kapalıyken basıldıysa giriş bitince)
 function openFrom(data: Record<string, unknown> | undefined) {
   const ch = typeof data?.ch === 'string' ? data.ch : null;
+  // Yan hesaba gelen bildirim: önce o hesaba geç, giriş bitince sohbeti aç
+  const acct = typeof data?.acct === 'string' ? data.acct : null;
+  if (acct && getState().phase !== 'in') { // uygulama bildirimle soğuk açıldı: önce açık hesabın girişi bitsin
+    const t = setInterval(() => { if (getState().phase === 'in') { clearInterval(t); openFrom(data); } }, 300); setTimeout(() => clearInterval(t), 20000); return;
+  }
+  if (acct && acct !== getState().me) { switchAccount(acct).then(() => { if (ch) openFrom({ ...data, acct: undefined }); }); return; }
   if (!ch) return;
   const call = data?.call === '1' || data?.call === true;
   const go = async () => {
@@ -81,7 +90,7 @@ export function listenPush() {
   // iPhone'da getDevicePushTokenAsync her çağrıldığında bu dinleyici de tetikleniyor: eskiden kayıt yeniden başlıyor,
   // o da yine jeton isteyip dinleyiciyi tetikliyordu (saniyede onlarca 'pushNative', sunucu bağlantıyı kesiyordu).
   // Artık sadece jeton gerçekten değiştiyse, gelen jetonla doğrudan kayıt yapılır.
-  const tsub = Notifications.addPushTokenListener(t => { const tok = typeof t?.data === 'string' ? t.data : ''; if (tok && tok !== registered) register(tok); });
+  const tsub = Notifications.addPushTokenListener(t => { const tok = typeof t?.data === 'string' ? t.data : ''; if (tok && !registered?.startsWith(tok + '|')) register(tok); });
   const asub = AppState.addEventListener('change', s => { if (s === 'active') Notifications.dismissAllNotificationsAsync().catch(() => {}); });
   return () => { sub.remove(); tsub.remove(); asub.remove(); };
 }
@@ -102,7 +111,6 @@ export async function diagnosePush(): Promise<PushAdim[]> {
   out.push({ ad: 'Cihaz kodu', ok: !!token, not: token ? `${servis} kodu alındı (…${token.slice(-6)})` : `${servis} boş kod döndü` });
   if (!token) return out;
   const r = await ask<{ ok?: boolean; error?: string; hazir?: boolean }>('pushNative', { token, platform: ios ? 'ios' : 'android', ...(ios ? { sandbox: __DEV__ } : {}) });
-  if (r?.ok) registered = token;
   out.push({ ad: 'Sunucuya kayıt', ok: !!r?.ok, not: r?.ok ? 'Bu telefon hesabına kayıtlı' : r?.error || 'Sunucu cevap vermedi' });
   if (!r?.ok) return out;
   out.push({ ad: 'Sunucunun bildirim anahtarı', ok: !!r.hazir, not: r.hazir ? `Sunucuda ${ios ? 'APNs' : 'Firebase'} anahtarı var` : `Sunucuda ${ios ? 'APNs anahtarı' : 'Firebase hizmet hesabı'} ayarlı değil: sunucu telefonlara bildirim gönderemez. Webde Yönetim paneli › Mobil bildirimler'den eklenmeli.` });

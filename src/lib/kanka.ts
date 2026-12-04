@@ -330,6 +330,8 @@ async function rememberAcct(name: string, token: string, dn?: string | null) {
   await saveAccts(l);
 }
 async function forgetToken(token: string | null) { if (!token) return; const l = await loadAccts(); if (l.some(a => a.token === token)) await saveAccts(l.filter(a => a.token !== token)); }
+// Telefonda kayıtlı diğer hesapların oturumları: bildirimleri o hesaplara da bağlamak için (push.ts)
+export const altTokens = async () => (await loadAccts()).filter(a => a.name !== state.me).map(a => a.token);
 export const loadHesaplar = () => loadAccts().then(l => set({ hesaplar: l.map(a => ({ name: a.name, dn: a.dn })) }));
 export async function forgetAccount(name: string) { await saveAccts((await loadAccts()).filter(a => a.name !== name)); }
 // Bu hesaptan çık ama kayıtlı kalsın; bağlantıyı tazele (sunucu tarafında eski hesabın soketi kapanır)
