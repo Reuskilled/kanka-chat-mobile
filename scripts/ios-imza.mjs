@@ -29,16 +29,23 @@ async function api(method, url, body) {
   return j;
 }
 
-// 1) Uygulama kimliği ve yetkileri (In-App Purchase varsayılan olarak açıktır)
-let bid = (await api('GET', `/v1/bundleIds?filter[identifier]=${encodeURIComponent(BUNDLE)}&filter[platform]=IOS&limit=5`)).data?.find(x => x.attributes.identifier === BUNDLE);
-if (!bid) { bid = (await api('POST', '/v1/bundleIds', { data: { type: 'bundleIds', attributes: { identifier: BUNDLE, name: 'Kanka Chat', platform: 'IOS' } } })).data; console.log('Uygulama kimliği oluşturuldu:', BUNDLE); }
-else console.log('Uygulama kimliği var:', BUNDLE);
-const caps = (await api('GET', `/v1/bundleIds/${bid.id}/bundleIdCapabilities`)).data.map(x => x.attributes.capabilityType);
-for (const c of ['PUSH_NOTIFICATIONS', 'ASSOCIATED_DOMAINS']) {
-  if (caps.includes(c)) continue;
-  await api('POST', '/v1/bundleIdCapabilities', { data: { type: 'bundleIdCapabilities', attributes: { capabilityType: c }, relationships: { bundleId: { data: { type: 'bundleIds', id: bid.id } } } } });
-  console.log('Yetki açıldı:', c);
+// 1) Uygulama kimlikleri ve yetkileri (In-App Purchase varsayılan olarak açıktır). Ekran paylaşımı eklentisi: <bundle>.broadcast
+const EXT = BUNDLE + '.broadcast', GROUP = 'group.com.kanka.chat';
+const EXT_PROFILE_NAME = process.env.IOS_EXT_PROFILE_NAME || 'Kanka Chat Yayin App Store (CI)';
+async function ensureBundle(identifier, name, want) {
+  let b = (await api('GET', `/v1/bundleIds?filter[identifier]=${encodeURIComponent(identifier)}&filter[platform]=IOS&limit=5`)).data?.find(x => x.attributes.identifier === identifier);
+  if (!b) { b = (await api('POST', '/v1/bundleIds', { data: { type: 'bundleIds', attributes: { identifier, name, platform: 'IOS' } } })).data; console.log('Uygulama kimliği oluşturuldu:', identifier); }
+  else console.log('Uygulama kimliği var:', identifier);
+  const caps = (await api('GET', `/v1/bundleIds/${b.id}/bundleIdCapabilities`)).data.map(x => x.attributes.capabilityType);
+  for (const c of want) {
+    if (caps.includes(c)) continue;
+    await api('POST', '/v1/bundleIdCapabilities', { data: { type: 'bundleIdCapabilities', attributes: { capabilityType: c }, relationships: { bundleId: { data: { type: 'bundleIds', id: b.id } } } } });
+    console.log('Yetki açıldı:', identifier, c);
+  }
+  return b;
 }
+const bid = await ensureBundle(BUNDLE, 'Kanka Chat', ['PUSH_NOTIFICATIONS', 'ASSOCIATED_DOMAINS', 'APP_GROUPS']);
+const extBid = await ensureBundle(EXT, 'Kanka Chat Yayin', ['APP_GROUPS']);
 
 // 2) Dağıtım sertifikası: bizim özel anahtarımızın açık anahtarıyla eşleşen
 const myPub = crypto.createPublicKey(DIST).export({ type: 'spki', format: 'der' }).toString('base64');
@@ -54,16 +61,41 @@ if (!cert) {
 } else console.log('Dağıtım sertifikası var, bitiş:', cert.attributes.expirationDate);
 fs.writeFileSync(path.join(out, 'dist.cer'), Buffer.from(cert.attributes.certificateContent, 'base64'));
 
-// 3) App Store profili: bu sertifikayı içeren, geçerli olan; yoksa yenisi
-const profs = await api('GET', `/v1/profiles?filter[name]=${encodeURIComponent(PROFILE_NAME)}&include=certificates,bundleId&limit=20`);
-let prof = (profs.data || []).find(p => p.attributes.profileState === 'ACTIVE' && p.relationships?.certificates?.data?.some(c => c.id === cert.id) && p.relationships?.bundleId?.data?.id === bid.id
-  && Date.parse(p.attributes.expirationDate) > Date.now() + 7 * 864e5);
-if (!prof) {
-  for (const p of profs.data || []) { try { await api('DELETE', `/v1/profiles/${p.id}`); console.log('Eski profil silindi'); } catch {} }
-  prof = (await api('POST', '/v1/profiles', { data: { type: 'profiles', attributes: { name: PROFILE_NAME, profileType: 'IOS_APP_STORE' },
-    relationships: { bundleId: { data: { type: 'bundleIds', id: bid.id } }, certificates: { data: [{ type: 'certificates', id: cert.id }] } } } })).data;
-  console.log('App Store profili oluşturuldu');
-} else console.log('App Store profili var');
+// 3) App Store profilleri: bu sertifikayı içeren, geçerli olan; yoksa yenisi
+function profileText(p) {
+  const f = path.join(out, 'tmp.mobileprovision'); fs.writeFileSync(f, Buffer.from(p.attributes.profileContent, 'base64'));
+  const run = (cmd, args) => { try { return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return ''; } };
+  try { return run('security', ['cms', '-D', '-i', f]) || run('openssl', ['smime', '-inform', 'der', '-verify', '-noverify', '-in', f]); } finally { fs.rmSync(f, { force: true }); }
+}
+const hasGroup = p => profileText(p).includes(GROUP);
+async function ensureProfile(b, name, needGroup) {
+  const list = await api('GET', `/v1/profiles?filter[name]=${encodeURIComponent(name)}&include=certificates,bundleId&limit=20`);
+  let prof = (list.data || []).find(p => p.attributes.profileState === 'ACTIVE' && p.relationships?.certificates?.data?.some(c => c.id === cert.id) && p.relationships?.bundleId?.data?.id === b.id
+    && Date.parse(p.attributes.expirationDate) > Date.now() + 7 * 864e5);
+  // App Group sonradan atandıysa eski profilde yoktur: yenisini al
+  if (prof && needGroup && !hasGroup(prof)) { console.log('Profilde App Group yok, yenileniyor:', name); prof = null; }
+  if (!prof) {
+    for (const p of list.data || []) { try { await api('DELETE', `/v1/profiles/${p.id}`); console.log('Eski profil silindi:', name); } catch {} }
+    prof = (await api('POST', '/v1/profiles', { data: { type: 'profiles', attributes: { name, profileType: 'IOS_APP_STORE' },
+      relationships: { bundleId: { data: { type: 'bundleIds', id: b.id } }, certificates: { data: [{ type: 'certificates', id: cert.id }] } } } })).data;
+    console.log('App Store profili oluşturuldu:', name);
+  } else console.log('App Store profili var:', name);
+  return prof;
+}
+const prof = await ensureProfile(bid, PROFILE_NAME, true);
 fs.writeFileSync(path.join(out, 'profil.mobileprovision'), Buffer.from(prof.attributes.profileContent, 'base64'));
 fs.writeFileSync(path.join(out, 'profil.json'), JSON.stringify({ name: prof.attributes.name, uuid: prof.attributes.uuid, bundle: BUNDLE }));
 console.log('Hazır:', prof.attributes.name, prof.attributes.uuid);
+
+// Ekran paylaşımı eklentisi: iki profilde de App Group varsa eklentiyle derlenir, yoksa eklentisiz (derleme bozulmaz)
+let yayin = { ok: false, neden: '' };
+try {
+  const ep = await ensureProfile(extBid, EXT_PROFILE_NAME, true);
+  const a = hasGroup(prof), e = hasGroup(ep);
+  if (a && e) {
+    fs.writeFileSync(path.join(out, 'eklenti.mobileprovision'), Buffer.from(ep.attributes.profileContent, 'base64'));
+    yayin = { ok: true, name: ep.attributes.name, uuid: ep.attributes.uuid, bundle: EXT };
+  } else yayin.neden = `App Group (${GROUP}) atanmamış: ${[!a && BUNDLE, !e && EXT].filter(Boolean).join(', ')}`;
+} catch (err) { yayin.neden = String(err.message || err); }
+fs.writeFileSync(path.join(out, 'yayin.json'), JSON.stringify(yayin));
+console.log(yayin.ok ? 'Ekran paylaşımı eklentisi: hazır' : 'Ekran paylaşımı eklentisi: kapalı (' + yayin.neden + ')');

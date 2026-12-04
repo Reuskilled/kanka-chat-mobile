@@ -10,6 +10,7 @@ export const YENILIKLER: Yenilik[] = [
     'Rol ve kişi bazında ayrıntılı izinler (✕ / varsayılan / ✓)',
     'Kategori izinleri ve "kategoriyle eşitle"',
     'Ses odalarında kişi sınırı ve ses kalitesi, odayı çoğaltma',
+    'iPhone’dan ekran paylaşımı (sesli odada Ekran düğmesi)',
     'Discord gibi hesap değiştirme: Sen → Hesap değiştir (5 hesaba kadar)',
     'Güncellemeden sonra bu "Neler yeni" paneli',
   ] },

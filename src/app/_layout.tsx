@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { HesapGecis } from '@/components/Hesaplar';
+import { YayinPicker } from '@/components/YayinPicker';
 import '@/lib/webAlert';
 import { View, ActivityIndicator } from 'react-native';
 import { Stack, router, useGlobalSearchParams, useSegments } from 'expo-router';
@@ -73,6 +74,7 @@ export default function RootLayout() {
       {phase === 'in' && <PicksSheet />}
       <ImageViewer />
       <HesapGecis />
+      {phase === 'in' && <YayinPicker />}
       {phase === 'in' && <AccountGates />}
       {phase === 'in' && <Toast />}
       {phase === 'in' && <Banner />}

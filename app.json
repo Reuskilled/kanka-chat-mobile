@@ -302,7 +302,8 @@
       ],
       "./plugins/with-screen-share.js",
       "expo-iap",
-      "./plugins/with-ios-signing.js"
+      "./plugins/with-ios-signing.js",
+      "./plugins/with-ios-broadcast.js"
     ],
     "experiments": {
       "typedRoutes": true

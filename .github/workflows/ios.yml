@@ -57,6 +57,16 @@ jobs:
         run: |
           node scripts/ios-imza.mjs "$RUNNER_TEMP/imza"
           echo "IOS_TEAM_ID=$APPLE_TEAM_ID" >> "$GITHUB_ENV"
+          # Ekran paylaşımı eklentisi: App Group iki kimliğe de atanmışsa eklentiyle, değilse eklentisiz derle
+          if [ "$(node -p "require('$RUNNER_TEMP/imza/yayin.json').ok")" = "true" ]; then
+            echo "IOS_EXT_PROFILE_NAME=$(node -p "require('$RUNNER_TEMP/imza/yayin.json').name")" >> "$GITHUB_ENV"
+            echo "YAYIN=1" >> "$GITHUB_ENV"
+          else
+            echo "KANKA_IOS_YAYIN=0" >> "$GITHUB_ENV"
+            echo "::warning::iPhone ekran paylaşımı bu derlemede yok: $(node -p "require('$RUNNER_TEMP/imza/yayin.json').neden"). developer.apple.com > Identifiers > App Groups'ta group.com.kanka.chat oluşturup com.kanka.chat ve com.kanka.chat.broadcast kimliklerine ata."
+          fi
+      - name: Ekran paylaşımı eklentisi (Swift tip kontrolü)
+        run: xcrun -sdk iphoneos swiftc -typecheck -application-extension -module-name KankaYayin -target arm64-apple-ios16.4 plugins/yayin/*.swift
       - name: Yerel iOS projesi (prebuild + pod install)
         run: |
           npx expo prebuild -p ios --no-install
@@ -85,6 +95,7 @@ jobs:
           UUID=$(node -p "require('$D/profil.json').uuid")
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
           cp "$D/profil.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          if [ "$YAYIN" = "1" ]; then EU=$(node -p "require('$D/yayin.json').uuid"); cp "$D/eklenti.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$EU.mobileprovision"; fi
           security find-identity -v -p codesigning "$KC"
       - name: Arşiv ve IPA
         if: env.IMZA == '1'
@@ -100,7 +111,7 @@ jobs:
             <key>teamID</key><string>$APPLE_TEAM_ID</string>
             <key>signingStyle</key><string>manual</string>
             <key>signingCertificate</key><string>Apple Distribution</string>
-            <key>provisioningProfiles</key><dict><key>com.kanka.chat</key><string>$IOS_PROFILE_NAME</string></dict>
+            <key>provisioningProfiles</key><dict><key>com.kanka.chat</key><string>$IOS_PROFILE_NAME</string>$( [ "$YAYIN" = "1" ] && echo "<key>com.kanka.chat.broadcast</key><string>$IOS_EXT_PROFILE_NAME</string>" || true )</dict>
             <key>uploadSymbols</key><true/>
           </dict></plist>
           EOF

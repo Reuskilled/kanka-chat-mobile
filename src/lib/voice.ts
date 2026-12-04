@@ -12,6 +12,7 @@ import { playNote } from './instrEngine';
 import { abs } from './config';
 import { ask, fire, getState, type State, onSocket, setVoice, socketId, findChannel, displayName, dmPeers, afterAuth } from './kanka';
 import { router } from 'expo-router';
+import { iosYayin, onYayinBitti, yayinBaslat, yayinDurdur, yayinVar } from './yayin';
 import { RTCPeerConnection, mediaDevices, MediaStream, audioStart, audioStop, setSpeaker, bgStart, bgStop, bgUpdate, setBgActionHandler, webPlay, webStop } from './rtc';
 
 type PC = any; // RTCPeerConnection (react-native-webrtc ya da tarayıcı)
@@ -100,6 +101,7 @@ function sendMedia() {
 }
 export function stopVideo(silent = false) {
   if (videoStream && !silent) playSound(videoKind === 'screen' ? 'liveEnd' : 'camOff');
+  if (videoKind === 'screen' && iosYayin()) yayinDurdur(); // iPhone: kırmızı "yayın" çubuğu da kapansın
   videoStream?.getTracks().forEach((t: any) => t.stop());
   videoStream = null; videoKind = null; watchers.clear();
   for (const pc of Object.values(peers)) pc._vsender?.replaceTrack(null).catch(() => {});
@@ -130,10 +132,13 @@ export async function toggleScreen(): Promise<{ error?: string }> {
   if (!st().myVoice) return {};
   if (videoKind === 'screen') { stopVideo(); return {}; }
   if (!(mediaDevices as any).getDisplayMedia) return { error: 'Bu cihaz ekran paylaşımını desteklemiyor.' };
+  if (iosYayin() && !yayinVar()) return { error: 'iPhone’da ekran paylaşımı yakında geliyor.' };
   let s: any;
   try { s = await (mediaDevices as any).getDisplayMedia({ video: true, audio: false }); }
   catch { return { error: 'Ekran paylaşımı başlatılamadı.' }; }
-  if (!st().myVoice) { s.getTracks().forEach((t: any) => t.stop()); return {}; }
+  // iPhone: uygulama soketi açtı; şimdi sistemin yayın penceresi, kişi "Yayını Başlat"a basınca kareler gelir
+  if (iosYayin() && !(await yayinBaslat())) { s.getTracks().forEach((t: any) => t.stop()); return {}; }
+  if (!st().myVoice) { s.getTracks().forEach((t: any) => t.stop()); if (iosYayin()) yayinDurdur(); return {}; }
   if (videoStream) stopVideo(true);
   videoStream = s; videoKind = 'screen'; watchers.clear();
   s.getVideoTracks()[0].onended = () => { if (videoStream === s) stopVideo(); };
@@ -142,6 +147,9 @@ export async function toggleScreen(): Promise<{ error?: string }> {
   return {};
 }
 // Başkasının ekran yayınını izle / bırak
+// iPhone: yayın kırmızı çubuktan ya da Denetim Merkezi'nden durdurulunca
+onYayinBitti(() => { if (videoKind === 'screen') stopVideo(); });
+
 export function watchStream(sid: string, on = true) {
   const cur = st().vWatch;
   if (on && cur && cur !== sid) fire('streamWatch', { to: cur, on: false });

@@ -12,6 +12,9 @@ type Native = {
   endCall(ch: string, reason: 'local' | 'remote' | 'elsewhere' | 'unanswered' | 'failed'): Promise<void>;
   setMuted(ch: string, muted: boolean): Promise<void>;
   addListener(name: 'changed', cb: () => void): { remove(): void };
+  addListener(name: 'yayin', cb: (e: { durum: 'basladi' | 'bitti' }) => void): { remove(): void };
+  yayinVar(): boolean;
+  yayinDurdur(): void;
 };
 // Sadece iPhone'da; Android ve webde yok (null)
 export const KankaCall: Native | null = Platform.OS === 'ios' ? requireOptionalNativeModule<Native>('KankaCall') : null;

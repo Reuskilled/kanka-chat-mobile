@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
 import { useKanka, setVoice } from '@/lib/kanka';
+import { yayinVar } from '@/lib/yayin';
 import { leaveVoice, pttHold, setPtt, toggleDeaf, toggleMute, toggleSpeaker, voiceTitle, toggleCam, toggleScreen, flipCam, watchStream, getLocalVideo, getRemoteVideo, sidOf } from '@/lib/voice';
 import { VideoView } from '@/components/VideoView';
 import { T, IconButton } from '@/components/ui';
@@ -166,7 +167,7 @@ export default function Ses() {
         <Ctl label={speaker ? 'Hoparlör' : 'Ahize'} icon="speaker" on={speaker} onPress={toggleSpeaker} />
         <Ctl label={muted || deaf ? 'Mikrofon kapalı' : 'Mikrofon'} short="Mikrofon" icon={muted || deaf ? 'micOff' : 'mic'} on={!(muted || deaf)} onPress={toggleMute} />
         <Ctl label={myCam ? 'Kamerayı kapat' : 'Kamerayı aç'} short="Kamera" icon={myCam ? 'video' : 'videoOff'} on={myCam} onPress={() => run(toggleCam)} />
-        {Platform.OS !== 'ios' && <Ctl label={myScreen ? 'Ekran paylaşımını durdur' : 'Ekranı paylaş'} short="Ekran" icon="screen" on={myScreen} onPress={() => run(toggleScreen)} />}
+        {(Platform.OS !== 'ios' || yayinVar()) && <Ctl label={myScreen ? 'Ekran paylaşımını durdur' : 'Ekranı paylaş'} short="Ekran" icon="screen" on={myScreen} onPress={() => run(toggleScreen)} />}
         <Ctl label={deaf ? 'Ses kapalı' : 'Ses'} icon={deaf ? 'headphonesOff' : 'headphones'} on={!deaf} onPress={toggleDeaf} />
         <Ctl label="Ayrıl" icon="hangup" danger onPress={() => { leaveVoice(); router.back(); }} />
       </View>

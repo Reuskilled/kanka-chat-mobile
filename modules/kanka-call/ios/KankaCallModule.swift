@@ -3,14 +3,24 @@ import UIKit
 
 // JS tarafı: olaylar kuyrukta bekler, "changed" gelince takeEvents ile alınır (uygulama soğuk açılınca da kaybolmasın)
 public class KankaCallModule: Module {
+  private var yayinObs: [KankaDarwin] = []
+
   public func definition() -> ModuleDefinition {
     Name("KankaCall")
-    Events("changed")
+    Events("changed", "yayin")
 
     OnCreate {
       KankaCallManager.shared.start()
       KankaCallManager.shared.notify = { [weak self] in self?.sendEvent("changed", [:]) }
+      self.yayinObs = [
+        KankaDarwin("kanka.yayin.basladi") { [weak self] in self?.sendEvent("yayin", ["durum": "basladi"]) },
+        KankaDarwin("kanka.yayin.bitti") { [weak self] in self?.sendEvent("yayin", ["durum": "bitti"]) },
+      ]
     }
+
+    // Ekran paylaşımı (iPhone): eklenti var mı, uygulamadan durdur
+    Function("yayinVar") { () -> Bool in KankaYayin.available }
+    Function("yayinDurdur") { KankaDarwin.post("kanka.yayin.durdur") }
 
     AsyncFunction("getToken") { () -> String? in
       KankaCallManager.shared.token
