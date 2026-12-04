@@ -10,6 +10,7 @@ export const YENILIKLER: Yenilik[] = [
     'Profillerde "Şu an" kartı: dinlenen şarkı ve oynanan oyun',
     'Sohbette yukarı çıkınca "en alta in" tuşu, o sırada gelen yeni mesajları sayar',
     'Profil ve alttan açılan bütün pencereler aşağı kaydırınca kapanır',
+    'Alt menü Instagram gibi: parmağını menüde sağa sola kaydır, bırakınca o sekmeye geç',
     'Rozetler ve Başarımlar ayrıldı; rozete dokununca kaç kişide olduğu ve kimlerde olduğu görünür',
   ] },
   { id: 5, tarih: '4 Aralık 2026', baslik: 'Discord gibi kaydırma', maddeler: [

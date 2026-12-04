@@ -98,11 +98,11 @@ export default function Mesajlar() {
         </View>
       </View>
       {onlineFriends.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, borderBottomWidth: 1, borderBottomColor: C.line }} contentContainerStyle={{ gap: 14, paddingHorizontal: 14, paddingBottom: 12, paddingTop: 4 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, minHeight: 104, borderBottomWidth: 1, borderBottomColor: C.line }} contentContainerStyle={{ gap: 14, paddingHorizontal: 14, paddingBottom: 12, paddingTop: 6, alignItems: 'flex-start' }}>{/* sabit yükseklik: iPhone'da isimler alttan kesiliyordu */}
           {onlineFriends.map(f => (
-            <Pressable key={f} accessibilityRole="button" accessibilityLabel={`${users[f]?.displayName || f} ile sohbet`} onPress={() => me && router.push({ pathname: '/kanal/[id]', params: { id: 'dm:' + [me, f].sort().join('|') } })} style={{ width: 58, alignItems: 'center', gap: 5 }}>
+            <Pressable key={f} accessibilityRole="button" accessibilityLabel={`${users[f]?.displayName || f} ile sohbet`} onPress={() => me && router.push({ pathname: '/kanal/[id]', params: { id: 'dm:' + [me, f].sort().join('|') } })} style={{ width: 62, height: 84, alignItems: 'center', gap: 6 }}>
               <Avatar name={f} size={56} status />
-              <T numberOfLines={1} style={{ fontSize: 12, fontFamily: F.bold }}>{users[f]?.displayName || f}</T>
+              <T numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, fontFamily: F.bold, maxWidth: 62 }}>{users[f]?.displayName || f}</T>
             </Pressable>
           ))}
         </ScrollView>

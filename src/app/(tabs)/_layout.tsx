@@ -7,6 +7,7 @@ import { C, F } from '@/lib/theme';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
 import { isUnread, useKanka } from '@/lib/kanka';
+import { KankaTabBar, TAB_H } from '@/components/KankaTabBar';
 
 // Yuva ilk sekmede durur ama uygulama yine Sunucular'da açılır
 export const unstable_settings = { initialRouteName: 'index' };
@@ -18,6 +19,7 @@ export default function TabsLayout() {
   return (
     <View style={{ flex: 1 }}>
     <Tabs
+      tabBar={p => <KankaTabBar {...p} />}
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: C.bg },
@@ -34,7 +36,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="bildirimler" options={{ title: 'Bildirimler', tabBarIcon: ({ color }) => <Icon name="bell" color={color} size={24} /> }} />
       <Tabs.Screen name="profil" options={{ title: 'Sen', tabBarIcon: ({ focused }) => (me ? <Avatar name={me} size={26} ring={focused ? C.accent : undefined} /> : <Icon name="users" />) }} />
     </Tabs>
-    <VoiceBar bottom={72 + insets.bottom + 8} />
+    <VoiceBar bottom={TAB_H + 1 + insets.bottom + 8} />
     {!!me && <NelerYeniAuto />}
     </View>
   );
