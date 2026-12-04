@@ -7,6 +7,8 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
 import { RoleIcon } from './RoleIcon';
+import { Medal, sortBadges } from './Medal';
+import { ROZET_SVG } from '@/lib/rozet.gen';
 import { activityText, ask, groupUpdate, openUser, useKanka } from '@/lib/kanka';
 import { can } from '@/lib/admin';
 import type { Msg, Server } from '@/lib/types';
@@ -105,6 +107,7 @@ export function MembersPanel({ s, open, onClose }: { s: Server; open: boolean; o
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Isim name={item.n} style={{ flexShrink: 1, fontFamily: F.heavy, fontSize: 15, color: item.color || C.ink }} />
                 {item.n === s.owner && <Icon name="crown" size={14} color="#facc15" />}
+                {(() => { const tb = sortBadges(users[item.n]?.badges || []).find(k => ROZET_SVG[k]); return tb ? <Medal k={tb} size={18} still /> : null; })()}
                 {!!users[item.n]?.bot && <BotBadge verified={typeof users[item.n]?.bot === 'object' && !!(users[item.n]!.bot as any).dogrulandi} />}
               </View>
               {!!subOf(item.n) && <T numberOfLines={1} style={{ fontSize: 12.5, color: C.muted }}>{subOf(item.n)}</T>}

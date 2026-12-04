@@ -26,6 +26,8 @@ export type User = {
   nameStyle?: NameStyle | null;
   kurucu?: boolean;
   badges?: string[]; // profilde gösterdiği rozetler
+  createdAt?: number;
+  socials?: Record<string, string>;
 };
 export type NameStyle = { font?: string; mode?: 'none' | 'solid' | 'gradient'; c1?: string; c2?: string; anim?: 'none' | 'flow' | 'shimmer' | 'glow' | 'rainbow' };
 

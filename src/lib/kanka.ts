@@ -18,6 +18,7 @@ export type State = {
   meUser: User | null;
   users: Record<string, User>;
   presence: Record<string, string>;
+  onMobile: Record<string, boolean>; // telefondan bağlı olanlar (durum noktası telefon şeklinde)
   servers: Server[];
   dms: Dm[];
   voice: Record<string, string[]>;
@@ -80,7 +81,7 @@ export type Onb = { msg?: boolean; voice?: boolean; invite?: boolean; profile?: 
 export type Acct = { onb: Onb | null; entry: { s: string | null; id: string; name: string; emoji?: string } | null; wrapOff: boolean; matchOff: boolean; botDmOff?: boolean; tagDefs: Record<string, TagDef>; tagCan: string[] };
 
 let state: State = {
-  badgeInfo: {}, phase: 'boot', connected: false, me: null, meUser: null, users: {}, presence: {}, servers: [], dms: [], voice: {},
+  badgeInfo: {}, phase: 'boot', connected: false, me: null, meUser: null, users: {}, presence: {}, onMobile: {}, servers: [], dms: [], voice: {},
   lastMsg: {}, read: {}, dmCnt: {}, banner: null, msgs: {}, more: {}, typing: {}, cur: null, ageGate: null, u15: null, needVeli: false, warns: [], welcomeFor: null, picksFor: null, friends: [], reqIn: [], reqOut: [], blocked: [], userSheet: null, dec: {}, ice: [], vflags: {}, myVoice: null, vPeers: [], vConnecting: false, muted: false, deaf: false, speaker: true, ptt: false, speaking: {}, ringing: null, outgoing: null, myCam: false, myScreen: false, camFront: true, vMedia: {}, vWatch: null, vVer: 0, vToast: null, vCount: null, vStage: null, minor: false, magaza: { play: false, apple: false }, e2eLocked: false, e2eBusy: false, notice: null, prefs: null, appForm: null, selServer: null, myEmail: null, toast: null, watch: {}, vLive: {}, acct: { onb: null, entry: null, wrapOff: false, matchOff: false, tagDefs: {}, tagCan: [] },
 };
 const subs = new Set<() => void>();
@@ -145,10 +146,10 @@ const isPriv = (ch: string) => /^(dm|g):/.test(ch);
 function applyLogin(r: LoginResult) {
   const users: Record<string, User> = {};
   for (const u of r.users || []) users[u.name] = u;
-  const presence: Record<string, string> = {};
-  for (const [n, s] of r.online || []) presence[n] = s;
+  const presence: Record<string, string> = {}, onMobile: Record<string, boolean> = {};
+  for (const [n, s, m] of (r.online || []) as [string, string, string?][]) { presence[n] = s; if (m === 'm') onMobile[n] = true; }
   set({
-    phase: 'in', me: r.user?.name ?? null, meUser: r.user ?? null, users, presence, servers: r.servers || [], dms: r.dms || [],
+    phase: 'in', me: r.user?.name ?? null, meUser: r.user ?? null, users, presence, onMobile, servers: r.servers || [], dms: r.dms || [],
     voice: r.voice || {}, ice: (r as any).ice || [], lastMsg: r.lastMsg || {}, read: (r as any).prefs?.read || {}, dmCnt: {}, ageGate: r.ageGate ?? null, u15: r.u15 ?? null, needVeli: !!r.needVeli, warns: r.warns || [], minor: !!r.minor, magaza: (r as any).magaza || { play: false, apple: false }, friends: r.social?.friends || [], reqIn: r.social?.reqIn || [], reqOut: r.social?.reqOut || [], blocked: r.social?.blocked || [], prefs: r.prefs || state.prefs, myEmail: (r as any).myEmail ?? state.myEmail,
     badgeInfo: (r as any).badgeInfo || {}, vLive: (r as any).live || {}, acct: { onb: (r as any).onb || null, entry: (r as any).entrySound || null, wrapOff: !!(r as any).wrapOff, matchOff: !!(r as any).matchOff, botDmOff: !!(r as any).botDmOff, tagDefs: (r as any).tagDefs || {}, tagCan: (r as any).tagCan || [] },
   });
@@ -223,9 +224,12 @@ function onEvents(s: Socket) {
     const users = { ...st.users }; for (const u of upd) users[u.name] = u; for (const n of del) delete users[n];
     return { users, meUser: st.me ? users[st.me] ?? st.meUser : st.meUser };
   }));
-  s.on('presence', (list: [string, string][]) => { const p: Record<string, string> = {}; for (const [n, v] of list) p[n] = v; set({ presence: p }); });
-  s.on('presenceDiff', ({ set: add = [], del = [] }: { set?: [string, string][]; del?: string[] }) => set(st => {
-    const p = { ...st.presence }; for (const [n, v] of add) p[n] = v; for (const n of del) delete p[n]; return { presence: p };
+  s.on('presence', (list: [string, string, string?][]) => { const p: Record<string, string> = {}, mob: Record<string, boolean> = {}; for (const [n, v, m] of list) { p[n] = v; if (m === 'm') mob[n] = true; } set({ presence: p, onMobile: mob }); });
+  s.on('presenceDiff', ({ set: add = [], del = [] }: { set?: [string, string, string?][]; del?: string[] }) => set(st => {
+    const p = { ...st.presence }, mob = { ...st.onMobile };
+    for (const [n, v, m] of add) { p[n] = v; if (m === 'm') mob[n] = true; else delete mob[n]; }
+    for (const n of del) { delete p[n]; delete mob[n]; }
+    return { presence: p, onMobile: mob };
   }));
   s.on('social', (x: { friends?: string[]; reqIn?: string[]; reqOut?: string[]; blocked?: string[] }) => set({ friends: x?.friends || [], reqIn: x?.reqIn || [], reqOut: x?.reqOut || [], ...(x?.blocked ? { blocked: x.blocked } : {}) }));
   s.on('voiceState', (voice: Record<string, string[]>) => set({ voice }));

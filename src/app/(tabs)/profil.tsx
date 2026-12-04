@@ -3,11 +3,13 @@ import { Pressable, ScrollView, View, Linking } from 'react-native';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Medal, sortBadges } from '@/components/Medal';
+import { ROZET_SVG } from '@/lib/rozet.gen';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, statusColor } from '@/lib/theme';
 import { Sheet, Row as AdminRow } from '@/components/AdminUI';
 import { abs, SERVER, APP_VERSION } from '@/lib/config';
-import { fire, logout, useKanka, useSparkSatis } from '@/lib/kanka';
+import { fire, logout, openUser, useKanka, useSparkSatis } from '@/lib/kanka';
 import { T, IconButton } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
@@ -69,18 +71,24 @@ export default function Profil() {
       </View>
       <View style={{ paddingHorizontal: 16, marginTop: -44, flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
         <View style={{ borderWidth: 5, borderColor: C.bg, borderRadius: 50 }}><Avatar name={me} size={88} status /></View>
-        {!!u.sp && (
-          <View style={{ marginBottom: 8, height: 26, paddingHorizontal: 10, borderRadius: 13, backgroundColor: C.accentSoft, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <T style={{ color: C.accent, fontFamily: F.black, fontSize: 12 }}>⚡ SPARK</T>
-          </View>
-        )}
+        {(() => { const b = sortBadges(u.badges || []).filter(k => ROZET_SVG[k]); return b.length ? (
+          // Masaüstündeki gibi: rozetler avatarın yanında, sadece resimleri (dokununca profil kartında ayrıntısı)
+          <Pressable accessibilityRole="button" accessibilityLabel={`${b.length} rozet, ayrıntı için dokun`} onPress={() => openUser(me)}
+            style={{ marginBottom: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 6, borderRadius: 14, backgroundColor: 'rgba(9,9,11,0.88)', borderWidth: 1, borderColor: C.line, maxWidth: 200 }}>
+            {b.map(k => <Medal key={k} k={k} size={26} />)}
+          </Pressable>
+        ) : null; })()}
       </View>
       <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 10 }}>
         <View>
-          <T accessibilityRole="header" style={{ fontFamily: F.black, fontSize: 23 }}>{u.displayName || me}</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <T accessibilityRole="header" style={{ fontFamily: F.black, fontSize: 23 }}>{u.displayName || me}</T>
+            {!!u.sp && <View style={{ height: 22, paddingHorizontal: 8, borderRadius: 7, backgroundColor: C.accentSoft, justifyContent: 'center' }}><T style={{ color: C.accent, fontFamily: F.black, fontSize: 11 }}>⚡ SPARK</T></View>}
+          </View>
           <T style={{ color: C.muted, fontFamily: F.bold }}>@{me}{u.pronouns ? ' · ' + u.pronouns : ''}</T>
         </View>
-        {!!(u.status || u.bio) && <View style={{ padding: 12, borderRadius: 12, backgroundColor: C.card }}><T style={{ color: C.ink2 }}>{u.status || u.bio}</T></View>}
+        {!!u.status && <View style={{ padding: 12, borderRadius: 12, backgroundColor: C.card }}><T style={{ color: C.ink2 }}>{u.status}</T></View>}
+        {!!u.bio && <View style={{ gap: 4 }}><T style={{ fontSize: 12, fontFamily: F.black, color: C.muted, letterSpacing: 0.5 }}>HAKKIMDA</T><T style={{ color: C.ink2, lineHeight: 21 }}>{u.bio.replace(/\*\*(.+?)\*\*/g, '$1')}</T></View>}
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Stat v={`Sv ${u.level ?? 1}`} l="Seviye" />
           <Stat v={String(friends)} l="Arkadaş" />

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert, FlatList, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
@@ -120,6 +120,20 @@ export default function Kanal() {
     setReply(null); return true;
   };
   const onLong = useCallback((m: Msg) => setMenu(m), []);
+  const onReply = useCallback((m: Msg) => setReply(m), []);
+  // Ekran hareketleri: sola kaydır → üyeler (sunucu odasında), soldaki kenardan sağa kaydır → geri (iPhone'da sistem zaten yapıyor)
+  const gest = useRef({ members: false, start: 99 });
+  useEffect(() => { gest.current.members = !isDm && !!f; });
+  // PanResponder'ın işleyicileri ref'leri sadece hareket anında okur (render sırasında değil)
+  // eslint-disable-next-line react-hooks/refs
+  const swipe = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (e, g) => Math.abs(g.dx) > Math.abs(g.dy) * 2.2 && ((g.dx < -24 && gest.current.members) || (Platform.OS !== 'ios' && (e.nativeEvent.pageX ?? 99) - g.dx < 30 && g.dx > 20)),
+    onPanResponderGrant: (e, g) => { gest.current.start = (e.nativeEvent.pageX ?? 99) - g.dx; },
+    onPanResponderRelease: (_, g) => {
+      if (g.dx < -60 && gest.current.members) setPanel('uyeler');
+      else if (gest.current.start < 30 && g.dx > 70) router.back();
+    },
+  }), []);
   // Sunucuda moderatör başkasının mesajını silebilir / sabitleyebilir (sunucu da ayrıca kontrol eder)
   const canDel = !!f && (isMod(f.server) || can(f.server, 'manageMessages'));
   const canPin = isDm || (!!f && (canDel || can(f.server, 'pinMessages')));
@@ -180,6 +194,7 @@ export default function Kanal() {
       </View>
       {isDm && <WatchPanel chId={id} />}
 
+      <View style={{ flex: 1 }} {...swipe.panHandlers}>
       <FlatList
         ref={listRef}
         inverted
@@ -190,8 +205,8 @@ export default function Kanal() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10 }}>
             <View style={{ flex: 1, height: 1, backgroundColor: C.line }} /><T style={{ fontSize: 12, color: C.faint, fontFamily: F.heavy }}>{item.label}</T><View style={{ flex: 1, height: 1, backgroundColor: C.line }} />
           </View>
-        ) : item.m.id === hl ? <View style={{ backgroundColor: C.accentSoft }}><Message m={item.m} head={item.head} onLong={onLong} chId={id} onThread={onThread} /></View>
-          : <Message m={item.m} head={item.head} onLong={onLong} chId={id} onThread={onThread} />}
+        ) : item.m.id === hl ? <View style={{ backgroundColor: C.accentSoft }}><Message m={item.m} head={item.head} onLong={onLong} chId={id} onThread={onThread} onReply={onReply} /></View>
+          : <Message m={item.m} head={item.head} onLong={onLong} chId={id} onThread={onThread} onReply={onReply} />}
         onEndReached={() => loadOlder(id)}
         onEndReachedThreshold={0.4}
         contentContainerStyle={{ paddingVertical: 8 }}
@@ -203,6 +218,7 @@ export default function Kanal() {
           </View>
         ) : undefined}
       />
+      </View>
 
       {typingNames.length > 0 && (
         <T accessibilityLiveRegion="polite" style={{ paddingHorizontal: 18, paddingBottom: 4, fontSize: 12.5, color: C.muted }}>

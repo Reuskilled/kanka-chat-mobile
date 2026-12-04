@@ -70,8 +70,12 @@ function ChannelRow({ c, active, voiceUsers, onLong }: { c: Channel; active?: bo
         delayLongPress={350}
         onPress={async () => {
           if (!voice) return router.push({ pathname: '/kanal/[id]', params: { id: c.id } });
-          const r = await joinVoice(c.id);
-          if (r.error) Alert.alert('Sesli odaya girilemedi', r.error); else router.push('/ses');
+          if (getState().myVoice === c.id) return router.push('/ses'); // zaten içindesin
+          // Yanlışlıkla dokununca odaya düşmesin: önce sor (Discord gibi)
+          const who = n ? `İçeride ${n} kişi var: ${voiceUsers!.slice(0, 4).map(x => getState().users[x]?.displayName || x).join(', ')}${n > 4 ? '…' : ''}` : 'Şu an kimse yok.';
+          const go = async () => { const r = await joinVoice(c.id); if (r.error) Alert.alert('Sesli odaya girilemedi', r.error); else router.push('/ses'); };
+          Alert.alert(`🔊 ${c.name}`, `${who}\n${getState().myVoice ? 'Bulunduğun sesli odadan çıkıp buraya geçeceksin.' : 'Sesli odaya katılmak istiyor musun?'}`, [
+            { text: 'Vazgeç', style: 'cancel' }, { text: 'Katıl', onPress: go }]);
         }}
         style={({ pressed }) => ({ height: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, borderRadius: 10, backgroundColor: active ? C.accentSoft : pressed ? C.hover : 'transparent' })}
       >

@@ -1,6 +1,6 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
-import { ActivityIndicator, Alert, Pressable, View, Linking } from 'react-native';
+import { ActivityIndicator, Alert, Animated, PanResponder, Platform, Pressable, Vibration, View, Linking } from 'react-native';
 import { C, F } from '@/lib/theme';
 import { abs } from '@/lib/config';
 import { useKanka, react, openUser, displayName } from '@/lib/kanka';
@@ -158,7 +158,43 @@ function SysRow({ m }: { m: Msg }) {
   );
 }
 
-export const Message = memo(function Message({ m, head, onLong, chId, onThread }: { m: Msg; head: boolean; onLong: (m: Msg) => void; chId?: string; onThread?: (m: Msg) => void }) {
+// Mesajı sağa kaydır: yanıtla (WhatsApp / Discord gibi). Soldaki kenar boş bırakılır, orası geri dönme hareketi.
+function SwipeReply({ onReply, children }: { onReply?: () => void; children: React.ReactNode }) {
+  const [x] = useState(() => new Animated.Value(0));
+  const cb = useRef(onReply);
+  useEffect(() => { cb.current = onReply; });
+  const armed = useRef(false);
+  // PanResponder'ın işleyicileri ref'leri sadece hareket anında okur (render sırasında değil)
+  // eslint-disable-next-line react-hooks/refs
+  const pr = useMemo(() => PanResponder.create({
+    // başlangıç noktası: g.x0 webde boş gelebiliyor, dokunulan yer - kayma ile bulunur
+    onMoveShouldSetPanResponder: (e, g) => !!cb.current && g.dx > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 2.2 && (e.nativeEvent.pageX ?? 0) - g.dx > 36,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderMove: (_, g) => {
+      const v = Math.max(0, Math.min(90, g.dx)); x.setValue(v);
+      if (v > 64 && !armed.current) { armed.current = true; if (Platform.OS !== 'web') Vibration.vibrate(10); } else if (v <= 64) armed.current = false;
+    },
+    onPanResponderRelease: (_, g) => { if (g.dx > 64) cb.current?.(); armed.current = false; Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start(); },
+    onPanResponderTerminate: () => { armed.current = false; Animated.spring(x, { toValue: 0, useNativeDriver: true }).start(); },
+  }), [x]);
+  if (!onReply) return <>{children}</>;
+  return (
+    <View>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 18, top: 0, bottom: 0, justifyContent: 'center', opacity: x.interpolate({ inputRange: [10, 64], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ scale: x.interpolate({ inputRange: [10, 64, 90], outputRange: [0.6, 1, 1.1], extrapolate: 'clamp' }) }] }}>
+        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' }}><Icon name="reply" size={17} color={C.accent} /></View>
+      </Animated.View>
+      <Animated.View style={{ transform: [{ translateX: x }] }} {...pr.panHandlers}>{children}</Animated.View>
+    </View>
+  );
+}
+
+export const Message = memo(function Message(p: { m: Msg; head: boolean; onLong: (m: Msg) => void; chId?: string; onThread?: (m: Msg) => void; onReply?: (m: Msg) => void }) {
+  const { onReply, m } = p;
+  const canReply = !!onReply && !m.ephemeral && (!!m.author || m.kind === 'bot') && m.kind !== 'system' && m.kind !== 'daily' && m.kind !== 'call';
+  return <SwipeReply onReply={canReply ? () => onReply!(m) : undefined}><MessageBody {...p} /></SwipeReply>;
+});
+
+const MessageBody = memo(function MessageBody({ m, head, onLong, chId, onThread }: { m: Msg; head: boolean; onLong: (m: Msg) => void; chId?: string; onThread?: (m: Msg) => void; onReply?: (m: Msg) => void }) {
   const me = useKanka(s => s.me);
   const u = useKanka(s => (m.author ? s.users[m.author] : undefined));
   const repDec = useKanka(s => (m.replyTo?.enc ? s.dec[m.replyTo.id] : undefined));
