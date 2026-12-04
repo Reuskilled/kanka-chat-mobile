@@ -6,7 +6,8 @@ import { setAudioModeAsync } from 'expo-audio';
 let rec = false;
 export function setRecording(on: boolean) {
   rec = on;
-  return setAudioModeAsync({ allowsRecording: on, playsInSilentMode: true }).catch(() => {});
+  // Sesli odadayken ekran kilitlenince / uygulama arka plana geçince ses oturumu ve mikrofon açık kalsın
+  return setAudioModeAsync({ allowsRecording: on, playsInSilentMode: true, shouldPlayInBackground: on, allowsBackgroundRecording: on }).catch(() => {});
 }
 // Ses çalmadan önce: kayıt durumunu bozmadan sessiz modda da çalsın
-export const ensureAudioMode = () => setAudioModeAsync({ allowsRecording: rec, playsInSilentMode: true }).catch(() => {});
+export const ensureAudioMode = () => setAudioModeAsync({ allowsRecording: rec, playsInSilentMode: true, shouldPlayInBackground: rec, allowsBackgroundRecording: rec }).catch(() => {});
