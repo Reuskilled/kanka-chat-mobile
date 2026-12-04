@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VoiceBar } from '@/components/VoiceUI';
+import { NelerYeniAuto } from '@/components/NelerYeni';
 import { C, F } from '@/lib/theme';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
@@ -34,6 +35,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="profil" options={{ title: 'Sen', tabBarIcon: ({ focused }) => (me ? <Avatar name={me} size={26} ring={focused ? C.accent : undefined} /> : <Icon name="users" />) }} />
     </Tabs>
     <VoiceBar bottom={72 + insets.bottom + 8} />
+    {!!me && <NelerYeniAuto />}
     </View>
   );
 }

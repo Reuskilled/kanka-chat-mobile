@@ -34,4 +34,6 @@ npx serve -s /tmp/kmweb -l 8099
 - **Emoji listesi webden üretilir:** `python3 scripts/emoji-uret.py ../kanka-chat/public/index.html` → `src/lib/emoji.gen.ts` (elle düzenleme).
 - **iPhone arama ekranı:** `modules/kanka-call` (Swift, CallKit + PushKit VoIP), JS tarafı `src/lib/callkit.ts`. Sunucu iOS'a aramayı VoIP jetonuna gönderir; her VoIP bildirimi CallKit'e bildirilmek zorunda (Apple kuralı).
 - **Telefonda bilerek olmayan web özellikleri (2 Aralık 2026 karşılaştırması):** site yönetimi (admin*), geliştirici portalı (app*/dev*), masaüstü aktivite paylaşımı (matchShare), web push (pushSub/pushKey), tagCfgSet, serverBadge.
+- **Neler yeni paneli:** Kullanıcıya görünen bir özellik çıkınca `src/lib/yenilikler.ts`'te listenin EN ÜSTÜNE yeni kayıt ekle (id bir artar). Güncellemeden sonra bir kez açılır; Profil → Neler yeni'de tamamı durur.
+- **Oda/kategori ayarları:** `src/app/sunucu/[id]/oda.tsx` (`?cid=` ya da `?kat=`), izin bileşenleri `src/components/PermEditor.tsx` (sunucunun `channelSave`/`catSave` `perms` biçimi).
 - **Henüz yapılmadı:** iOS ekran paylaşımı (broadcast extension gerekiyor). CallKit de TestFlight'ta cihaz testinden sonraya kaldı.

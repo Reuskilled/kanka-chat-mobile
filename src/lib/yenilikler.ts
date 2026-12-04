@@ -1,0 +1,46 @@
+// "Neler yeni" paneli. Yeni sürümde kullanıcıya gösterilecek değişikliği EN ÜSTE ekle, id'yi bir artır.
+// Güncellemeden sonra uygulama ilk açıldığında, görülmemiş kayıtlar bir kez gösterilir. İlk kurulumda gösterilmez.
+import { getItem, setItem } from './storage';
+
+export type Yenilik = { id: number; tarih: string; baslik: string; maddeler: string[] };
+
+export const YENILIKLER: Yenilik[] = [
+  { id: 4, tarih: '4 Aralık 2026', baslik: 'Oda ayarları ve izinler telefonda', maddeler: [
+    'Odaya kimin girebileceğini, görebileceğini ve yazabileceğini telefondan seçebilirsin',
+    'Rol ve kişi bazında ayrıntılı izinler (✕ / varsayılan / ✓)',
+    'Kategori izinleri ve "kategoriyle eşitle"',
+    'Ses odalarında kişi sınırı ve ses kalitesi, odayı çoğaltma',
+    'Güncellemeden sonra bu "Neler yeni" paneli',
+  ] },
+  { id: 3, tarih: '2 Aralık 2026', baslik: 'Profil, rozetler ve kolaylıklar', maddeler: [
+    'Profil kartı masaüstündeki gibi: afiş, rozetler, roller, bağlantılar',
+    'Hareketli rozetler, rol simgeleri',
+    'Telefondan girenlerin yanında telefon simgesi',
+    'Ses odasına girmeden önce onay',
+  ] },
+  { id: 2, tarih: '1 Aralık 2026', baslik: 'Bildirim ve ses', maddeler: [
+    'Uygulama içi bildirim şeridi, grup bildirimleri tek satırda',
+    'Bas-konuş, arka planda Sustur / Ayrıl kısayolları',
+    'iPhone’da WhatsApp gibi tam ekran arama',
+  ] },
+  { id: 1, tarih: '30 Kasım 2026', baslik: 'Sohbet', maddeler: [
+    'Sağa kaydırarak yanıtla, sola kaydırınca üyeler',
+    'Enter ile gönder, emoji ve GIF seçici',
+    'Sabitlenen mesajlar, mesaj düzenleme, okunmamış işaretleri',
+  ] },
+];
+
+const KEY = 'kanka-yenilik';
+// Bu panelden önceki sürümü kullananlarda kayıt yok; cihaz kimliği açılışta zaten varsa güncelleme say.
+const eskiKurulum = getItem('kanka-cihaz').then(v => !!v);
+
+// Gösterilecek kayıtlar (boşsa panel açılmaz). İlk kurulumda hepsini görülmüş say.
+export async function yeniGelenler(): Promise<Yenilik[]> {
+  const top = YENILIKLER[0]?.id || 0;
+  const raw = await getItem(KEY);
+  if (raw == null) { await setItem(KEY, String(top)); return (await eskiKurulum) ? YENILIKLER.slice(0, 1) : []; }
+  const seen = Number(raw) || 0;
+  return YENILIKLER.filter(y => y.id > seen).slice(0, 3);
+}
+
+export const gordum = () => setItem(KEY, String(YENILIKLER[0]?.id || 0));

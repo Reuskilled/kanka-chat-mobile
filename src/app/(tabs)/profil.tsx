@@ -8,6 +8,7 @@ import { ROZET_SVG } from '@/lib/rozet.gen';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, statusColor } from '@/lib/theme';
 import { Sheet, Row as AdminRow } from '@/components/AdminUI';
+import { NelerYeniSheet } from '@/components/NelerYeni';
 import { abs, SERVER, APP_VERSION } from '@/lib/config';
 import { fire, logout, openUser, useKanka, useSparkSatis } from '@/lib/kanka';
 import { T, IconButton } from '@/components/ui';
@@ -52,6 +53,7 @@ export default function Profil() {
   const reqIn = useKanka(s => s.reqIn.length);
   const [stOpen, setStOpen] = useState(false);
   const [enOpen, setEnOpen] = useState(false);
+  const [nyOpen, setNyOpen] = useState(false);
   const entry = useKanka(s => s.acct.entry);
   const tagNow = useKanka(s => { const id = s.users[s.me || '']?.tg; return id ? s.acct.tagDefs[id] : undefined; });
   if (!u) return null;
@@ -124,6 +126,8 @@ export default function Profil() {
       <View style={{ marginHorizontal: 16, marginTop: 12, borderRadius: 16, backgroundColor: C.panel, overflow: 'hidden' }}>
         <Row icon="users" label="Engellediklerin" value={blockedN ? String(blockedN) : undefined} onPress={() => router.push('/engellenenler' as any)} />
         <Sep />
+        <Row icon="sparkle" label="Neler yeni" onPress={() => setNyOpen(true)} />
+        <Sep />
         <Row icon="lock" label="Gizlilik politikası" onPress={() => web('/gizlilik')} />
         <Sep />
         <Row icon="file" label="Kullanım şartları" onPress={() => web('/kosullar')} />
@@ -148,6 +152,7 @@ export default function Profil() {
           <AdminRow title={u.status ? 'Özel durumu düzenle' : 'Özel durum ekle'} sub={u.status || 'Ne yaptığını arkadaşlarına söyle'} icon="pen" onPress={() => { setStOpen(false); router.push('/profil-duzenle' as any); }} last />
         </View>
       </Sheet>
+      <NelerYeniSheet open={nyOpen} onClose={() => setNyOpen(false)} />
     </ScrollView>
   );
 }
