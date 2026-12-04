@@ -15,6 +15,8 @@ export default function Kesif() {
   const s = useKanka(st => st.servers.find(x => x.id === id) || null);
   const [on, setOn] = useState(!!s?.discoverable), [desc, setDesc] = useState(s?.description || ''), [cat, setCat] = useState<string>(s?.category || '');
   const [busy, setBusy] = useState(false);
+  const [dolu, setDolu] = useState(!!s); // sunucu bilgisi sonradan geldiyse alanları doldur
+  if (!dolu && s) { setDolu(true); setOn(!!s.discoverable); setDesc(s.description || ''); setCat(s.category || ''); }
   if (!s) return <Screen title="Keşif"><Empty text="Sunucu bulunamadı." /></Screen>;
   const save = async () => {
     setBusy(true); const e = await act('discoverySave', { serverId: s.id, discoverable: on, description: desc.trim(), category: cat || null }); setBusy(false);

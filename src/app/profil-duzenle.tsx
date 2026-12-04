@@ -20,6 +20,8 @@ export default function ProfilDuzenle() {
   const u = useKanka(s => s.meUser);
   const [dn, setDn] = useState(u?.displayName || ''), [pr, setPr] = useState(u?.pronouns || ''), [bio, setBio] = useState(u?.bio || '');
   const [st, setSt] = useState(u?.status || ''), [until, setUntil] = useState('0');
+  const [dolu, setDolu] = useState(!!u); // profil bilgisi sonradan geldiyse alanları doldur
+  if (!dolu && u) { setDolu(true); setDn(u.displayName || ''); setPr(u.pronouns || ''); setBio(u.bio || ''); setSt(u.status || ''); }
   const [busy, setBusy] = useState(false), [up, setUp] = useState<'avatar' | 'banner' | null>(null);
   if (!u) return null;
   const [c1, c2] = u.theme?.length ? u.theme : ['#4c1d95', '#9d174d'];

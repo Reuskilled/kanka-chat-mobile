@@ -266,9 +266,9 @@ export default function Sunucular() {
           </View>
         ) : (
           <>
-            <View style={{ height: 120, justifyContent: 'flex-end', padding: 16, backgroundColor: server.bannerColor || '#1c1410' }}>
+            <View style={[{ justifyContent: 'flex-end', padding: 16, backgroundColor: server.bannerColor || '#1c1410' }, banner ? { aspectRatio: 16 / 9, maxHeight: 190 } : { height: 120 }]}>{/* afiş tam görünsün: ortadaki logo ismin altına girmesin */}
               {banner && <Image source={{ uri: banner }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" />}
-              <LinearGradient colors={banner ? ['rgba(0,0,0,0.05)', 'rgba(0,0,0,0.8)'] : ['rgba(255,255,255,0.06)', 'rgba(0,0,0,0.35)']} style={{ position: 'absolute', inset: 0 }} />
+              <LinearGradient colors={banner ? ['rgba(0,0,0,0)', 'rgba(0,0,0,0.1)', 'rgba(0,0,0,0.85)'] : ['rgba(255,255,255,0.06)', 'rgba(0,0,0,0.35)']} locations={banner ? [0, 0.5, 1] : undefined} style={{ position: 'absolute', inset: 0 }} />
               <Pressable accessibilityRole="button" accessibilityLabel="Sunucu ayarları ve davet" onPress={() => router.push(`/sunucu/${server.id}` as any)} hitSlop={8}
                 style={{ position: 'absolute', top: 12, right: 12, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name={canAdmin(server) ? 'settings' : 'userAdd'} size={20} color="#fff" />

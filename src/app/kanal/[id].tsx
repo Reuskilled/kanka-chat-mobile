@@ -216,7 +216,7 @@ export default function Kanal() {
           <View style={{ flex: 1, minWidth: 0, marginLeft: isDm ? 4 : 0 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <T accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.black, fontSize: 17 }}>
-                {isDm ? title : <><T style={{ color: C.faint, fontSize: 17, fontFamily: F.black }}># </T>{title}</>}
+                {isDm ? title : f?.channel.type === 'voice' || f?.channel.type === 'stage' ? <><Icon name="speaker" size={16} color={C.faint} />{' '}{title}</> : <><T style={{ color: C.faint, fontSize: 17, fontFamily: F.black }}># </T>{title}</>}
               </T>
               {secure && <View accessibilityLabel="Uçtan uca şifreli"><Icon name="lock" size={14} color={C.online} stroke={2.6} /></View>}
             </View>

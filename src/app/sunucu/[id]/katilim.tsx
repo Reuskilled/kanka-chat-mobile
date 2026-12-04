@@ -17,6 +17,8 @@ export default function Katilim() {
   const [lv, setLv] = useState(s?.secLevel || 0);
   const [qs, setQs] = useState<string[]>(() => [...(s?.gate?.questions || [])]);
   const [appr, setAppr] = useState(!!s?.gate?.approval), [busy, setBusy] = useState(false);
+  const [dolu, setDolu] = useState(!!s); // sunucu bilgisi sonradan geldiyse alanları doldur
+  if (!dolu && s) { setDolu(true); setLv(s.secLevel || 0); setQs([...(s.gate?.questions || [])]); setAppr(!!s.gate?.approval); }
   if (!s) return <Screen title="Katılım güvenliği"><Empty text="Sunucu bulunamadı." /></Screen>;
   const save = async () => {
     setBusy(true); const e = await act('secSave', { serverId: s.id, level: lv, questions: qs.map(q => q.trim()).filter(Boolean), approval: appr }); setBusy(false);

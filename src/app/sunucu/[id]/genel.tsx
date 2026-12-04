@@ -16,6 +16,8 @@ export default function Genel() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const s = useKanka(st => st.servers.find(x => x.id === id) || null);
   const [name, setName] = useState(s?.name || '');
+  const [dolu, setDolu] = useState(!!s); // sayfa sunucu bilgisi gelmeden açıldıysa, gelince alanı doldur
+  if (!dolu && s) { setDolu(true); setName(s.name || ''); }
   const [busy, setBusy] = useState<string | null>(null);
   if (!s) return <Screen title="Genel ayarlar"><Empty text="Sunucu bulunamadı." /></Screen>;
   const save = async (key: string, patch: Record<string, unknown>) => {

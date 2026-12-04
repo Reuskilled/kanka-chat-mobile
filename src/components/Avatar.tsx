@@ -11,7 +11,7 @@ export function Avatar({ name, size = 40, status = false, ring, frame = true }: 
   const u = useKanka(s => s.users[name]);
   const pres = useKanka(s => (status ? s.presence[name] : undefined));
   const mob = useKanka(s => status && !!s.onMobile[name] && !!s.presence[name] && s.presence[name] !== 'offline');
-  const url = abs(u?.avatar);
+  const url = abs(u?.avatar) || (name === 'Kanka Bot' ? abs('/icon-192.png') : undefined); // Kanka Bot'un resmi yoksa uygulama simgesi (webdeki gibi)
   const dot = Math.max(10, Math.round(size * 0.3));
   return (
     <View style={{ width: size, height: size }}>
