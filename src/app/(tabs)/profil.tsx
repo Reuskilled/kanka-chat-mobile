@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Medal, sortBadges } from '@/components/Medal';
-import { ROZET_SVG } from '@/lib/rozet.gen';
+import { ROZET_SVG, ROZET_NADIR_LIST } from '@/lib/rozet.gen';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, statusColor } from '@/lib/theme';
 import { Sheet, Row as AdminRow } from '@/components/AdminUI';
@@ -76,7 +76,7 @@ export default function Profil() {
       </View>
       <View style={{ paddingHorizontal: 16, marginTop: -44, flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
         <View style={{ borderWidth: 5, borderColor: C.bg, borderRadius: 50 }}><Avatar name={me} size={88} status /></View>
-        {(() => { const b = sortBadges(u.badges || []).filter(k => ROZET_SVG[k]); return b.length ? (
+        {(() => { const b = sortBadges(u.badges || []).filter(k => ROZET_SVG[k] && ROZET_NADIR_LIST.includes(k)); return b.length ? (
           // Masaüstündeki gibi: rozetler avatarın yanında, sadece resimleri (dokununca profil kartında ayrıntısı)
           <Pressable accessibilityRole="button" accessibilityLabel={`${b.length} rozet, ayrıntı için dokun`} onPress={() => openUser(me)}
             style={{ marginBottom: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 6, borderRadius: 14, backgroundColor: 'rgba(9,9,11,0.88)', borderWidth: 1, borderColor: C.line, maxWidth: 200 }}>

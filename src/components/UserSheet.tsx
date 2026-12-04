@@ -18,7 +18,8 @@ import { Isim, ProfilEfekti } from '@/components/Kozmetik';
 import { act, can } from '@/lib/admin';
 import { RoleIcon } from './RoleIcon';
 import { Medal, sortBadges } from './Medal';
-import { ROZET_SVG } from '@/lib/rozet.gen';
+import { ROZET_SVG, ROZET_NADIR_LIST, ROZET_NASIL, BASARIM_SIRA, BASARIM_AD, BASARIM_NASIL, BASARIM_BIRIM, KADEME } from '@/lib/rozet.gen';
+import { RozetSayfasi } from './RozetSayfasi';
 import { findChannel } from '@/lib/kanka';
 
 // Bulunduğun sunucudaki rolleri; rol yönetme yetkin varsa buradan ver / al (Discord'daki gibi profil kartından)
@@ -106,7 +107,6 @@ export function SafetyActions({ name, onDone }: { name: string; onDone?: () => v
 }
 
 type Compat = { uyum: number; muzik: number | null; oyun: number | null; arenaUyum: number | null; sanatci: string[]; oyunlar: string[]; arena: string[]; neden: string | string[] };
-type BStat = { count?: number; total?: number; sample?: string[]; earned?: number | null; by?: string | null; error?: string };
 const SOCIAL: Record<string, [string, string, (h: string) => string]> = {
   instagram: ['Instagram', '#e1306c', h => `https://instagram.com/${h}`], tiktok: ['TikTok', '#25f4ee', h => `https://www.tiktok.com/@${h}`],
   youtube: ['YouTube', '#ff3b3b', h => `https://www.youtube.com/@${h}`], x: ['X', '#e7e9ea', h => `https://x.com/${h}`],
@@ -115,38 +115,6 @@ const SOCIAL: Record<string, [string, string, (h: string) => string]> = {
 };
 const tarih = (t: number) => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
 
-// Profilde gösterilen rozetler; dokununca rozetin hikâyesi (kaç kişide var, ne zaman kazandı, arkadaşlarından kimde var)
-function Rozetler({ name, open, setOpen, listHidden }: { name: string; open: string | null; setOpen: (k: string | null) => void; listHidden?: boolean }) {
-  const list = useKanka(s => s.users[name]?.badges) || [];
-  const info = useKanka(s => s.badgeInfo);
-  const [res, setRes] = useState<{ k: string; r: BStat } | null>(null);
-  useEffect(() => { if (!open) return; ask<BStat>('badgeStats', { badge: open, owner: name }).then(r => setRes({ k: open + '|' + name, r: r || { error: 'Yüklenemedi' } })); }, [open, name]);
-  const st = open && res?.k === open + '|' + name ? res.r : null;
-  if (!list.length || (listHidden && !open)) return null;
-  const [e, ad, d] = (open && info[open]) || ['🏅', open || '', ''];
-  return (
-    <View style={{ gap: 8 }}>
-      {!listHidden && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {sortBadges(list).map(k => { const b = info[k] || ['🏅', k, '']; return (
-          <Pressable key={k} accessibilityRole="button" accessibilityLabel={`${b[1]} rozeti, ayrıntı`} onPress={() => setOpen(open === k ? null : k)}
-            style={{ width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: open === k ? C.accentSoft : C.card, borderWidth: 1, borderColor: open === k ? C.accent : 'transparent' }}>
-            {ROZET_SVG[k] ? <Medal k={k} size={34} /> : <T style={{ fontSize: 22 }}>{b[0]}</T>}
-          </Pressable>
-        ); })}
-      </View>}
-      {!!open && (
-        <View style={{ padding: 12, borderRadius: 14, backgroundColor: C.card, gap: 6 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{ROZET_SVG[open] ? <Medal k={open} size={40} /> : <T style={{ fontSize: 26 }}>{e}</T>}<View style={{ flex: 1 }}><T style={{ fontFamily: F.black }}>{ad}</T>{!!d && <T style={{ fontSize: 12.5, color: C.muted }}>{d}</T>}</View></View>
-          {!st ? <T style={{ fontSize: 12.5, color: C.faint }}>Yükleniyor…</T> : st.error ? <T style={{ fontSize: 12.5, color: C.muted }}>{st.error}</T> : <>
-            {st.count != null && st.total ? <T style={{ fontSize: 13, color: C.ink2 }}>{"Kanka'da "}<T style={{ fontFamily: F.black, fontSize: 13 }}>{st.count} kişide</T>{` var · kullanıcıların %${Math.max(st.count ? 1 : 0, Math.round((st.count / st.total) * 100))}'i`}</T> : null}
-            {!!st.earned && <T style={{ fontSize: 13, color: C.ink2 }}>{tarih(st.earned)} tarihinde kazandı{st.by ? ` · veren: ${st.by}` : ''}</T>}
-            {!!st.sample?.length && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{st.sample.map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={n} onPress={() => openUser(n)}><Avatar name={n} size={26} /></Pressable>)}<T style={{ fontSize: 12.5, color: C.muted }}>da da var</T></View>}
-          </>}
-        </View>
-      )}
-    </View>
-  );
-}
 
 // Zevk uyumu: müzik, oyun ve Arena geçmişine göre (iki taraftan biri kapattıysa gösterilmez)
 function Uyum({ name }: { name: string }) {
@@ -220,6 +188,39 @@ function Etkinlik({ a }: { a: NonNullable<import('@/lib/types').User['activities
   );
 }
 
+// Başarımlar: kademeli (Bronz/Gümüş/Altın) kolay kazanılanlar; webdeki profil bölümünün aynısı
+function Basarimlar({ u, ben, onOpen }: { u?: import('@/lib/types').User; ben: boolean; onOpen: (k: string) => void }) {
+  const a = u?.ach; if (!a) return null;
+  const list = BASARIM_SIRA.filter(k => a[k] && (ben || a[k][0] > 0)).sort((x, y) => a[y][0] - a[x][0]);
+  if (!list.length) return null;
+  const got = BASARIM_SIRA.filter(k => (a[k]?.[0] || 0) > 0).length;
+  return (
+    <View style={{ gap: 8 }}>
+      <T style={{ fontSize: 12, fontFamily: F.black, color: C.muted, letterSpacing: 0.5 }}>BAŞARIMLAR <T style={{ fontSize: 12, color: C.faint }}>{got}/{BASARIM_SIRA.length}</T></T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {list.map(k => {
+          const [tier, v, next] = a[k], kd = KADEME[tier], unit = BASARIM_BIRIM[k], multi = !!unit;
+          const sub = !tier ? BASARIM_NASIL[k] || ROZET_NASIL[k] || '' : !multi ? 'Kazanıldı' : k === 'kurucu' ? `${v} üye${next ? ' · sonraki: ' + next : ' · en üst kademe'}` : next ? `${v.toLocaleString('tr-TR')} ${unit} · sonraki: ${next.toLocaleString('tr-TR')}` : `${v.toLocaleString('tr-TR')} ${unit} · en üst kademe`;
+          return (
+            <Pressable key={k} accessibilityRole="button" accessibilityLabel={`${BASARIM_AD[k]} başarımı${kd ? ', ' + kd[0] : ', kilitli'}`} onPress={() => onOpen(k)}
+              style={({ pressed }) => ({ width: '48.5%', flexDirection: 'row', gap: 8, alignItems: 'center', padding: 10, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: kd ? kd[1] + '55' : 'transparent', opacity: pressed ? 0.8 : 1 })}>
+              <View style={{ opacity: tier ? 1 : 0.35 }}><Medal k={k} size={34} still /></View>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                  <T numberOfLines={1} style={{ fontFamily: F.black, fontSize: 13.5, flexShrink: 1 }}>{BASARIM_AD[k]}</T>
+                  {multi && !!kd && <T style={{ fontFamily: F.black, fontSize: 10.5, color: kd[1] }}>{kd[0].toUpperCase()}</T>}
+                </View>
+                <T numberOfLines={2} style={{ fontSize: 11.5, color: C.muted, lineHeight: 15 }}>{sub}</T>
+                {ben && multi && !!next && <View style={{ height: 4, borderRadius: 2, backgroundColor: C.field, overflow: 'hidden', marginTop: 2 }}><View style={{ height: 4, width: `${Math.min(100, Math.round((v / next) * 100))}%`, backgroundColor: kd ? kd[1] : C.accent }} /></View>}
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 export function UserSheet() {
   const name = useKanka(s => s.userSheet);
   const me = useKanka(s => s.me);
@@ -242,7 +243,7 @@ export function UserSheet() {
   };
   const [c1, c2] = u?.theme?.length ? u.theme : [u?.color || '#ff8a4c', '#5b2a86'];
   const banner = abs(u?.bannerImg);
-  const shown = sortBadges(u?.badges || []).filter(k => ROZET_SVG[k]);
+  const shown = sortBadges(u?.badges || []).filter(k => ROZET_SVG[k] && ROZET_NADIR_LIST.includes(k)); // ismin yanında sadece nadir rozetler; kolay kazanılanlar Başarımlar'da
   const owner = !!curSrv && curSrv.owner === name;
   const socials = Object.entries(u?.socials || {}).filter(([k, h]) => SOCIAL[k] && typeof h === 'string' && h.trim()) as [string, string][];
   const bot = u?.bot ? (typeof u.bot === 'object' ? u.bot : {}) as { dogrulandi?: boolean; sahip?: string | null } : name === 'Kanka Bot' ? { dogrulandi: true, sahip: null } : null;
@@ -259,7 +260,7 @@ export function UserSheet() {
           {shown.length > 0 && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 6, marginBottom: 6, borderRadius: 14, backgroundColor: 'rgba(9,9,11,0.88)', borderWidth: 1, borderColor: C.line, maxWidth: 200 }}>
               {shown.map(k => (
-                <Pressable key={k} accessibilityRole="button" accessibilityLabel={`${badgeInfo[k]?.[1] || k} rozeti`} onPress={() => setBOpen(bOpen === k ? null : k)} hitSlop={3}>
+                <Pressable key={k} accessibilityRole="button" accessibilityLabel={`${badgeInfo[k]?.[1] || k} rozeti`} onPress={() => setBOpen(k)} hitSlop={3}>
                   <Medal k={k} size={26} />
                 </Pressable>
               ))}
@@ -290,13 +291,14 @@ export function UserSheet() {
         </View>
       )}
       {name !== me && (more || blocked || !!bot) && <SafetyActions name={name} onDone={close} />}
-      <Rozetler name={name} open={bOpen} setOpen={setBOpen} listHidden />
+      <RozetSayfasi k={bOpen} owner={name} onClose={() => setBOpen(null)} />
       {!bot && (!!u?.createdAt || !!u?.sp) && (
         <View style={{ padding: 12, borderRadius: 12, backgroundColor: C.card, gap: 6 }}>
           {!!u?.createdAt && <View style={{ flexDirection: 'row' }}><T style={{ flex: 1, color: C.muted, fontSize: 13.5 }}>Kanka üyesi</T><T style={{ fontFamily: F.heavy, fontSize: 13.5 }}>{tarih(u.createdAt)}</T></View>}
           {!!u?.sp && <View style={{ flexDirection: 'row' }}><T style={{ flex: 1, color: C.accent, fontSize: 13.5 }}>⚡ Spark üyesi</T><T style={{ fontFamily: F.heavy, fontSize: 13.5 }}>{tarih(u.sp)}</T></View>}
         </View>
       )}
+      {!bot && <Basarimlar u={u} ben={name === me} onOpen={setBOpen} />}
       <Roller name={name} />
       {name !== me && !bot && <Uyum name={name} />}
       {!!u?.bio && (

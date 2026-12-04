@@ -1,5 +1,6 @@
 // Sunucunun gönderdiği verilerin (kullandığımız kısmının) biçimi
 export type User = {
+  ach?: Record<string, [number, number, number | null]>; // başarımlar: [kademe 0-3, değer, sonraki eşik]
   name: string;
   id?: string;
   tg?: string | null; // taktığı sunucu etiketi

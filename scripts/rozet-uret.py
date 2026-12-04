@@ -23,4 +23,23 @@ with open('src/lib/rozet.gen.ts', 'w', encoding='utf-8') as f:
     f.write('export const ROZET_SVG: Record<string, string> = ' + json.dumps(out, ensure_ascii=False) + ';\n')
     f.write('export const ROZET_SIRA: string[] = ' + json.dumps(order) + ';\n')
     f.write('export const ROZET_NADIR: Record<string, number> = ' + json.dumps(rank) + ';\n')
-print(len(out), 'rozet çizimi, sıra:', order)
+# Rozet ayrıntı sayfası ve Başarımlar bölümü için webdeki tanımlar
+def jsobj(name):
+    body = re.search(r'const ' + name + r' = (\{.*?\});', src, re.S).group(1)
+    return dict((k, v.replace("\\'", "'")) for k, v in re.findall(r"(\w+): '((?:[^'\\]|\\.)*)'", body))
+how = {k: h.replace("\\'", "'") for k, h in re.findall(r"^\s*(\w+): \{[^\n]*?how: '((?:[^'\\]|\\.)*)'", defs, re.M)}
+lim = {k: int(n) for k, n in re.findall(r"^\s*(\w+): \{[^\n]*?limited: (\d+)", defs, re.M)}
+rar = json.loads(re.search(r"const RARITY = (\[.*?\]);", src).group(1).replace("'", '"'))
+ach = json.loads(re.search(r"const ACH_ORDER = (\[.*?\]);", src).group(1).replace("'", '"'))
+tiers = json.loads(re.search(r"const TIERS = (\[.*?\]);", src).group(1).replace("'", '"'))
+with open('src/lib/rozet.gen.ts', 'a', encoding='utf-8') as f:
+    f.write('export const ROZET_NADIR_LIST: string[] = ' + json.dumps(rare) + '; // ismin yanında görünenler; gerisi başarım\n')
+    f.write('export const ROZET_NASIL: Record<string, string> = ' + json.dumps(how, ensure_ascii=False) + ';\n')
+    f.write('export const ROZET_SINIRLI: Record<string, number> = ' + json.dumps(lim) + ';\n')
+    f.write('export const NADIRLIK: [string, string][] = ' + json.dumps(rar, ensure_ascii=False) + ';\n')
+    f.write('export const BASARIM_SIRA: string[] = ' + json.dumps(ach) + ';\n')
+    f.write('export const BASARIM_AD: Record<string, string> = ' + json.dumps(jsobj('ACH_NAME'), ensure_ascii=False) + ';\n')
+    f.write('export const BASARIM_NASIL: Record<string, string> = ' + json.dumps(jsobj('ACH_HOW'), ensure_ascii=False) + ';\n')
+    f.write('export const BASARIM_BIRIM: Record<string, string> = ' + json.dumps(jsobj('ACH_UNIT'), ensure_ascii=False) + ';\n')
+    f.write('export const KADEME: ([string, string] | null)[] = ' + json.dumps(tiers, ensure_ascii=False) + ';\n')
+print(len(out), 'rozet çizimi, sıra:', order, '| başarım:', ach)
