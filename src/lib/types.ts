@@ -42,9 +42,17 @@ export type Channel = {
   locked?: boolean;
   readonly?: boolean;
   news?: boolean; // duyuru odası: başka sunucular takip edebilir
+  // sadece odaları yönetebilene gelir
+  perms?: Ov;
+  sync?: boolean; // izinler kategoriyle eşit
+  limit?: number; // sesli oda kişi sınırı (0 = sınırsız)
+  bitrate?: 'std' | 'high' | 'studio' | string;
+  iconRaw?: string | null;
 };
+// Oda / kategori izin ayarı: hedef ('@everyone', rol kimliği, 'u:kişi') → izin → açık/kapalı (yoksa varsayılan)
+export type Ov = Record<string, Record<string, boolean>>;
 
-export type Category = { id: string; name: string };
+export type Category = { id: string; name: string; perms?: Ov };
 
 export type Server = {
   id: string;

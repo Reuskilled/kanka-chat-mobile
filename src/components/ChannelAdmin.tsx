@@ -1,4 +1,5 @@
 // Oda ve kategori düzenleme parçaları: hem Sunucu ayarları › Odalar'da hem de ana ekranda basılı tutunca açılan menüde kullanılır
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { act } from '@/lib/admin';
@@ -52,7 +53,7 @@ export function ChannelSheet({ s, c, onClose }: { s: Server; c: Channel | null; 
       {text && <View style={{ gap: 8 }}><T style={{ fontSize: 13, fontFamily: F.heavy, color: C.muted }}>Yavaş mod</T><Chips value={slow} options={SLOW} onChange={setSlow} /></View>}
       {s.categories.length > 0 && <View style={{ gap: 8 }}><T style={{ fontSize: 13, fontFamily: F.heavy, color: C.muted }}>Kategori</T><Chips value={cat} options={[['', 'Yok'], ...s.categories.map(k => [k.id, k.name] as [string, string])]} onChange={setCat} /></View>}
       <Button title="Kaydet" busy={busy} disabled={!name.trim()} onPress={save} />
-      <T style={{ fontSize: 12.5, color: C.faint }}>Oda izinleri (kim görür, kim yazar) şimdilik webden ayarlanıyor.</T>
+      <Button kind="ghost" title="İzinler ve tüm ayarlar" onPress={() => { onClose(); router.push({ pathname: '/sunucu/[id]/oda', params: { id: s.id, cid: c!.id } }); }} />
       <Button kind="danger" title="Odayı sil" onPress={del} />
     </Sheet>
   );
