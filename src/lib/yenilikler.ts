@@ -5,6 +5,12 @@ import { getItem, setItem } from './storage';
 export type Yenilik = { id: number; tarih: string; baslik: string; maddeler: string[] };
 
 export const YENILIKLER: Yenilik[] = [
+  { id: 5, tarih: '4 Aralık 2026', baslik: 'Discord gibi kaydırma', maddeler: [
+    'Sohbette sağa kaydır: oda listesine dön (parmağını takip eder)',
+    'Oda ya da mesaj listesinde sola kaydır: en son sohbetine geri dön',
+    'Yanıtlamak için mesajı artık sola kaydır',
+    'Kayıtlı tüm hesaplarının bildirimleri gelir, basınca o hesaba geçer',
+  ] },
   { id: 4, tarih: '4 Aralık 2026', baslik: 'Oda ayarları ve izinler telefonda', maddeler: [
     'Odaya kimin girebileceğini, görebileceğini ve yazabileceğini telefondan seçebilirsin',
     'Rol ve kişi bazında ayrıntılı izinler (✕ / varsayılan / ✓)',

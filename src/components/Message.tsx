@@ -158,7 +158,7 @@ function SysRow({ m }: { m: Msg }) {
   );
 }
 
-// Mesajı sağa kaydır: yanıtla (WhatsApp / Discord gibi). Soldaki kenar boş bırakılır, orası geri dönme hareketi.
+// Mesajı sola kaydır: yanıtla (Discord gibi). Sağa kaydırma ekranın kendi hareketi: oda listesine dön.
 function SwipeReply({ onReply, children }: { onReply?: () => void; children: React.ReactNode }) {
   const [x] = useState(() => new Animated.Value(0));
   const cb = useRef(onReply);
@@ -167,20 +167,19 @@ function SwipeReply({ onReply, children }: { onReply?: () => void; children: Rea
   // PanResponder'ın işleyicileri ref'leri sadece hareket anında okur (render sırasında değil)
   // eslint-disable-next-line react-hooks/refs
   const pr = useMemo(() => PanResponder.create({
-    // başlangıç noktası: g.x0 webde boş gelebiliyor, dokunulan yer - kayma ile bulunur
-    onMoveShouldSetPanResponder: (e, g) => !!cb.current && g.dx > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 2.2 && (e.nativeEvent.pageX ?? 0) - g.dx > 36,
+    onMoveShouldSetPanResponder: (_, g) => !!cb.current && g.dx < -14 && Math.abs(g.dx) > Math.abs(g.dy) * 2.2,
     onPanResponderTerminationRequest: () => false,
     onPanResponderMove: (_, g) => {
-      const v = Math.max(0, Math.min(90, g.dx)); x.setValue(v);
-      if (v > 64 && !armed.current) { armed.current = true; if (Platform.OS !== 'web') Vibration.vibrate(10); } else if (v <= 64) armed.current = false;
+      const v = Math.min(0, Math.max(-90, g.dx)); x.setValue(v);
+      if (v < -64 && !armed.current) { armed.current = true; if (Platform.OS !== 'web') Vibration.vibrate(10); } else if (v >= -64) armed.current = false;
     },
-    onPanResponderRelease: (_, g) => { if (g.dx > 64) cb.current?.(); armed.current = false; Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start(); },
+    onPanResponderRelease: (_, g) => { if (g.dx < -64) cb.current?.(); armed.current = false; Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start(); },
     onPanResponderTerminate: () => { armed.current = false; Animated.spring(x, { toValue: 0, useNativeDriver: true }).start(); },
   }), [x]);
   if (!onReply) return <>{children}</>;
   return (
     <View>
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 18, top: 0, bottom: 0, justifyContent: 'center', opacity: x.interpolate({ inputRange: [10, 64], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ scale: x.interpolate({ inputRange: [10, 64, 90], outputRange: [0.6, 1, 1.1], extrapolate: 'clamp' }) }] }}>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', right: 18, top: 0, bottom: 0, justifyContent: 'center', opacity: x.interpolate({ inputRange: [-64, -10], outputRange: [1, 0], extrapolate: 'clamp' }), transform: [{ scale: x.interpolate({ inputRange: [-90, -64, -10], outputRange: [1.1, 1, 0.6], extrapolate: 'clamp' }) }] }}>
         <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' }}><Icon name="reply" size={17} color={C.accent} /></View>
       </Animated.View>
       <Animated.View style={{ transform: [{ translateX: x }] }} {...pr.panHandlers}>{children}</Animated.View>

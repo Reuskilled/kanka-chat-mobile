@@ -1,3 +1,4 @@
+import { useSolaKaydir } from '@/lib/kaydir';
 import { useMemo, useState, useEffect, useRef } from 'react';
 import { Alert, Animated, PanResponder, Pressable, ScrollView, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -121,6 +122,7 @@ function LivePeek({ name, ch, onClose }: { name: string; ch: Channel; onClose: (
 
 export default function Sunucular() {
   const insets = useSafeAreaInsets();
+  const solaKaydir = useSolaKaydir(); // sola kaydır: en son açık sohbete dön
   const servers = useKanka(s => s.servers);
   const voice = useKanka(s => s.voice);
   const presence = useKanka(s => s.presence);
@@ -208,7 +210,7 @@ export default function Sunucular() {
   const banner = abs(server?.banner);
 
   return (
-    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: C.bgDeep, paddingTop: insets.top }}>
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: C.bgDeep, paddingTop: insets.top }} {...solaKaydir}>
       <ScrollView accessibilityLabel="Sunucular" scrollEnabled={!drag} style={{ width: 72, flexGrow: 0 }} contentContainerStyle={{ gap: 10, paddingVertical: 14, alignItems: 'center' }} showsVerticalScrollIndicator={false}>
         <Pressable accessibilityRole="button" accessibilityLabel="Mesajlar" onPress={() => router.navigate('/mesajlar')} style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
           <T style={{ color: C.onAccent, fontFamily: F.black, fontSize: 22 }}>K</T>

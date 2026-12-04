@@ -61,7 +61,8 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'slide_from_right' }}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="kanal/[id]" />
+        {/* Sohbet şeffaf katman olarak açılır: altındaki liste görünür kalır, kayma ve geri hareketi ekranın kendisinde (Discord gibi) */}
+        <Stack.Screen name="kanal/[id]" options={{ presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } }} />
         <Stack.Screen name="giris" options={{ animation: 'fade' }} />
         <Stack.Screen name="kayit" />
         <Stack.Screen name="sifre" />

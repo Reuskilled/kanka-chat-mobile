@@ -1,3 +1,4 @@
+import { useSolaKaydir } from '@/lib/kaydir';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
@@ -56,6 +57,7 @@ function DmRow({ d }: { d: Dm }) {
 
 export default function Mesajlar() {
   const insets = useSafeAreaInsets();
+  const solaKaydir = useSolaKaydir(); // sola kaydır: en son açık sohbete dön
   const dms = useKanka(s => s.dms);
   const friends = useKanka(s => s.friends);
   const pres = useKanka(s => s.presence);
@@ -74,7 +76,7 @@ export default function Mesajlar() {
   const onlineFriends = friends.filter(f => pres[f] && pres[f] !== 'offline').slice(0, 20);
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }} {...solaKaydir}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 6 }}>
         <T accessibilityRole="header" style={{ flex: 1, fontFamily: F.black, fontSize: 26 }}>Mesajlar</T>
         <View>
