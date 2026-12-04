@@ -15,6 +15,7 @@ const TPL: [string, string, string, string][] = [
   ['arkadas', 'Arkadaş grubu', 'Mimler, fotoğraflar, planlar, müzik ve film gecesi odası.', 'users'],
   ['oyun', 'Oyun ekibi', 'Duyurular, klipler, takım arıyorum, maç odaları, Kaptan ve Takım rolleri.', 'game'],
   ['robrun', 'Rob Run ailesi', 'Patron, Sağ Kol, Tetikçi rolleri; soygun planı ve Sığınak odaları.', 'crown'],
+  ['albion', 'Albion guild\'i', 'Guild Master, Right Hand, Left Hand, Recruiter, Sentinel, Çaylak; ZvZ çağrı, loot-split, başvuru ve ZvZ / Gank / Dungeon sesli odaları.', 'shield'],
   ['okul', 'Okul / sınıf', 'Ödevler, sınav takvimi, soru-cevap, etüt odası, Öğretmen rolü.', 'file'],
   ['topluluk', 'Topluluk', 'Kurallar, kendini tanıt, öneriler, mod odası ve hoş geldin ekranı.', 'star'],
   ['discord', 'Discord şablonu', 'discord.new/… linkini yapıştır, odalar ve roller aynen kurulsun.', 'zap'],
