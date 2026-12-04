@@ -174,6 +174,52 @@ function Uyum({ name }: { name: string }) {
   );
 }
 
+// Şu an: oynadığı oyun ve dinlediği şarkı (masaüstü uygulaması ya da Last.fm bağlantısından)
+const sure = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function Etkinlik({ a }: { a: NonNullable<import('@/lib/types').User['activities']> }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const m = a.music, g = a.game;
+  if (!m?.title && !g?.name) return null;
+  const el = m?.start ? now - m.start : 0, dur = m?.dur && m.dur > 0 ? m.dur : 0;
+  return (
+    <View style={{ gap: 8 }}>
+      <T style={{ fontSize: 12, fontFamily: F.black, color: C.muted, letterSpacing: 0.5 }}>ŞU AN</T>
+      {!!g?.name && (
+        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 14, backgroundColor: C.card }}>
+          <View style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' }}><Icon name="game" size={24} color={C.accent} /></View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <T style={{ fontSize: 12, color: C.muted, fontFamily: F.heavy }}>Oynuyor</T>
+            <T numberOfLines={1} style={{ fontFamily: F.black, fontSize: 15.5 }}>{g.name}</T>
+            {(!!g.detail || !!g.start) && <T numberOfLines={1} style={{ fontSize: 12.5, color: C.muted }}>{[g.detail, g.start ? `${Math.max(1, Math.round((now - g.start) / 60e3))} dk` : ''].filter(Boolean).join(' · ')}</T>}
+          </View>
+        </View>
+      )}
+      {!!m?.title && (
+        <Pressable accessibilityRole={m.url ? 'link' : undefined} accessibilityLabel={`Dinliyor: ${m.title}${m.artist ? ', ' + m.artist : ''}`} disabled={!m.url} onPress={() => m.url && Linking.openURL(m.url)}
+          style={{ padding: 12, borderRadius: 14, backgroundColor: 'rgba(30,215,96,0.08)', borderWidth: 1, borderColor: 'rgba(30,215,96,0.22)', gap: 10 }}>
+          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+            {m.art ? <Image source={{ uri: m.art }} style={{ width: 56, height: 56, borderRadius: 10 }} contentFit="cover" />
+              : <View style={{ width: 56, height: 56, borderRadius: 10, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' }}><Icon name="headphones" size={24} color="#1ed760" /></View>}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T style={{ fontSize: 12, color: '#1ed760', fontFamily: F.heavy }}>Dinliyor</T>
+              <T numberOfLines={1} style={{ fontFamily: F.black, fontSize: 15.5 }}>{m.title}</T>
+              {!!m.artist && <T numberOfLines={1} style={{ fontSize: 13, color: C.ink2 }}>{m.artist}</T>}
+              {!!m.album && <T numberOfLines={1} style={{ fontSize: 12, color: C.muted }}>{m.album}</T>}
+            </View>
+          </View>
+          {dur ? (
+            <View style={{ gap: 4 }}>
+              <View style={{ height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}><View style={{ width: `${Math.min(100, (el / dur) * 100)}%`, height: 4, backgroundColor: '#1ed760' }} /></View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T style={{ fontSize: 11, color: C.muted }}>{sure(Math.min(el, dur))}</T><T style={{ fontSize: 11, color: C.muted }}>{sure(dur)}</T></View>
+            </View>
+          ) : null}
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 export function UserSheet() {
   const name = useKanka(s => s.userSheet);
   const me = useKanka(s => s.me);
@@ -232,6 +278,7 @@ export function UserSheet() {
         <T style={{ color: C.muted }}>@{name}{u?.pronouns ? ' · ' + u.pronouns : ''}{blocked ? ' · engelledin' : ''}</T>
       </View>
       {!!u?.status && <View style={{ padding: 12, borderRadius: 12, backgroundColor: C.card }}><T style={{ color: C.ink2 }}>{u.status}</T></View>}
+      {!!u?.activities && <Etkinlik a={u.activities} />}
       {name !== me && !blocked && !bot && (
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button title="Mesaj" style={{ flex: 1 }} icon={<Icon name="chat" size={18} color={C.onAccent} />} onPress={() => { close(); router.push({ pathname: '/kanal/[id]', params: { id: dmIdWith(me || '', name) } }); }} />

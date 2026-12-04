@@ -1,6 +1,6 @@
 // Yönetim ekranlarının ortak parçaları: başlık, bölüm, satır, seçim çipleri, alttan açılan pencere
-import { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
+import { ReactNode, useEffect, useRef, useState } from 'react';
+import { Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, Switch, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
@@ -79,15 +79,37 @@ export function Chips<V extends string | number>({ value, options, onChange }: {
 // Alttan açılan pencere (klavye açılınca yukarı kayar)
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title?: string; children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const { height: H } = useWindowDimensions();
+  // Aşağı sürükleyince kapanır (içerik en üstteyken ya da tutamaçtan)
+  const [ty] = useState(() => new Animated.Value(0));
+  const sc = useRef({ y: 0, h: H, close: onClose });
+  useEffect(() => { sc.current.h = H; sc.current.close = onClose; });
+  useEffect(() => { if (open) { ty.setValue(0); sc.current.y = 0; } }, [open, ty]);
+  // eslint-disable-next-line react-hooks/refs
+  const [pan] = useState(() => {
+    const want = (g: { dx: number; dy: number }) => sc.current.y <= 0 && g.dy > 6 && g.dy > Math.abs(g.dx) * 1.4;
+    return PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => want(g),
+      onMoveShouldSetPanResponder: (_, g) => want(g),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_, g) => ty.setValue(Math.max(0, g.dy)),
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > 120 || g.vy > 0.9) Animated.timing(ty, { toValue: sc.current.h, duration: 180, useNativeDriver: true }).start(() => sc.current.close());
+        else Animated.spring(ty, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+      },
+      onPanResponderTerminate: () => Animated.spring(ty, { toValue: 0, useNativeDriver: true }).start(),
+    });
+  });
+  const dim = ty.interpolate({ inputRange: [0, 400], outputRange: [1, 0], extrapolate: 'clamp' });
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <Pressable accessibilityLabel="Kapat" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }} />
-        <View style={{ maxHeight: '88%', backgroundColor: C.panel, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingBottom: insets.bottom + 12 }}>
-          <View style={{ alignItems: 'center', paddingTop: 8 }}><View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: C.lineStrong }} /></View>
+        <Animated.View style={{ flex: 1, opacity: dim }}><Pressable accessibilityLabel="Kapat" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }} /></Animated.View>
+        <Animated.View {...pan.panHandlers} style={{ maxHeight: '88%', backgroundColor: C.panel, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingBottom: insets.bottom + 12, transform: [{ translateY: ty }] }}>
+          <View accessible accessibilityLabel="Kapatmak için aşağı kaydır" style={{ alignItems: 'center', paddingTop: 8, paddingBottom: 4 }}><View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: C.lineStrong }} /></View>
           {!!title && <T accessibilityRole="header" numberOfLines={1} style={{ fontFamily: F.black, fontSize: 18, paddingHorizontal: 18, paddingTop: 10 }}>{title}</T>}
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 12 }}>{children}</ScrollView>
-        </View>
+          <ScrollView keyboardShouldPersistTaps="handled" bounces={false} scrollEventThrottle={16} onScroll={e => { sc.current.y = e.nativeEvent.contentOffset.y; }} contentContainerStyle={{ padding: 16, gap: 12 }}>{children}</ScrollView>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );

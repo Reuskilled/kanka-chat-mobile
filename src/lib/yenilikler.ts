@@ -5,6 +5,12 @@ import { getItem, setItem } from './storage';
 export type Yenilik = { id: number; tarih: string; baslik: string; maddeler: string[] };
 
 export const YENILIKLER: Yenilik[] = [
+  { id: 6, tarih: '4 Aralık 2026', baslik: 'Spotify bağlantısı ve kolaylıklar', maddeler: [
+    'Sen → Bağlantılar: Spotify’ı bağla, telefonda dinlediğin şarkı profilinde görünsün',
+    'Profillerde "Şu an" kartı: dinlenen şarkı ve oynanan oyun',
+    'Sohbette yukarı çıkınca "en alta in" tuşu, o sırada gelen yeni mesajları sayar',
+    'Profil ve alttan açılan bütün pencereler aşağı kaydırınca kapanır',
+  ] },
   { id: 5, tarih: '4 Aralık 2026', baslik: 'Discord gibi kaydırma', maddeler: [
     'Sohbette sağa kaydır: oda listesine dön (parmağını takip eder)',
     'Oda ya da mesaj listesinde sola kaydır: en son sohbetine geri dön',

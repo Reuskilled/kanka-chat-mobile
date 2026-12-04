@@ -15,7 +15,7 @@ export type User = {
   friendCount?: number;
   theme?: string[] | null;
   bannerImg?: string | null;
-  activities?: { game?: { name?: string } | null; music?: { title?: string; artist?: string } | null } | null; // masaüstünün algıladığı oyun / müzik
+  activities?: { game?: { name?: string; detail?: string; start?: number } | null; music?: { title?: string; artist?: string; album?: string | null; art?: string | null; start?: number; dur?: number; url?: string | null; src?: string } | null } | null; // masaüstünün algıladığı oyun / müzik
   sp?: number | null; // Spark
   bot?: boolean | { app?: string; dogrulandi?: boolean; sahip?: string | null }; // geliştirici botu: uygulama bilgisi
   gizli?: boolean;

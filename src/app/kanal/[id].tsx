@@ -97,6 +97,14 @@ export default function Kanal() {
   // Mesaj bağlantısıyla gelindiyse: mesaj yüklenene kadar eskileri çek, sonra ona kaydır ve kısa süre vurgula
   const listRef = useRef<FlatList<any>>(null);
   const [hl, setHl] = useState<string | null>(null);
+  // Yukarı kaydırınca "en alta in" tuşu; o sırada gelen yeni mesajları sayar
+  const [uzakTaban, setUzakTaban] = useState<number | null>(null), uzak = uzakTaban !== null; // yukarı çıkınca o anki mesaj sayısı
+  const yeniSayi = uzak ? Math.max(0, msgs.length - uzakTaban) : 0;
+  const onScroll = useCallback((e: { nativeEvent: { contentOffset: { y: number } } }) => {
+    const u = e.nativeEvent.contentOffset.y > 500;
+    setUzakTaban(p => (u ? p ?? getState().msgs[id]?.length ?? 0 : null));
+  }, [id]);
+  const enAlta = () => { listRef.current?.scrollToOffset({ offset: 0, animated: true }); setUzakTaban(null); };
   const jumpTries = useRef(0), jumped = useRef<string | null>(null);
   useEffect(() => {
     if (!jumpId || jumped.current === jumpId || !loaded) return;
@@ -238,6 +246,8 @@ export default function Kanal() {
           : <Message m={item.m} head={item.head} onLong={onLong} chId={id} onThread={onThread} onReply={onReply} />}
         onEndReached={() => loadOlder(id)}
         onEndReachedThreshold={0.4}
+        onScroll={onScroll}
+        scrollEventThrottle={100}
         contentContainerStyle={{ paddingVertical: 8 }}
         keyboardDismissMode="interactive"
         ListFooterComponent={loaded && !msgs.length ? (
@@ -247,6 +257,13 @@ export default function Kanal() {
           </View>
         ) : undefined}
       />
+      {uzak && (
+        <Pressable accessibilityRole="button" accessibilityLabel={yeniSayi ? `${yeniSayi} yeni mesaj, en alta in` : 'En son mesajlara in'} onPress={enAlta} hitSlop={8}
+          style={({ pressed }) => ({ position: 'absolute', right: 14, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, minWidth: 44, paddingHorizontal: yeniSayi ? 14 : 0, justifyContent: 'center', borderRadius: 22, backgroundColor: yeniSayi ? C.accent : C.card, borderWidth: yeniSayi ? 0 : 1, borderColor: C.line, opacity: pressed ? 0.8 : 1, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6 })}>
+          {!!yeniSayi && <T style={{ color: C.onAccent, fontFamily: F.black, fontSize: 14 }}>{yeniSayi > 99 ? '99+' : yeniSayi} yeni</T>}
+          <Icon name="down" size={20} color={yeniSayi ? C.onAccent : C.ink} stroke={2.6} />
+        </Pressable>
+      )}
       </View>
 
       {typingNames.length > 0 && (

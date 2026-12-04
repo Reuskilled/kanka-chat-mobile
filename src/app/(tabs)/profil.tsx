@@ -114,6 +114,8 @@ export default function Profil() {
         <Sep />
         <Row icon="tag" label="Sunucu etiketi" value={tagNow ? tagNow.t : undefined} onPress={() => router.push('/etiket' as any)} />
         <Sep />
+        <Row icon="headphones" label="Bağlantılar" value="Spotify" onPress={() => router.push('/baglantilar' as any)} />
+        <Sep />
         <Row icon="speaker" label="Giriş sesi" value={entry ? `${entry.emoji || ''} ${entry.name}`.trim() : 'Yok'} onPress={() => setEnOpen(true)} />
         <Sep />
         <Row icon="sparkle" label={`Kanka Wrapped ${wrYear()}`} value={wrOpen() ? 'Hazır 🎁' : '31 Aralık’ta'} onPress={() => router.push({ pathname: '/wrapped', params: { year: String(wrYear()) } })} />
