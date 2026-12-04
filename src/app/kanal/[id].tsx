@@ -125,18 +125,22 @@ export default function Kanal() {
   // Ekran hareketleri (Discord gibi): sağa kaydır → sohbet parmağı takip edip kayar, alttaki oda/DM listesi görünür, bırakınca oraya dönülür.
   // Sola kaydır (mesajın üstünde değilse) → üyeler. Mesajı sola kaydırmak yanıtlar (Message.tsx).
   const W = useWindowDimensions().width;
-  const [tx] = useState(() => new Animated.Value(W));
+  // iPhone'da geçiş ve geri kaydırma sistemin (native stack); kendi kayma animasyonumuz sadece Android'de
+  const nativeNav = Platform.OS === 'ios';
+  const [tx] = useState(() => new Animated.Value(nativeNav ? 0 : W));
   const gest = useRef({ members: false, w: W, leaving: false });
   const [leaving, setLeaving] = useState(false);
   useEffect(() => { gest.current.members = !isDm && !!f; gest.current.w = W; });
   useEffect(() => {
     setSonKanal(id);
-    Animated.timing(tx, { toValue: 0, duration: 230, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [id, tx]);
+    if (!nativeNav) Animated.timing(tx, { toValue: 0, duration: 230, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [id, tx, nativeNav]);
   const goBack = useCallback(() => {
-    if (gest.current.leaving) return; gest.current.leaving = true; setLeaving(true); // kapanırken dokunuş tutmasın
+    if (gest.current.leaving) return; gest.current.leaving = true;
+    if (nativeNav) { router.back(); return; }
+    setLeaving(true); // kapanırken dokunuş tutmasın
     Animated.timing(tx, { toValue: gest.current.w, duration: 190, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => router.back());
-  }, [tx]);
+  }, [tx, nativeNav]);
   // Android geri tuşu da kayarak dönsün (sadece bu ekran öndeyken)
   useFocusEffect(useCallback(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { goBack(); return true; });
@@ -145,7 +149,8 @@ export default function Kanal() {
   // PanResponder'ın işleyicileri ref'leri sadece hareket anında okur (render sırasında değil)
   // eslint-disable-next-line react-hooks/refs
   const swipe = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > Math.abs(g.dy) * 1.8 && (g.dx > 12 || (g.dx < -24 && gest.current.members)),
+    // Sağa kaydırma: Android'de bizim; iPhone'da sistemin geri hareketi (burada yakalanmaz)
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > Math.abs(g.dy) * 1.8 && ((g.dx > 12 && Platform.OS !== 'ios') || (g.dx < -24 && gest.current.members)),
     onPanResponderTerminationRequest: () => false,
     onPanResponderMove: (_, g) => { if (g.dx > 0 && !gest.current.leaving) tx.setValue(g.dx); },
     onPanResponderRelease: (_, g) => {

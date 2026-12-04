@@ -3,7 +3,7 @@ import { HesapGecis } from '@/components/Hesaplar';
 import { guardChatPush } from '@/lib/nav';
 import { YayinPicker } from '@/components/YayinPicker';
 import '@/lib/webAlert';
-import { View, ActivityIndicator } from 'react-native';
+import { View, ActivityIndicator, Platform } from 'react-native';
 import { Stack, router, useGlobalSearchParams, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -65,7 +65,11 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'slide_from_right' }}>
         <Stack.Screen name="(tabs)" />
         {/* Sohbet şeffaf katman olarak açılır: altındaki liste görünür kalır, kayma ve geri hareketi ekranın kendisinde (Discord gibi) */}
-        <Stack.Screen name="kanal/[id]" options={{ presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } }} />
+        {/* iPhone: sistemin kendi sayfa geçişi, ekranın her yerinden sağa kaydırınca alttaki liste görünür (takılı kalan şeffaf katman
+            dokunuşları yutuyordu). Android: şeffaf katman + kendi kayma animasyonu (kanal/[id].tsx). */}
+        <Stack.Screen name="kanal/[id]" options={Platform.OS === 'ios'
+          ? { gestureEnabled: true, fullScreenGestureEnabled: true, animation: 'slide_from_right' }
+          : { presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } }} />
         <Stack.Screen name="giris" options={{ animation: 'fade' }} />
         <Stack.Screen name="kayit" />
         <Stack.Screen name="sifre" />
