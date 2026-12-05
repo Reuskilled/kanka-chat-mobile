@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, statusColor } from '@/lib/theme';
 import { Sheet, Row as AdminRow } from '@/components/AdminUI';
 import { NelerYeniSheet } from '@/components/NelerYeni';
+import { Etkinlik } from '@/components/UserSheet';
 import { HesapSheet } from '@/components/Hesaplar';
 import { abs, SERVER, APP_VERSION } from '@/lib/config';
 import { fire, logout, openUser, useKanka, useSparkSatis } from '@/lib/kanka';
@@ -47,6 +48,7 @@ export default function Profil() {
   const insets = useSafeAreaInsets();
   const me = useKanka(s => s.me)!;
   const u = useKanka(s => s.meUser);
+  const benAkt = useKanka(s => (s.me ? s.users[s.me]?.activities : null)); // masaüstünde oynadığın oyun, Spotify'da dinlediğin şarkı
   const pres = useKanka(s => s.presence[s.me || ''] || 'online');
   const friends = useKanka(s => s.friends.length);
   const blockedN = useKanka(s => s.blocked.length);
@@ -93,6 +95,7 @@ export default function Profil() {
           <T style={{ color: C.muted, fontFamily: F.bold }}>@{me}{u.pronouns ? ' · ' + u.pronouns : ''}</T>
         </View>
         {!!u.status && <View style={{ padding: 12, borderRadius: 12, backgroundColor: C.card }}><T style={{ color: C.ink2 }}>{u.status}</T></View>}
+        {!!benAkt && <Etkinlik a={benAkt} />}
         {!!u.bio && <View style={{ gap: 4 }}><T style={{ fontSize: 12, fontFamily: F.black, color: C.muted, letterSpacing: 0.5 }}>HAKKIMDA</T><T style={{ color: C.ink2, lineHeight: 21 }}>{u.bio.replace(/\*\*(.+?)\*\*/g, '$1')}</T></View>}
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Stat v={`Sv ${u.level ?? 1}`} l="Seviye" />

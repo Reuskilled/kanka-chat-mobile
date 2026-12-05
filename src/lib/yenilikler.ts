@@ -5,6 +5,13 @@ import { getItem, setItem } from './storage';
 export type Yenilik = { id: number; tarih: string; baslik: string; maddeler: string[] };
 
 export const YENILIKLER: Yenilik[] = [
+  { id: 7, tarih: '5 Aralık 2026', baslik: 'Masaüstündeki gibi', maddeler: [
+    'Oda adlarında renk, yazı tipi, renk geçişi ve oda simgesi artık telefonda da görünür',
+    'Sunucu etiketleri masaüstündeki gibi: piksel simgeler, neon ve çift renk stilleri, parıltı efektleri',
+    'Sohbette kendi adına dokununca profilin açılır',
+    'Sen sekmesinde "Şu an" kartı: oynadığın oyun ve dinlediğin şarkı',
+    'Oyun kartında ayrıntılar: şampiyon, mod, derece, KDA',
+  ] },
   { id: 6, tarih: '4 Aralık 2026', baslik: 'Spotify bağlantısı ve kolaylıklar', maddeler: [
     'Sen → Bağlantılar: Spotify’ı bağla, telefonda dinlediğin şarkı profilinde görünsün',
     'Profillerde "Şu an" kartı: dinlenen şarkı ve oynanan oyun',

@@ -11,6 +11,7 @@ import { abs } from '@/lib/config';
 import { fire, getState, liveInfo, type LiveInfo, orderServers, savePrefs, useKanka, railUnits, saveUnits, unitsWithout, newFolderId, folderName, FOLDER_COLORS, FOLDER_COLOR_AD, type Unit, openPicks, isUnread } from '@/lib/kanka';
 import { getItem, setItem } from '@/lib/storage';
 import type { Channel, Folder, Server } from '@/lib/types';
+import { OdaAdi, OdaSimgesi, odaSimgeVar } from '@/components/OdaAdi';
 import { T, Button } from '@/components/ui';
 import { joinVoice } from '@/lib/voice';
 import { Icon } from '@/components/Icon';
@@ -55,7 +56,7 @@ function SrvFace({ s, img, active }: { s: Server; img: string | null; active?: b
     <T style={{ fontFamily: F.black, fontSize: 16, color: active ? C.accent : C.ink2 }}>{(s.icon || s.name.slice(0, 2)).slice(0, 3)}</T>;
 }
 
-function ChannelRow({ c, active, voiceUsers, onLong }: { c: Channel; active?: boolean; voiceUsers?: string[]; onLong: (c: Channel) => void }) {
+function ChannelRow({ c, sv, active, voiceUsers, onLong }: { c: Channel; sv?: Server; active?: boolean; voiceUsers?: string[]; onLong: (c: Channel) => void }) {
   const voice = c.type === 'voice' || c.type === 'stage';
   const n = voiceUsers?.length || 0;
   const live = useKanka(st => st.vLive[c.id]);
@@ -80,8 +81,8 @@ function ChannelRow({ c, active, voiceUsers, onLong }: { c: Channel; active?: bo
         }}
         style={({ pressed }) => ({ height: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, borderRadius: 10, backgroundColor: active ? C.accentSoft : pressed ? C.hover : 'transparent' })}
       >
-        {voice ? <Icon name="speaker" size={17} color={n ? C.online : C.faint} /> : c.private || c.locked ? <Icon name="lock" size={16} color={C.faint} /> : <T style={{ fontSize: 19, color: C.faint, width: 16, textAlign: 'center' }}>#</T>}
-        <T numberOfLines={1} style={{ flex: 1, fontFamily: n || unread ? F.heavy : F.bold, fontSize: 15, color: n || unread ? C.ink : C.muted }}>{c.name}</T>
+        {c.private || c.locked ? <Icon name="lock" size={16} color={C.faint} /> : odaSimgeVar(c, sv) ? <OdaSimgesi c={c} s={sv} /> : (voice ? <Icon name="speaker" size={17} color={n ? C.online : C.faint} /> : <T style={{ fontSize: 19, color: C.faint, width: 16, textAlign: 'center' }}>#</T>)}
+        <View style={{ flex: 1, minWidth: 0 }}><OdaAdi c={c} s={sv} style={{ fontFamily: n || unread ? F.heavy : F.bold, fontSize: 15, color: n || unread ? C.ink : C.muted }} /></View>
         {unread && <View accessibilityLabel="Okunmamış mesaj var" style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.ink }} />}
         {n > 0 && <T style={{ fontSize: 12, color: C.online, fontFamily: F.heavy }}>{n} kişi</T>}
       </Pressable>
@@ -288,7 +289,7 @@ export default function Sunucular() {
                       <T style={{ flex: 1, fontSize: 11.5, fontFamily: F.black, color: C.muted, letterSpacing: 0.7 }}>{g.name.toLocaleUpperCase('tr')}</T>
                     </Pressable>
                   )}
-                  {(closed[g.id] ? g.list.filter(c => voice[c.id]?.length) : g.list).map(c => <ChannelRow key={c.id} c={c} voiceUsers={voice[c.id]} onLong={setChMenu} />)}
+                  {(closed[g.id] ? g.list.filter(c => voice[c.id]?.length) : g.list).map(c => <ChannelRow key={c.id} c={c} sv={server} voiceUsers={voice[c.id]} onLong={setChMenu} />)}
                 </View>
               ))}
             </ScrollView>

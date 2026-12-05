@@ -144,7 +144,7 @@ function Uyum({ name }: { name: string }) {
 
 // Şu an: oynadığı oyun ve dinlediği şarkı (masaüstü uygulaması ya da Last.fm bağlantısından)
 const sure = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-function Etkinlik({ a }: { a: NonNullable<import('@/lib/types').User['activities']> }) {
+export function Etkinlik({ a }: { a: NonNullable<import('@/lib/types').User['activities']> }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const m = a.music, g = a.game;
@@ -155,11 +155,19 @@ function Etkinlik({ a }: { a: NonNullable<import('@/lib/types').User['activities
       <T style={{ fontSize: 12, fontFamily: F.black, color: C.muted, letterSpacing: 0.5 }}>ŞU AN</T>
       {!!g?.name && (
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 14, backgroundColor: C.card }}>
-          <View style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' }}><Icon name="game" size={24} color={C.accent} /></View>
+          <View style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+            <Icon name="game" size={24} color={C.accent} />
+            {!!g.rich?.img && <Image source={{ uri: g.rich.img }} style={{ position: 'absolute', width: 52, height: 52 }} contentFit="cover" accessibilityIgnoresInvertColors />}
+          </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <T style={{ fontSize: 12, color: C.muted, fontFamily: F.heavy }}>Oynuyor</T>
             <T numberOfLines={1} style={{ fontFamily: F.black, fontSize: 15.5 }}>{g.name}</T>
-            {(!!g.detail || !!g.start) && <T numberOfLines={1} style={{ fontSize: 12.5, color: C.muted }}>{[g.detail, g.start ? `${Math.max(1, Math.round((now - g.start) / 60e3))} dk` : ''].filter(Boolean).join(' · ')}</T>}
+            {(() => { // oyunun kendi servisinden ayrıntılar (LoL: şampiyon, mod, derece, KDA), webdeki gibi
+              const r = g.rich; const st = r?.start || g.start;
+              const l1 = [r?.champ, r?.mode || r?.map, r?.rank].filter(Boolean).join(' · ') || g.detail || '';
+              const l2 = [r?.phase || r?.state, r?.kda ? `${r.kda[0]}/${r.kda[1]}/${r.kda[2]}` : '', r?.extra, st ? `${Math.max(1, Math.round((now - st) / 60e3))} dk` : ''].filter(Boolean).join(' · ');
+              return <>{!!l1 && <T numberOfLines={1} style={{ fontSize: 12.5, color: C.ink2 }}>{l1}</T>}{!!l2 && <T numberOfLines={1} style={{ fontSize: 12.5, color: C.muted }}>{l2}</T>}</>;
+            })()}
           </View>
         </View>
       )}

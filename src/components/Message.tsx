@@ -212,7 +212,7 @@ const MessageBody = memo(function MessageBody({ m, head, onLong, chId, onThread 
   if (m.kind === 'system' || m.kind === 'daily' || m.kind === 'call') return <SysRow m={m} />;
   const author = m.author || 'Kanka Bot';
   const name = u?.displayName || author;
-  const person = !!m.author && m.author !== me && m.kind !== 'bot'; // geliştirici botlarının da profili açılır (bot bilgisi)
+  const person = !!m.author && m.kind !== 'bot'; // kendi profilin de açılır; geliştirici botlarının da (bot bilgisi)
   if (blocked && !showB) return (
     <Pressable accessibilityRole="button" accessibilityLabel="Engellediğin kişinin mesajı, göstermek için dokun" onPress={() => setShowB(true)} style={{ paddingHorizontal: 64, paddingVertical: 4 }}>
       <T style={{ fontSize: 12.5, color: C.faint, fontStyle: 'italic' }}>Engellediğin kişinin mesajı · göster</T>

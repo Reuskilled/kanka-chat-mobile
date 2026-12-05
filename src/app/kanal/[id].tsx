@@ -9,6 +9,7 @@ import { displayName, openUser, pinsGet, type Att, type Voice, ask, dmAppCmds, g
 import type { AppCmd, Msg } from '@/lib/types';
 import { dayLabel } from '@/lib/time';
 import { T, IconButton } from '@/components/ui';
+import { OdaAdi, OdaSimgesi, odaSimgeVar } from '@/components/OdaAdi';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
 import { Message } from '@/components/Message';
@@ -215,9 +216,12 @@ export default function Kanal() {
           {!!other && <Pressable accessibilityRole="button" accessibilityLabel={`${title} profili`} onPress={() => openUser(other)}><Avatar name={other} size={34} status /></Pressable>}
           <View style={{ flex: 1, minWidth: 0, marginLeft: isDm ? 4 : 0 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <T accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.black, fontSize: 17 }}>
-                {isDm ? title : f?.channel.type === 'voice' || f?.channel.type === 'stage' ? <><Icon name="speaker" size={16} color={C.faint} />{' '}{title}</> : <><T style={{ color: C.faint, fontSize: 17, fontFamily: F.black }}># </T>{title}</>}
-              </T>
+              {isDm || !f ? <T accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.black, fontSize: 17 }}>{title}</T> : (
+                <View accessible accessibilityRole="header" accessibilityLabel={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1, minWidth: 0 }}>
+                  {odaSimgeVar(f.channel, f.server) ? <OdaSimgesi c={f.channel} s={f.server} size={17} /> : f.channel.type === 'voice' || f.channel.type === 'stage' ? <Icon name="speaker" size={16} color={C.faint} /> : <T style={{ color: C.faint, fontSize: 17, fontFamily: F.black }}>#</T>}
+                  <View style={{ flexShrink: 1, minWidth: 0 }}><OdaAdi c={f.channel} s={f.server} style={{ fontFamily: F.black, fontSize: 17, color: C.ink }} /></View>
+                </View>
+              )}
               {secure && <View accessibilityLabel="Uçtan uca şifreli"><Icon name="lock" size={14} color={C.online} stroke={2.6} /></View>}
             </View>
             <T numberOfLines={1} style={{ fontSize: 12, color: C.muted }}>{isDm ? (id.startsWith('g:') ? 'Grup sohbeti' : users[other]?.status || (secure ? 'Uçtan uca şifreli' : 'Özel mesaj')) : f?.channel.topic || f?.server.name}</T>

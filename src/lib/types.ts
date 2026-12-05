@@ -16,7 +16,7 @@ export type User = {
   friendCount?: number;
   theme?: string[] | null;
   bannerImg?: string | null;
-  activities?: { game?: { name?: string; detail?: string; start?: number } | null; music?: { title?: string; artist?: string; album?: string | null; art?: string | null; start?: number; dur?: number; url?: string | null; src?: string } | null } | null; // masaüstünün algıladığı oyun / müzik
+  activities?: { game?: { name?: string; detail?: string; start?: number; rich?: { phase?: string; mode?: string; rank?: string; state?: string; champ?: string; map?: string; extra?: string; img?: string; ranked?: boolean; kda?: [number, number, number]; start?: number } } | null; music?: { title?: string; artist?: string; album?: string | null; art?: string | null; start?: number; dur?: number; url?: string | null; src?: string } | null } | null; // masaüstünün algıladığı oyun / müzik
   sp?: number | null; // Spark
   bot?: boolean | { app?: string; dogrulandi?: boolean; sahip?: string | null }; // geliştirici botu: uygulama bilgisi
   gizli?: boolean;
@@ -43,6 +43,8 @@ export type Channel = {
   locked?: boolean;
   readonly?: boolean;
   news?: boolean; // duyuru odası: başka sunucular takip edebilir
+  icon?: { u?: string; e?: string } | null; // oda simgesi (Energy Level 1): emoji ya da resim
+  color?: string | null; color2?: string | null; font?: string | null; // oda adı rengi (Lv1), renk geçişi (Lv3), yazı tipi (Lv2)
   // sadece odaları yönetebilene gelir
   perms?: Ov;
   sync?: boolean; // izinler kategoriyle eşit
@@ -56,6 +58,7 @@ export type Ov = Record<string, Record<string, boolean>>;
 export type Category = { id: string; name: string; perms?: Ov };
 
 export type Server = {
+  perks?: Record<string, boolean>; // Energy avantajları (chColor, chFont, chGrad, chIcon…)
   id: string;
   name: string;
   icon?: string | null;

@@ -20,6 +20,7 @@ import { Icon } from './Icon';
 import { Message } from './Message';
 import { BotBadge } from './BotParts';
 import { AfisArka, Isim } from '@/components/Kozmetik';
+import { UserTag } from '@/components/TagChip';
 
 function Panel({ open, onClose, title, sub, children }: { open: boolean; onClose: () => void; title: string; sub?: string; children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
@@ -107,6 +108,7 @@ export function MembersPanel({ s, open, onClose }: { s: Server; open: boolean; o
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Isim name={item.n} style={{ flexShrink: 1, fontFamily: F.heavy, fontSize: 15, color: item.color || C.ink }} />
                 {item.n === s.owner && <Icon name="crown" size={14} color="#facc15" />}
+                <UserTag name={item.n} small />
                 {(() => { const tb = sortBadges(users[item.n]?.badges || []).find(k => ROZET_SVG[k] && ROZET_NADIR_LIST.includes(k)); return tb ? <Medal k={tb} size={18} still /> : null; })()}
                 {!!users[item.n]?.bot && <BotBadge verified={typeof users[item.n]?.bot === 'object' && !!(users[item.n]!.bot as any).dogrulandi} />}
               </View>
