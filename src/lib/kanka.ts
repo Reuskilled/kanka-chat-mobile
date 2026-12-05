@@ -148,9 +148,22 @@ export const decPrev = (chId: string, m: NonNullable<NonNullable<Dm['prev']>['em
 function retryDec() { const ch = state.cur; if (ch && state.msgs[ch]) decrypt(ch, state.msgs[ch]); }
 const isPriv = (ch: string) => /^(dm|g):/.test(ch);
 
+// Etkinliğini sadece arkadaşlarına gösterenler (aktArk): herkese açık listede boş gelir; kendin ve arkadaşların için ayrıca istenir
+const aktCache: Record<string, User['activities']> = {};
+const aktFill = (users: Record<string, User>) => { for (const u of Object.values(users)) if ((u as any).aktArk) users[u.name] = { ...u, activities: aktCache[u.name] ?? null }; return users; };
+function aktFetch(list: User[]) {
+  const names = list.filter(u => (u as any).aktArk && (u.name === state.me || state.friends.includes(u.name))).map(u => u.name);
+  if (!names.length) return;
+  ask<Record<string, { activities?: User['activities'] }>>('privProfiles', names).then(r => {
+    if (!r || typeof r !== 'object') return;
+    for (const n of names) aktCache[n] = r[n]?.activities ?? null;
+    set(st => ({ users: aktFill({ ...st.users }) }));
+  }).catch(() => {});
+}
 function applyLogin(r: LoginResult) {
   const users: Record<string, User> = {};
   for (const u of r.users || []) users[u.name] = u;
+  aktFill(users);
   const presence: Record<string, string> = {}, onMobile: Record<string, boolean> = {};
   for (const [n, s, m] of (r.online || []) as [string, string, string?][]) { presence[n] = s; if (m === 'm') onMobile[n] = true; }
   set({
@@ -158,6 +171,7 @@ function applyLogin(r: LoginResult) {
     voice: r.voice || {}, ice: (r as any).ice || [], lastMsg: r.lastMsg || {}, read: (r as any).prefs?.read || {}, dmCnt: {}, ageGate: r.ageGate ?? null, u15: r.u15 ?? null, needVeli: !!r.needVeli, warns: r.warns || [], minor: !!r.minor, magaza: (r as any).magaza || { play: false, apple: false }, friends: r.social?.friends || [], reqIn: r.social?.reqIn || [], reqOut: r.social?.reqOut || [], blocked: r.social?.blocked || [], prefs: r.prefs || state.prefs, myEmail: (r as any).myEmail ?? state.myEmail,
     badgeInfo: (r as any).badgeInfo || {}, vLive: (r as any).live || {}, acct: { onb: (r as any).onb || null, entry: (r as any).entrySound || null, wrapOff: !!(r as any).wrapOff, matchOff: !!(r as any).matchOff, botDmOff: !!(r as any).botDmOff, tagDefs: (r as any).tagDefs || {}, tagCan: (r as any).tagCan || [] },
   });
+  aktFetch(r.users || []);
   if (r.token) setItem(TOKEN, r.token);
   if (r.user?.name) (r.token ? Promise.resolve(r.token) : getItem(TOKEN)).then(tk => { if (tk) rememberAcct(r.user!.name, tk, r.user!.displayName); });
   if (state.switching) set({ switching: null });
@@ -214,7 +228,7 @@ function onEvents(s: Socket) {
   });
   s.on('servers', (servers: Server[]) => set({ servers }));
   s.on('dms', (dms: Dm[]) => set({ dms }));
-  s.on('activity', ({ name, activities }: { name: string; activities: User['activities'] }) => name && set(st => (st.users[name] ? { users: { ...st.users, [name]: { ...st.users[name], activities } } } : {})));
+  s.on('activity', ({ name, activities }: { name: string; activities: User['activities'] }) => name && (aktCache[name] = activities, true) && set(st => (st.users[name] ? { users: { ...st.users, [name]: { ...st.users[name], activities } } } : {})));
   s.on('readSync', ({ id, t }: { id: string; t: number }) => id && set(st => ({ read: { ...st.read, [id]: t }, dmCnt: { ...st.dmCnt, [id]: 0 } })));
   // Bildirim (özel mesaj, etiket, yanıt): sohbet listesindeki okunmamış işareti için
   s.on('notify', (n: { channelId?: string; dm?: boolean; from?: string; text?: string; friend?: boolean; where?: string }) => {
@@ -226,11 +240,11 @@ function onEvents(s: Socket) {
     if (state.cur === ch) markReadSoon(ch);
   });
   s.on('chanActivity', ({ channelId }: { channelId: string }) => { if (channelId) { set(st => ({ lastMsg: { ...st.lastMsg, [channelId]: Date.now() } })); if (state.cur === channelId) markReadSoon(channelId); } });
-  s.on('users', (list: User[]) => { const users: Record<string, User> = {}; for (const u of list) users[u.name] = u; set(st => ({ users, meUser: st.me ? users[st.me] ?? st.meUser : st.meUser })); });
-  s.on('usersPatch', ({ upd = [], del = [] }: { upd?: User[]; del?: string[] }) => set(st => {
-    const users = { ...st.users }; for (const u of upd) users[u.name] = u; for (const n of del) delete users[n];
+  s.on('users', (list: User[]) => { const users: Record<string, User> = {}; for (const u of list) users[u.name] = u; aktFill(users); set(st => ({ users, meUser: st.me ? users[st.me] ?? st.meUser : st.meUser })); aktFetch(list); });
+  s.on('usersPatch', ({ upd = [], del = [] }: { upd?: User[]; del?: string[] }) => { set(st => {
+    const users = { ...st.users }; for (const u of upd) users[u.name] = (u as any).aktArk ? { ...u, activities: aktCache[u.name] ?? null } : u; for (const n of del) delete users[n];
     return { users, meUser: st.me ? users[st.me] ?? st.meUser : st.meUser };
-  }));
+  }); aktFetch(upd.filter(u => (u as any).aktArk && !(u.name in aktCache))); });
   s.on('presence', (list: [string, string, string?][]) => { const p: Record<string, string> = {}, mob: Record<string, boolean> = {}; for (const [n, v, m] of list) { p[n] = v; if (m === 'm') mob[n] = true; } set({ presence: p, onMobile: mob }); });
   s.on('presenceDiff', ({ set: add = [], del = [] }: { set?: [string, string, string?][]; del?: string[] }) => set(st => {
     const p = { ...st.presence }, mob = { ...st.onMobile };

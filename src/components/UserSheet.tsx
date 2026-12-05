@@ -144,7 +144,7 @@ function Uyum({ name }: { name: string }) {
 
 // Şu an: oynadığı oyun ve dinlediği şarkı (masaüstü uygulaması ya da Last.fm bağlantısından)
 const sure = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-export function Etkinlik({ a }: { a: NonNullable<import('@/lib/types').User['activities']> }) {
+export function Etkinlik({ a, baslik = true }: { a: NonNullable<import('@/lib/types').User['activities']>; baslik?: boolean }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const m = a.music, g = a.game;
@@ -152,7 +152,7 @@ export function Etkinlik({ a }: { a: NonNullable<import('@/lib/types').User['act
   const el = m?.start ? now - m.start : 0, dur = m?.dur && m.dur > 0 ? m.dur : 0;
   return (
     <View style={{ gap: 8 }}>
-      <T style={{ fontSize: 12, fontFamily: F.black, color: C.muted, letterSpacing: 0.5 }}>ŞU AN</T>
+      {baslik && <T style={{ fontSize: 12, fontFamily: F.black, color: C.muted, letterSpacing: 0.5 }}>ŞU AN</T>}
       {!!g?.name && (
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 14, backgroundColor: C.card }}>
           <View style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>

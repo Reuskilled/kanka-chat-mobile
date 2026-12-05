@@ -5,6 +5,12 @@ import { getItem, setItem } from './storage';
 export type Yenilik = { id: number; tarih: string; baslik: string; maddeler: string[] };
 
 export const YENILIKLER: Yenilik[] = [
+  { id: 8, tarih: '5 Aralık 2026', baslik: 'Etkinlik gizliliği', maddeler: [
+    'Sen → Etkinlik: oynadığın oyun ve dinlediğin şarkı kime görünsün, sen seç',
+    'Sadece arkadaşlarım seçeneği',
+    'Oyun ayrıntılarını, süreyi ya da müziği ayrı ayrı gizle',
+    'Gizli oyunlar: seçtiğin oyunları oynarken hiçbir şey görünmez',
+  ] },
   { id: 7, tarih: '5 Aralık 2026', baslik: 'Masaüstündeki gibi', maddeler: [
     'Oda adlarında renk, yazı tipi, renk geçişi ve oda simgesi artık telefonda da görünür',
     'Sunucu etiketleri masaüstündeki gibi: piksel simgeler, neon ve çift renk stilleri, parıltı efektleri',
