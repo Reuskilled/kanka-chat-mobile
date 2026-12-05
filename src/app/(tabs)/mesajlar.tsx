@@ -70,11 +70,13 @@ export default function Mesajlar() {
   const lastMsg = useKanka(s => s.lastMsg);
   const me = useKanka(s => s.me);
   const reqIn = useKanka(s => s.reqIn.length);
+  const istek = useMemo(() => dms.filter(d => d.req), [dms]);
   const [q, setQ] = useState('');
 
   const list = useMemo(() => {
     const qq = q.trim().toLocaleLowerCase('tr');
-    return [...dms]
+    return dms
+      .filter(d => !d.req)
       .filter(d => !qq || (d.with || d.name || '').toLocaleLowerCase('tr').includes(qq) || (users[d.with || '']?.displayName || '').toLocaleLowerCase('tr').includes(qq))
       .sort((a, b) => Math.max(lastMsg[b.id] || 0, b.last || 0) - Math.max(lastMsg[a.id] || 0, a.last || 0));
   }, [dms, q, lastMsg, users]);
@@ -111,6 +113,19 @@ export default function Mesajlar() {
         data={list}
         keyExtractor={d => d.id}
         renderItem={({ item }) => <DmRow d={item} />}
+        ListHeaderComponent={!q.trim() ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={istek.length ? `Mesaj istekleri, ${istek.length} istek` : 'Mesaj istekleri'} onPress={() => router.push('/istekler' as any)}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: pressed ? C.hover : 'transparent' })}>
+            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: istek.length ? C.accent : C.field, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="mail" size={21} color={istek.length ? C.onAccent : C.muted} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T style={{ fontFamily: istek.length ? F.black : F.heavy, fontSize: 15.5 }}>Mesaj istekleri</T>
+              <T numberOfLines={1} style={{ fontSize: 13, color: C.muted }}>{istek.length ? istek.slice(0, 3).map(d => users[d.with || '']?.displayName || d.with).join(', ') + (istek.length > 3 ? '…' : '') : 'Arkadaşın olmayanlardan gelen mesajlar'}</T>
+            </View>
+            {istek.length > 0 && <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 12, fontFamily: F.black, color: C.onAccent }}>{istek.length}</T></View>}
+          </Pressable>
+        ) : undefined}
         contentContainerStyle={{ paddingTop: 4, paddingBottom: 16 }}
         ListEmptyComponent={<T style={{ color: C.muted, textAlign: 'center', padding: 32 }}>Henüz bir sohbetin yok.</T>}
       />

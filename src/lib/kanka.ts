@@ -23,6 +23,7 @@ export type State = {
   onMobile: Record<string, boolean>; // telefondan bağlı olanlar (durum noktası telefon şeklinde)
   servers: Server[];
   dms: Dm[];
+  privCfg: PrivCfg | null; // Gizlilik ve güvenlik ayarları (bulanık istek resimleri için de)
   voice: Record<string, string[]>;
   lastMsg: Record<string, number>;
   read: Record<string, number>; // okunduğu an (her cihazda aynı)
@@ -78,12 +79,13 @@ export type State = {
   acct: Acct; // giriş sesi, gizlilik tercihleri, sunucu etiketleri
   badgeInfo: Record<string, [string, string, string]>; // rozet: [simge, ad, açıklama] (sunucudaki BADGES)
 };
+export type PrivCfg = { dm: 'herkes' | 'ortak' | 'arkadas'; istek: boolean; bulanik: boolean; frHerkes: boolean; frArk: boolean; frOrtak: boolean; grup: 'herkes' | 'arkadas'; arama: 'herkes' | 'arkadas' };
 export type TagDef = { t: string; i?: string; c?: string; st?: string; fx?: string; ad: string; simge?: string | null; simgeImg?: string | null };
 export type Onb = { msg?: boolean; voice?: boolean; invite?: boolean; profile?: boolean; done?: boolean; dismissed?: boolean; rewarded?: boolean };
 export type Acct = { onb: Onb | null; entry: { s: string | null; id: string; name: string; emoji?: string } | null; wrapOff: boolean; matchOff: boolean; botDmOff?: boolean; tagDefs: Record<string, TagDef>; tagCan: string[] };
 
 let state: State = {
-  hesaplar: [], switching: null, badgeInfo: {}, phase: 'boot', connected: false, me: null, meUser: null, users: {}, presence: {}, onMobile: {}, servers: [], dms: [], voice: {},
+  hesaplar: [], switching: null, badgeInfo: {}, phase: 'boot', connected: false, me: null, meUser: null, users: {}, presence: {}, onMobile: {}, servers: [], dms: [], privCfg: null, voice: {},
   lastMsg: {}, read: {}, dmCnt: {}, banner: null, msgs: {}, more: {}, typing: {}, cur: null, ageGate: null, u15: null, needVeli: false, warns: [], welcomeFor: null, picksFor: null, friends: [], reqIn: [], reqOut: [], blocked: [], userSheet: null, dec: {}, ice: [], vflags: {}, myVoice: null, vPeers: [], vConnecting: false, muted: false, deaf: false, speaker: true, ptt: false, speaking: {}, ringing: null, outgoing: null, myCam: false, myScreen: false, camFront: true, vMedia: {}, vWatch: null, vVer: 0, vToast: null, vCount: null, vStage: null, minor: false, magaza: { play: false, apple: false }, e2eLocked: false, e2eBusy: false, notice: null, prefs: null, appForm: null, selServer: null, myEmail: null, toast: null, watch: {}, vLive: {}, acct: { onb: null, entry: null, wrapOff: false, matchOff: false, tagDefs: {}, tagCan: [] },
 };
 const INIT: State = { ...state };
@@ -172,6 +174,7 @@ function applyLogin(r: LoginResult) {
     badgeInfo: (r as any).badgeInfo || {}, vLive: (r as any).live || {}, acct: { onb: (r as any).onb || null, entry: (r as any).entrySound || null, wrapOff: !!(r as any).wrapOff, matchOff: !!(r as any).matchOff, botDmOff: !!(r as any).botDmOff, tagDefs: (r as any).tagDefs || {}, tagCan: (r as any).tagCan || [] },
   });
   aktFetch(r.users || []);
+  ask<{ cfg?: PrivCfg }>('privCfgGet', {}).then(x => x?.cfg && set({ privCfg: x.cfg })).catch(() => {});
   if (r.token) setItem(TOKEN, r.token);
   if (r.user?.name) (r.token ? Promise.resolve(r.token) : getItem(TOKEN)).then(tk => { if (tk) rememberAcct(r.user!.name, tk, r.user!.displayName); });
   if (state.switching) set({ switching: null });

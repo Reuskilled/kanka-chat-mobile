@@ -1,5 +1,5 @@
 // Mesajdaki resimler: kendi oranında (kırpmadan) gösterim ve uygulama içi tam ekran görüntüleyici
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Dimensions, Linking, Modal, Pressable, ScrollView, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,15 +10,19 @@ import { T } from './ui';
 // Yüklenen resimlerin oranı: tekrar çizimde yer zıplamasın
 const ratios = new Map<string, number>();
 const MAX_W = 260, MAX_H = 340, MIN_SIDE = 90;
+// Mesaj isteği sohbetinde resimler bulanık gelir; dokununca açılır
+export const Bulanik = createContext(false);
 
 export function MsgImage({ uri, label, onPress }: { uri: string; label?: string; onPress: () => void }) {
   const [r, setR] = useState(() => ratios.get(uri) || 0);
+  const bulanik = useContext(Bulanik), [ac, setAc] = useState(false), gizli = bulanik && !ac;
   let w = MAX_W, h = 180;
   if (r) { h = w / r; if (h > MAX_H) { h = MAX_H; w = h * r; } w = Math.max(MIN_SIDE, w); h = Math.max(MIN_SIDE, h); }
   return (
-    <Pressable accessibilityRole="imagebutton" accessibilityLabel={label ? `${label}, görseli aç` : 'Görseli aç'} onPress={onPress} style={{ marginTop: 6, alignSelf: 'flex-start' }}>
-      <Image source={{ uri }} style={{ width: w, height: h, borderRadius: 14, backgroundColor: C.card }} contentFit={r ? 'cover' : 'contain'} transition={150}
+    <Pressable accessibilityRole="imagebutton" accessibilityLabel={gizli ? 'Bulanık görsel, göstermek için dokun' : label ? `${label}, görseli aç` : 'Görseli aç'} onPress={gizli ? () => setAc(true) : onPress} style={{ marginTop: 6, alignSelf: 'flex-start' }}>
+      <Image source={{ uri }} style={{ width: w, height: h, borderRadius: 14, backgroundColor: C.card }} contentFit={r ? 'cover' : 'contain'} transition={150} blurRadius={gizli ? 40 : 0}
         onLoad={e => { const { width, height } = e.source; if (width && height) { const x = width / height; ratios.set(uri, x); if (Math.abs(x - r) > 0.01) setR(x); } }} />
+      {gizli && <View pointerEvents="none" style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' }}><View style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.55)' }}><T style={{ fontSize: 12.5, color: '#fff' }}>Göstermek için dokun</T></View></View>}
     </Pressable>
   );
 }

@@ -14,7 +14,7 @@ export const unstable_settings = { initialRouteName: 'index' };
 
 export default function TabsLayout() {
   const me = useKanka(s => s.me);
-  const dmNew = useKanka(s => s.dms.filter(d => isUnread(s, d.id)).length);
+  const dmNew = useKanka(s => s.dms.filter(d => !d.req && isUnread(s, d.id)).length);
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1 }}>

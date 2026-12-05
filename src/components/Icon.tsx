@@ -6,6 +6,7 @@ import { C } from '@/lib/theme';
 const P: Record<string, (c: string) => React.ReactNode> = {
   home: () => <Path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />,
   chat: () => <Path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z" />,
+  mail: () => (<><Rect x={3} y={5} width={18} height={14} rx={3} /><Path d="m4 7 8 6 8-6" /></>),
   bell: () => <Path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0" />,
   search: () => (<><Circle cx={11} cy={11} r={7} /><Path d="m20 20-3.5-3.5" /></>),
   back: () => <Path d="m15 18-6-6 6-6" />,

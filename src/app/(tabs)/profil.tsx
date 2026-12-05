@@ -117,6 +117,8 @@ export default function Profil() {
         <Sep />
         <Row icon="tag" label="Sunucu etiketi" value={tagNow ? tagNow.t : undefined} onPress={() => router.push('/etiket' as any)} />
         <Sep />
+        <Row icon="lock" label="Gizlilik ve güvenlik" value="Mesaj, arkadaşlık, arama" onPress={() => router.push('/gizlilik' as any)} />
+        <Sep />
         <Row icon="game" label="Etkinlik" value="Oyun ve müzik gizliliği" onPress={() => router.push('/etkinlik' as any)} />
         <Sep />
         <Row icon="speaker" label="Giriş sesi" value={entry ? `${entry.emoji || ''} ${entry.name}`.trim() : 'Yok'} onPress={() => setEnOpen(true)} />

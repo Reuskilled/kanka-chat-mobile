@@ -14,6 +14,8 @@ import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
 import { Message } from '@/components/Message';
 import { Composer } from '@/components/Composer';
+import { IstekKart, IstekNotu } from '@/components/IstekKart';
+import { Bulanik } from '@/components/ImageViewer';
 import { WatchPanel } from '@/components/WatchPanel';
 import { startCall } from '@/lib/voice';
 import { can, isMod } from '@/lib/admin';
@@ -65,6 +67,9 @@ export default function Kanal() {
   const needUnlock = isDm && e2eLocked && msgs.some(m => !!m.enc);
   // Botların / komutları: sunucuda sunucudaki botlarınki, bot DM'inde o botunki
   const otherIsBot = !!other && !!users[other]?.bot;
+  const dmBilgi = useKanka(s => (id.startsWith('dm:') ? s.dms.find(d => d.id === id) : undefined));
+  const istek = !!dmBilgi?.req, bekliyor = !!dmBilgi?.bekliyor; // mesaj isteği: bana gelen / benim gönderdiğim
+  const bulanik = useKanka(s => istek && s.privCfg?.bulanik !== false);
   useEffect(() => { if (otherIsBot) dmAppCmds(other).then(setDmCmds); }, [other, otherIsBot]);
   const cmds = isDm ? (otherIsBot ? dmCmds : []) : f?.server.appCmds || [];
 
@@ -236,6 +241,7 @@ export default function Kanal() {
       {isDm && <WatchPanel chId={id} />}
 
       <View style={{ flex: 1 }}>
+      <Bulanik.Provider value={bulanik}>
       <FlatList
         ref={listRef}
         inverted
@@ -261,6 +267,7 @@ export default function Kanal() {
           </View>
         ) : undefined}
       />
+      </Bulanik.Provider>
       {uzak && (
         <Pressable accessibilityRole="button" accessibilityLabel={yeniSayi ? `${yeniSayi} yeni mesaj, en alta in` : 'En son mesajlara in'} onPress={enAlta} hitSlop={8}
           style={({ pressed }) => ({ position: 'absolute', right: 14, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, minWidth: 44, paddingHorizontal: yeniSayi ? 14 : 0, justifyContent: 'center', borderRadius: 22, backgroundColor: yeniSayi ? C.accent : C.card, borderWidth: yeniSayi ? 0 : 1, borderColor: C.line, opacity: pressed ? 0.8 : 1, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6 })}>
@@ -315,6 +322,8 @@ export default function Kanal() {
           <IconButton label="Yanıtı iptal et" size={30} onPress={() => setReply(null)}><T style={{ color: C.muted, fontFamily: F.black }}>✕</T></IconButton>
         </View>
       )}
+      {bekliyor && <IstekNotu other={other} />}
+      {istek ? <IstekKart chId={id} other={other} bottom={Math.max(insets.bottom, 10) + 4} /> : (
       <Composer server={f?.server || null} onGif={() => setPanel('gif')} initial={shared} placeholder={isDm ? `${title} kişisine yaz` : `#${title} kanalına yaz`} onSend={onSend} onVoice={onVoice} onTyping={typing} bottom={Math.max(insets.bottom, 10) + 4} secure={secure} cmds={cmds} onCmd={setCmd} extras={secure ? watchX : [
         { t: 'GIF', ic: '🎞️', on: () => setPanel('gif') },
         { t: 'Anket', ic: '📊', on: () => setPanel('anket') },
@@ -325,6 +334,7 @@ export default function Kanal() {
         ...watchX,
         { t: 'Zamanla', ic: '⏰', takesText: true, on: (t: string) => { setSchedText(t); setPanel('zaman'); } },
       ]} />
+      )}
       <CmdSheet cmd={cmd} chId={id} onClose={() => setCmd(null)} />
       {f && <MembersPanel s={f.server} open={panel === 'uyeler'} onClose={() => setPanel(null)} />}
       {f?.channel.news && <FollowSheet s={f.server} c={f.channel} open={panel === 'takip'} onClose={() => setPanel(null)} />}
