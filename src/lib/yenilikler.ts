@@ -5,6 +5,12 @@ import { getItem, setItem } from './storage';
 export type Yenilik = { id: number; tarih: string; baslik: string; maddeler: string[] };
 
 export const YENILIKLER: Yenilik[] = [
+  { id: 11, tarih: '6 Aralık 2026', baslik: 'Karşılama satırı ve Birlikte dinliyor', maddeler: [
+    'Sunucuya biri katılınca sohbete kısa bir karşılama satırı düşer, "👋 Selam ver" ile karşılayabilirsin',
+    'Sunucu sahipleri: Sunucu ayarları › Genel › Sistem mesajları',
+    'Seste birlikte dinlediğin şarkı durumunda görünür; Sen › Etkinlik › Birlikte dinle ile kapatılır',
+    'Seste susturulan yetkili, mikrofona basınca kendi susturmasını kaldırabilir',
+  ] },
   { id: 10, tarih: '6 Aralık 2026', baslik: 'Yayını yan çevirerek izle', maddeler: [
     'Yayına ya da kameraya dokunup büyüt, telefonu yan çevir: görüntü tüm ekranı kaplar',
     'Otomatik döndürme kapalıysa üstteki "Yan çevir" düğmesi ekranı yatay yapar',
