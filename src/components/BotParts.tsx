@@ -40,11 +40,11 @@ export function EmbedCard({ e, chId }: { e: Embed; chId?: string }) {
         {th && <Image source={{ uri: th }} style={{ width: 64, height: 64, borderRadius: 8 }} contentFit="cover" />}
       </View>
       {!!e.alanlar?.length && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 8, columnGap: 12 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 8, columnGap: 8 }}>
           {e.alanlar.map((f, i) => (
-            <View key={i} style={{ width: f.satir ? '45%' : '100%', gap: 1 }}>
-              {!!f.ad && <T style={{ fontSize: 12.5, fontFamily: F.black, color: C.ink }}>{f.ad}</T>}
-              {!!f.deger && <RichText text={f.deger} me={me} chId={chId} size={13.5} />}
+            <View key={i} style={f.satir ? { width: '47%', gap: 2, paddingVertical: 7, paddingHorizontal: 10, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.05)' } : { width: '100%', gap: 1 }}>
+              {!!f.ad && <T style={f.satir ? { fontSize: 10.5, letterSpacing: 0.4, textTransform: 'uppercase', fontFamily: F.black, color: C.muted } : { fontSize: 12.5, fontFamily: F.black, color: C.ink }}>{f.ad}</T>}
+              {!!f.deger && (f.satir ? <T style={{ fontSize: 15, fontFamily: F.black, color: C.ink }}>{f.deger}</T> : <RichText text={f.deger} me={me} chId={chId} size={13.5} />)}
             </View>
           ))}
         </View>
