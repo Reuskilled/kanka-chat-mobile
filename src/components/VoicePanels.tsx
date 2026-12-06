@@ -87,7 +87,7 @@ export function StageBar({ ch }: { ch: string }) {
 // Bir kişinin kutusuna basılı tutunca (yetkiliysen): sustur, sesten çıkar, başka odaya taşı, sahneden indir
 export function VoiceModSheet({ ch, name, onClose }: { ch: string; name: string | null; onClose: () => void }) {
   const me = useKanka(s => s.me), stg = useKanka(s => s.vStage), flags0 = useKanka(s => s.vflags[ch]);
-  const flags = (flags0 || {}) as Record<string, { m?: boolean }>;
+  const flags = (flags0 || {}) as Record<string, { m?: boolean; sm?: boolean }>;
   const [move, setMove] = useState(false);
   const f = ch.startsWith('call:') ? null : findChannel(ch);
   if (!f || !name) return null;
@@ -98,7 +98,7 @@ export function VoiceModSheet({ ch, name, onClose }: { ch: string; name: string 
     <Sheet open onClose={() => { setMove(false); onClose(); }} title={displayName(name)}>
       {!move ? (
         <View style={{ borderRadius: 14, backgroundColor: C.card, overflow: 'hidden' }}>
-          {canMute && <Row icon={flags[name]?.m ? 'mic' : 'micOff'} title={flags[name]?.m ? 'Susturmayı kaldır' : 'Seste sustur'} onPress={() => run(voiceMod(s.id, name, flags[name]?.m ? 'unmute' : 'mute'))} />}
+          {canMute && <Row icon={flags[name]?.sm ? 'mic' : 'micOff'} title={flags[name]?.sm ? 'Seste susturmasını kaldır' : 'Seste herkes için sustur'} onPress={() => run(voiceMod(s.id, name, flags[name]?.sm ? 'unmute' : 'mute'))} />}
           {canMove && rooms.length > 0 && <Row icon="speaker" title="Başka odaya taşı" onPress={() => setMove(true)} />}
           {!!stg && mod && stg.speakers.includes(name) && <Row icon="down" title="Sahneden indir" onPress={() => run(stageSpeaker(name, false))} />}
           {!!stg && mod && !stg.speakers.includes(name) && <Row icon="up" title="Sahneye al" onPress={() => run(stageSpeaker(name, true))} />}

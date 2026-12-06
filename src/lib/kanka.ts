@@ -45,11 +45,12 @@ export type State = {
   userSheet: string | null; // dokunulan kullanıcının kartı
   dec: Record<string, Dec>; // şifreli mesajların bu cihazda açılmış hâli
   ice: any[];
-  vflags: Record<string, Record<string, { m?: boolean; d?: boolean }>>;
+  vflags: Record<string, Record<string, { m?: boolean; d?: boolean; sm?: boolean }>>;
   myVoice: string | null;
   vPeers: string[]; // odadaki diğer kişiler (aramalar dahil)
   vConnecting: boolean;
   muted: boolean;
+  srvMuted?: { by: string | null } | null; // yetkili seni seste herkes için susturdu
   deaf: boolean;
   speaker: boolean;
   ptt: boolean; // bas-konuş: sadece düğmeye basılıyken mikrofon açık
