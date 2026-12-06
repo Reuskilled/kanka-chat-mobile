@@ -128,6 +128,7 @@ export type Dm = { id: string; req?: boolean; bekliyor?: boolean; with?: string;
 
 export type Msg = {
   id: string;
+  sj?: { n?: string; t?: string; app?: boolean; list?: string[]; more?: number }; // sunucu sistem satırı (katıldı / uygulama eklendi)
   author: string;
   color?: string;
   time: number;

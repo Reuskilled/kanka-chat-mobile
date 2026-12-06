@@ -1,9 +1,9 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { ActivityIndicator, Alert, Animated, PanResponder, Platform, Pressable, Vibration, View, Linking } from 'react-native';
 import { C, F } from '@/lib/theme';
 import { abs } from '@/lib/config';
-import { useKanka, react, openUser, displayName } from '@/lib/kanka';
+import { useKanka, react, openUser, displayName, send } from '@/lib/kanka';
 import { RoleIcon } from './RoleIcon';
 import { clock } from '@/lib/time';
 import { encFileOk, isImg, useEncFile, openEncFile, type EncFile } from '@/lib/encfile';
@@ -149,7 +149,30 @@ function ArenaCard({ a }: { a: { id: string; ad: string; emoji: string; max: num
 }
 
 // Sistem / günlük soru gibi kişiye ait olmayan satırlar
-function SysRow({ m }: { m: Msg }) {
+// Sunucu sistem satırı: "→ Mert geldi, herkes bir selam çaksın!" + 👋 Selam ver
+const selamVerildi = new Set<string>();
+function SysJoin({ m, chId }: { m: Msg; chId?: string }) {
+  const j = m.sj!; const me = useKanka(s => s.me);
+  const wave = useKanka(s => { const f = chId ? s.servers.find(sv => sv.channels.some(c => c.id === chId)) : null; return !!f && (f as any).sys?.wave !== false; });
+  const [, tick] = useState(0);
+  const Ad = ({ n }: { n: string }) => <T onPress={() => openUser(n)} style={{ fontFamily: F.black, color: C.ink, fontSize: 14 }}>{displayName(n)}</T>;
+  const saat = new Date(m.time).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  let body: React.ReactNode;
+  if (j.list) body = <>{j.list.map((n, i) => <React.Fragment key={n}>{i ? ', ' : ''}<Ad n={n} /></React.Fragment>)}{j.more ? ` ve ${j.more} kişi daha` : ''} geldi.</>;
+  else if (j.app) body = <><Ad n={j.n || ''} /> uygulaması sunucuya eklendi.</>;
+  else { const [a, b] = String(j.t || '{ad} geldi.').split('{ad}'); body = <>{a}<Ad n={j.n || ''} />{b ?? ''}</>; }
+  const can = wave && !!j.n && !j.app && j.n !== me && Date.now() - m.time < 3 * 864e5 && !selamVerildi.has(m.id);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5, paddingHorizontal: 16 }}>
+      <Icon name="arrowRight" size={17} color="#3fcf8e" />
+      <T style={{ flex: 1, fontSize: 14, color: C.muted, lineHeight: 20 }}>{body} <T style={{ fontSize: 11.5, color: C.muted }}>{saat}</T></T>
+      {can && <Pressable accessibilityRole="button" accessibilityLabel={`${displayName(j.n!)} kişisine selam ver`} onPress={() => { selamVerildi.add(m.id); tick(x => x + 1); send(`@${j.n} 👋 hoş geldin!`); }}
+        style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 9, backgroundColor: C.card, borderWidth: 1, borderColor: C.line }}><T style={{ fontSize: 12.5, fontFamily: F.black }}>👋 Selam ver</T></Pressable>}
+    </View>
+  );
+}
+function SysRow({ m, chId }: { m: Msg; chId?: string }) {
+  if (m.kind === 'system' && m.sj) return <SysJoin m={m} chId={chId} />;
   const text = m.kind === 'daily' ? `Günün sorusu: ${m.text}` : m.kind === 'call' ? 'Sesli arama' : m.text || '';
   if (!text) return null;
   return (
@@ -208,8 +231,8 @@ const MessageBody = memo(function MessageBody({ m, head, onLong, chId, onThread 
   const blocked = useKanka(s => !!m.author && s.blocked.includes(m.author));
   const [showB, setShowB] = useState(false);
   const repText = m.replyTo?.enc ? (repDec && 'inner' in repDec ? String(repDec.inner.t || 'Dosya') : 'Şifreli mesaj') : m.replyTo?.text;
-  if (!m.author && m.kind !== 'bot') return <SysRow m={m} />;
-  if (m.kind === 'system' || m.kind === 'daily' || m.kind === 'call') return <SysRow m={m} />;
+  if (!m.author && m.kind !== 'bot') return <SysRow m={m} chId={chId} />;
+  if (m.kind === 'system' || m.kind === 'daily' || m.kind === 'call') return <SysRow m={m} chId={chId} />;
   const author = m.author || 'Kanka Bot';
   const name = u?.displayName || author;
   const person = !!m.author && m.kind !== 'bot'; // kendi profilin de açılır; geliştirici botlarının da (bot bilgisi)

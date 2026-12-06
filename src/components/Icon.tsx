@@ -11,6 +11,7 @@ const P: Record<string, (c: string) => React.ReactNode> = {
   search: () => (<><Circle cx={11} cy={11} r={7} /><Path d="m20 20-3.5-3.5" /></>),
   back: () => <Path d="m15 18-6-6 6-6" />,
   chevron: () => <Path d="m9 6 6 6-6 6" />,
+  arrowRight: () => <Path d="M5 12h14M13 6l6 6-6 6" />,
   down: () => <Path d="m6 9 6 6 6-6" />,
   up: () => <Path d="m6 15 6-6 6 6" />,
   close: () => <Path d="M6 6l12 12M18 6 6 18" />,
