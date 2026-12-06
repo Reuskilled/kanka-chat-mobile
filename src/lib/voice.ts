@@ -12,6 +12,7 @@ import { playNote } from './instrEngine';
 import { abs } from './config';
 import { ask, fire, getState, type State, onSocket, setVoice, socketId, findChannel, displayName, dmPeers, afterAuth } from './kanka';
 import { router } from 'expo-router';
+import { can as canSrv } from './admin';
 import { iosYayin, onYayinBitti, yayinBaslat, yayinDurdur, yayinVar } from './yayin';
 import { RTCPeerConnection, mediaDevices, MediaStream, audioStart, audioStop, setSpeaker, bgStart, bgStop, bgUpdate, setBgActionHandler, webPlay, webStop } from './rtc';
 
@@ -211,7 +212,7 @@ export async function joinVoice(ch: string): Promise<{ error?: string }> {
       setVoice({ speaking: {}, vPeers: [], vMedia: {}, vWatch: null, myCam: false, myScreen: false, vStage: null });
     }
     await audioStart(st().speaker); // kayıt modu yukarıda açıldı; ses yönü (hoparlör/ahize) en son InCallManager'da kalsın
-    setVoice({ myVoice: ch, speaking: {}, vStage: r.stage || null, ...(r.srvMuted || st().ptt ? { muted: true } : {}) });
+    setVoice({ myVoice: ch, speaking: {}, vStage: r.stage || null, srvMuted: r.srvMuted ? { by: st().srvMuted?.by || null } : null, ...(r.srvMuted || st().ptt ? { muted: true } : {}) });
     vSid = socketId();
     applyMute();
     const vm: State['vMedia'] = {};
@@ -235,7 +236,7 @@ export async function leaveVoice(notify = true) {
   localStream?.getTracks().forEach((t: any) => t.stop()); localStream = null;
   if (notify && ch) fire('voiceLeave');
   audioStop(); bgStop(); setRecording(false);
-  setVoice({ myVoice: null, speaking: {}, outgoing: null, vPeers: [], vMedia: {}, vWatch: null, myCam: false, myScreen: false, vStage: null });
+  setVoice({ myVoice: null, speaking: {}, outgoing: null, vPeers: [], vMedia: {}, vWatch: null, myCam: false, myScreen: false, vStage: null, srvMuted: null });
 }
 
 // Sahnede konuşmacı değilsen mikrofonun kapalı kalır (dinleyici)
@@ -257,7 +258,12 @@ export function pttHold(down: boolean) {
   setVoice({ muted: !down, ...(down ? { deaf: false } : {}) }); applyMute();
   if (Platform.OS !== 'web') Vibration.vibrate(down ? 15 : 8);
 }
-export function toggleMute() { if (isListener()) { setVoice({ vToast: 'Sahnede dinleyicisin. Konuşmak için söz iste.' }); return; } const m = !st().muted; setVoice({ muted: m, ...(m ? {} : { deaf: false }) }); applyMute(); playSound(m ? 'mute' : 'unmute'); const ch = st().myVoice; if (ch?.startsWith('call:')) muteCallKit(ch.slice(5), m); }
+export function toggleMute() {
+  const sm = st().srvMuted, f = sm && st().myVoice ? findChannel(st().myVoice!) : null;
+  if (sm) { // Discord'daki gibi: seste susturma yetkisi olan kendi susturmasını kaldırabilir
+    if (f && canSrv(f.server, 'voiceMute')) { voiceMod(f.server.id, st().me!, 'unmute').then(e => { if (e) setVoice({ vToast: e }); else { setVoice({ muted: false, srvMuted: null }); applyMute(); } }); return; }
+    setVoice({ vToast: `${sm.by ? displayName(sm.by) + ' seni' : 'Bir yetkili seni'} seste herkes için susturdu. Sadece yetkililer kaldırabilir.` }); return; }
+  if (isListener()) { setVoice({ vToast: 'Sahnede dinleyicisin. Konuşmak için söz iste.' }); return; } const m = !st().muted; setVoice({ muted: m, ...(m ? {} : { deaf: false }) }); applyMute(); playSound(m ? 'mute' : 'unmute'); const ch = st().myVoice; if (ch?.startsWith('call:')) muteCallKit(ch.slice(5), m); }
 export function toggleDeaf() { const d = !st().deaf; setVoice({ deaf: d }); applyMute(); playSound(d ? 'deafen' : 'undeafen'); }
 export function toggleSpeaker() { const s = !st().speaker; setVoice({ speaker: s }); setSpeaker(s); }
 
@@ -388,7 +394,7 @@ export function wireVoice() {
   onSocket('instr', (d: { i: string; n: number; v: number }) => { if (st().myVoice && !st().deaf && d?.i) playNote(d.i, d.n, d.v); });
   onSocket('vCount', (d: { n: number; label: string; by: string; at: number }) => { if (st().myVoice && d?.n) setVoice({ vCount: d }); });
   onSocket('voiceMoveTo', ({ ch }: { ch: string }) => { joinVoice(ch); });
-  onSocket('srvMute', ({ on }: { on: boolean }) => { if (on) { setVoice({ muted: true }); applyMute(); } });
+  onSocket('srvMute', ({ on, by }: { on: boolean; by?: string }) => { if (on) { setVoice({ muted: true, srvMuted: { by: by || st().srvMuted?.by || null } }); applyMute(); } else setVoice({ srvMuted: null, vToast: 'Seste susturman kaldırıldı' }); });
   onSocket('ring', (r: NonNullable<ReturnType<typeof st>['ringing']>) => {
     if (st().myVoice === r.callId) return;
     if (callKitOn() && AppState.currentState !== 'active') return; // iPhone arka planda: telefonun kendi arama ekranı çalıyor
