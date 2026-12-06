@@ -21,6 +21,7 @@ export const PERMS: [string, string, string][] = [
   ['voiceMute', 'Seste sustur', 'Sesli odadaki birinin mikrofonunu kapatır, o açamaz'],
   ['voiceMove', 'Seste taşı ve çıkar', 'Sesli odadakileri başka odaya taşır ya da bağlantısını keser'],
   ['manageSounds', 'Ses panelini yönet', 'Ses paneline ses ekler, herkesin eklediği sesleri düzenler ve siler'],
+  ['manageMusic', 'Müziği yönet', 'Birlikte dinlede oylamasız atlar, durdurur, başkalarının şarkısını sıradan çıkarır (DJ)'],
 ];
 
 export const isOwner = (s?: Server | null) => !!s && s.owner === getState().me;
