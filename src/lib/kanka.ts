@@ -224,8 +224,12 @@ function onEvents(s: Socket) {
       return { msgs: { ...st.msgs, [channelId]: list.map(m => (m.id === msg.id ? msg : m)) } };
     });
   });
+  // Toplu silmede (/temizle) yüzlerce "remove" art arda gelir: topla, listeyi bir kez güncelle (her birinde çizmek titretiyordu)
+  let rmBekle: Map<string, Set<string>> | null = null;
   s.on('remove', ({ channelId, msgId }: { channelId: string; msgId: string }) => {
-    set(st => { const list = st.msgs[channelId]; return list ? { msgs: { ...st.msgs, [channelId]: list.filter(m => m.id !== msgId) } } : {}; });
+    if (!rmBekle) { rmBekle = new Map(); setTimeout(() => { const b = rmBekle!; rmBekle = null;
+      set(st => { const msgs = { ...st.msgs }; let ch = false; for (const [c, ids] of b) { const list = msgs[c]; if (list) { msgs[c] = list.filter(m => !ids.has(m.id)); ch = true; } } return ch ? { msgs } : {}; }); }, 60); }
+    if (!rmBekle.has(channelId)) rmBekle.set(channelId, new Set()); rmBekle.get(channelId)!.add(msgId);
   });
   s.on('typing', ({ channelId, name }: { channelId: string; name: string }) => {
     set(st => ({ typing: { ...st.typing, [channelId]: { ...(st.typing[channelId] || {}), [name]: Date.now() } } }));
