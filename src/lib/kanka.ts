@@ -80,7 +80,7 @@ export type State = {
   acct: Acct; // giriş sesi, gizlilik tercihleri, sunucu etiketleri
   badgeInfo: Record<string, [string, string, string]>; // rozet: [simge, ad, açıklama] (sunucudaki BADGES)
 };
-export type PrivCfg = { dm: 'herkes' | 'ortak' | 'arkadas'; istek: boolean; bulanik: boolean; frHerkes: boolean; frArk: boolean; frOrtak: boolean; grup: 'herkes' | 'arkadas'; arama: 'herkes' | 'arkadas' };
+export type PrivCfg = { dm: 'herkes' | 'ortak' | 'arkadas'; istek: boolean; bulanik: boolean; frHerkes: boolean; frArk: boolean; frOrtak: boolean; grup: 'herkes' | 'arkadas'; arama: 'herkes' | 'arkadas'; youtube?: boolean };
 export type TagDef = { t: string; i?: string; c?: string; st?: string; fx?: string; ad: string; simge?: string | null; simgeImg?: string | null };
 export type Onb = { msg?: boolean; voice?: boolean; invite?: boolean; profile?: boolean; done?: boolean; dismissed?: boolean; rewarded?: boolean };
 export type Acct = { onb: Onb | null; entry: { s: string | null; id: string; name: string; emoji?: string } | null; wrapOff: boolean; matchOff: boolean; botDmOff?: boolean; tagDefs: Record<string, TagDef>; tagCan: string[] };
