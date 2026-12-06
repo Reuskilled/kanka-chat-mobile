@@ -196,7 +196,8 @@
             ]
           }
         ]
-      }
+      },
+      "requireFullScreen": true
     },
     "web": {
       "bundler": "metro",
@@ -303,7 +304,14 @@
       "./plugins/with-screen-share.js",
       "expo-iap",
       "./plugins/with-ios-signing.js",
-      "./plugins/with-ios-broadcast.js"
+      "./plugins/with-ios-broadcast.js",
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT_UP"
+        }
+      ],
+      "./plugins/with-yatay-izin.js"
     ],
     "experiments": {
       "typedRoutes": true
