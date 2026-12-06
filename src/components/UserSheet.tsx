@@ -173,12 +173,12 @@ export function Etkinlik({ a, baslik = true }: { a: NonNullable<import('@/lib/ty
       )}
       {!!m?.title && (
         <Pressable accessibilityRole={m.url ? 'link' : undefined} accessibilityLabel={`Dinliyor: ${m.title}${m.artist ? ', ' + m.artist : ''}`} disabled={!m.url} onPress={() => m.url && Linking.openURL(m.url)}
-          style={{ padding: 12, borderRadius: 14, backgroundColor: 'rgba(30,215,96,0.08)', borderWidth: 1, borderColor: 'rgba(30,215,96,0.22)', gap: 10 }}>
+          style={{ padding: 12, borderRadius: 14, backgroundColor: m.src === 'kanka' ? 'rgba(255,78,69,0.08)' : 'rgba(30,215,96,0.08)', borderWidth: 1, borderColor: m.src === 'kanka' ? 'rgba(255,78,69,0.22)' : 'rgba(30,215,96,0.22)', gap: 10 }}>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
             {m.art ? <Image source={{ uri: m.art }} style={{ width: 56, height: 56, borderRadius: 10 }} contentFit="cover" />
               : <View style={{ width: 56, height: 56, borderRadius: 10, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' }}><Icon name="headphones" size={24} color="#1ed760" /></View>}
             <View style={{ flex: 1, minWidth: 0 }}>
-              <T style={{ fontSize: 12, color: '#1ed760', fontFamily: F.heavy }}>Dinliyor</T>
+              <T style={{ fontSize: 12, color: m.src === 'kanka' ? '#ff4e45' : '#1ed760', fontFamily: F.heavy }}>{m.src === 'kanka' ? 'Birlikte dinliyor' : 'Dinliyor'}</T>
               <T numberOfLines={1} style={{ fontFamily: F.black, fontSize: 15.5 }}>{m.title}</T>
               {!!m.artist && <T numberOfLines={1} style={{ fontSize: 13, color: C.ink2 }}>{m.artist}</T>}
               {!!m.album && <T numberOfLines={1} style={{ fontSize: 12, color: C.muted }}>{m.album}</T>}

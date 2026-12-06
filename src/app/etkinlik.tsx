@@ -9,7 +9,7 @@ import { T, Button, Field } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { Etkinlik } from '@/components/UserSheet';
 
-type Cfg = { on: boolean; game: boolean; music: boolean; detail: boolean; time: boolean; kim: 'herkes' | 'arkadas'; gizli: string[] };
+type Cfg = { on: boolean; game: boolean; music: boolean; dinle?: boolean; detail: boolean; time: boolean; kim: 'herkes' | 'arkadas'; gizli: string[] };
 type Out = { cfg: Cfg; son: string[]; error?: string };
 const low = (x: string) => x.toLocaleLowerCase('tr');
 
@@ -52,7 +52,8 @@ export default function EtkinlikAyar() {
           <ToggleRow title="Oynadığım oyun" sub="Kapalıyken sadece müzik görünür" value={c.game} disabled={busy} onChange={v => set({ game: v })} />
           <ToggleRow title="Oyun ayrıntıları" sub="Şampiyon, mod, harita, derece, skor, KDA" value={c.detail} disabled={busy || !c.game} onChange={v => set({ detail: v })} />
           <ToggleRow title="Süre" sub="Ne kadar süredir oynadığın, şarkının ilerlemesi" value={c.time} disabled={busy} onChange={v => set({ time: v })} />
-          <ToggleRow title="Dinlediğim şarkı" sub="Spotify ve diğer müzik uygulamaları" value={c.music} disabled={busy} onChange={v => set({ music: v })} last />
+          <ToggleRow title="Dinlediğim şarkı" sub="Spotify ve diğer müzik uygulamaları" value={c.music} disabled={busy} onChange={v => set({ music: v })} />
+          <ToggleRow title="Birlikte dinle" sub="Seste ortak sıradan dinlediğin şarkı görünür (oda adı yazmaz)" value={c.dinle !== false} disabled={busy || !c.music} onChange={v => set({ dinle: v })} last />
         </Section>
 
         <Section title="Gizli oyunlar" hint="Bu oyunları oynarken hiçbir şey görünmez, maç kartı da oluşmaz.">
