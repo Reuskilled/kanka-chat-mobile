@@ -59,6 +59,11 @@ export default function Genel() {
       <Section title="Sohbet">
         <ToggleRow title="Küfür filtresi" sub="Hakaret ve küfürler yıldızlanır" value={!!s.filter} disabled={busy === 'filter'} onChange={v => save('filter', { filter: v })} last />
       </Section>
+      <Section title="Sistem mesajları" hint="Gelen herkese odaya kısa, rastgele bir karşılama satırı düşer. Kimseyi etiketlemez. Oda seçimi bilgisayardan.">
+        <ToggleRow title="Katılınca karşılama satırı" value={!!(s as any).sys?.join} disabled={busy === 'sys'} onChange={async v => { setBusy('sys'); const e = await act('sysSave', { serverId: s.id, join: v }); setBusy(null); if (e) Alert.alert('Kaydedilemedi', e); }} />
+        <ToggleRow title="Uygulama eklenince haber ver" value={!!(s as any).sys?.apps} disabled={busy === 'sys'} onChange={async v => { setBusy('sys'); const e = await act('sysSave', { serverId: s.id, apps: v }); setBusy(null); if (e) Alert.alert('Kaydedilemedi', e); }} />
+        <ToggleRow title="👋 Selam ver düğmesi" value={(s as any).sys?.wave !== false} disabled={busy === 'sys'} onChange={async v => { setBusy('sys'); const e = await act('sysSave', { serverId: s.id, wave: v }); setBusy(null); if (e) Alert.alert('Kaydedilemedi', e); }} last />
+      </Section>
       <Section title="Yavaş mod (tüm sunucu)" hint="Herkes iki mesaj arasında bu kadar bekler. Odaya özel ayar Odalar'da.">
         <View style={{ padding: 12 }}><Chips value={s.slow || 0} options={SLOW} onChange={v => save('slow', { slow: v })} /></View>
       </Section>
