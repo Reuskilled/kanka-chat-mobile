@@ -26,8 +26,10 @@ export const PERM_ROWS: Record<string, [string, string]> = {
   video: ['Kamera aç', 'Sesli odada kamerasını açabilir.'],
   stream: ['Ekran paylaş', 'Ekranını yayınlayabilir.'],
   soundboard: ['Ses panelini kullan', 'Ses panelinden ses çalabilir.'],
+  muzik: ['Birlikte dinle: şarkı ekle', 'Ortak müzik sırasına şarkı ekleyebilir, /çal kullanabilir.'],
+  muzikYonet: ['Müziği yönet', 'Oylamasız atlar, durdurur, başkasının şarkısını çıkarır.'],
 };
-const SECS: [string, string[]][] = [['Genel', ['view', 'manage']], ['Yazı', ['send', 'history', 'attach', 'embed', 'react', 'mention', 'apps', 'thread']], ['Ses', ['connect', 'speak', 'video', 'stream', 'soundboard']]];
+const SECS: [string, string[]][] = [['Genel', ['view', 'manage']], ['Yazı', ['send', 'history', 'attach', 'embed', 'react', 'mention', 'apps', 'thread']], ['Ses', ['connect', 'speak', 'video', 'stream', 'soundboard', 'muzik', 'muzikYonet']]];
 export const secsFor = (type: string | null) => type === 'voice' || type === 'stage' ? [SECS[0], SECS[2], ['Oda sohbeti', ['send', 'attach', 'react']] as [string, string[]]] : type ? SECS.slice(0, 2) : SECS;
 
 const clone = (o: Ov): Ov => JSON.parse(JSON.stringify(o || {}));
