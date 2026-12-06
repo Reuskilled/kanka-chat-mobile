@@ -133,7 +133,7 @@ export async function toggleScreen(): Promise<{ error?: string }> {
   if (!st().myVoice) return {};
   if (videoKind === 'screen') { stopVideo(); return {}; }
   if (!(mediaDevices as any).getDisplayMedia) return { error: 'Bu cihaz ekran paylaşımını desteklemiyor.' };
-  if (iosYayin() && !yayinVar()) return { error: 'iPhone’da ekran paylaşımı yakında geliyor.' };
+  if (iosYayin() && !yayinVar()) return { error: 'Bu cihazda ekran paylaşımı kullanılamıyor.' };
   let s: any;
   try { s = await (mediaDevices as any).getDisplayMedia({ video: true, audio: false }); }
   catch { return { error: 'Ekran paylaşımı başlatılamadı.' }; }

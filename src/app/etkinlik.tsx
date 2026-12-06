@@ -18,6 +18,9 @@ export default function EtkinlikAyar() {
   const [r, setR] = useState<Out | null>(null), [ad, setAd] = useState(''), [busy, setBusy] = useState(false);
   const benAkt = useKanka(s => (s.me ? s.users[s.me]?.activities : null));
   useEffect(() => { if (ready) ask<Out>('actCfgGet', {}).then(x => x?.cfg && setR(x)); }, [ready]);
+  // Bağlantılar (Last.fm) sunucuda anahtar yokken "yakında" görünürdü: hazır değilse ya da kişi bağlamamışsa giriş hiç çıkmaz
+  const [bag, setBag] = useState(false);
+  useEffect(() => { if (ready) ask<{ hazir?: boolean; lastfm?: unknown }>('connGet', {}).then(x => setBag(!!x && (!!x.hazir || !!x.lastfm))); }, [ready]);
   const set = async (p: Partial<Cfg>) => {
     setBusy(true); const x = await ask<Out>('actCfgSet', p).catch(() => null); setBusy(false);
     if (!x || x.error) return Alert.alert('Olmadı', x?.error || 'Bağlantı yok, tekrar dene');
@@ -87,9 +90,9 @@ export default function EtkinlikAyar() {
         </Section>
       </>)}
 
-      <Section>
+      {bag && <Section>
         <Row icon="headphones" title="Bağlantılar" sub="Spotify" onPress={() => router.push('/baglantilar' as any)} last />
-      </Section>
+      </Section>}
     </Screen>
   );
 }

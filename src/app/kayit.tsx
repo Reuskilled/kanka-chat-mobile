@@ -79,10 +79,10 @@ export default function Kayit() {
           {!!beta?.on && (
             <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 28, borderRadius: 14, backgroundColor: C.accentSoft, marginTop: -4 }}>
               <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: beta.full ? C.danger : C.accent }} />
-              <T style={{ fontSize: 12.5, fontFamily: F.heavy, color: C.accent }}>Kapalı beta{beta.full ? ' · şu an dolu' : beta.left != null && beta.left < 1000 ? ` · ${beta.left} yer kaldı` : ''}</T>
+              <T style={{ fontSize: 12.5, fontFamily: F.heavy, color: C.accent }}>Davetle kayıt{beta.full ? ' · şu an yer yok' : beta.left != null && beta.left < 1000 ? ` · ${beta.left} yer kaldı` : ''}</T>
             </View>
           )}
-          {!!beta?.on && <T style={{ color: C.muted, fontSize: 13, marginTop: -4 }}>Kayıt için bir davet kodu ya da bir sunucunun davet linki gerekiyor.{beta.full ? ' Beta şu an dolu; bekleme listesine yazılabilirsin.' : ''}</T>}
+          {!!beta?.on && <T style={{ color: C.muted, fontSize: 13, marginTop: -4 }}>Kayıt için bir davet kodu ya da bir sunucunun davet linki gerekiyor.{beta.full ? ' Şu an yer yok; bekleme listesine yazılabilirsin.' : ''}</T>}
           {(wait.open || beta?.full) && (
             <View style={{ padding: 14, borderRadius: 14, backgroundColor: C.card, gap: 10 }}>
               <T style={{ fontFamily: F.black, fontSize: 16 }}>Bekleme listesi</T>

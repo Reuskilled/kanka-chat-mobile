@@ -61,12 +61,12 @@ export default function Gorunum() {
       </View>
       <Chips value={tab} onChange={setTab} options={tabs} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {tab === 'cerceve' && CERCEVELER.map(f => {
+        {tab === 'cerceve' && CERCEVELER.filter(f => f.lvl !== -2 || pisago).map(f => { // henüz çıkmamış ("yakında") öğeler gösterilmez: mağazalar yarım özelliği kabul etmiyor
           const open = f.id === 'none' || (f.lvl === -2 ? pisago : f.lvl === -1 ? !!u.kurucu : lvl >= f.lvl);
           const on = (u.frame || 'none') === f.id;
-          const note = on ? 'Kullanılıyor' : f.lvl === -2 ? (pisago ? '' : 'Yakında') : f.lvl === -1 ? 'Kurucu' : f.lvl > 0 && !open ? `Sv ${f.lvl}` : '';
+          const note = on ? 'Kullanılıyor' : f.lvl === -2 ? '' : f.lvl === -1 ? 'Kurucu' : f.lvl > 0 && !open ? `Sv ${f.lvl}` : '';
           return (
-            <Card key={f.id} title={f.ad} on={on} locked={!open} note={note} onPress={() => set({ frame: f.id }, open, f.lvl === -2 ? 'Bu çerçeve yakında Market\'e gelecek.' : f.lvl === -1 ? 'Kurucu rozeti olanlara özel.' : `Seviye ${f.lvl} olunca açılır. Şu an seviye ${lvl}.`)}>
+            <Card key={f.id} title={f.ad} on={on} locked={!open} note={note} onPress={() => set({ frame: f.id }, open, f.lvl === -1 ? 'Kurucu rozeti olanlara özel.' : `Seviye ${f.lvl} olunca açılır. Şu an seviye ${lvl}.`)}>
               <View style={{ width: 44, height: 44 }}><Avatar name={me} size={44} frame={false} /><CerceveKatmani id={f.id} size={44} /></View>
             </Card>
           );
@@ -82,10 +82,10 @@ export default function Gorunum() {
             </Card>
           );
         })}
-        {tab === 'afis' && AFISLER.map(b => {
+        {tab === 'afis' && AFISLER.filter(b => !b.soon || pisago).map(b => {
           const open = !b.soon || pisago, on = (u.nameBanner || 'none') === b.id;
           return (
-            <Card key={b.id} wide title={b.ad} on={on} locked={!open} note={on ? 'Kullanılıyor' : b.soon && !pisago ? 'Yakında' : ''} onPress={() => set({ nameBanner: b.id }, open, 'Bu isim afişi yakında Market\'e gelecek.')}>
+            <Card key={b.id} wide title={b.ad} on={on} locked={!open} note={on ? 'Kullanılıyor' : ''} onPress={() => set({ nameBanner: b.id }, open, '')}>
               <View style={{ width: '100%', height: 44, borderRadius: 10, backgroundColor: C.field, justifyContent: 'center', paddingHorizontal: 8 }}>
                 <AfisArka id={b.id} radius={10} />
                 <T numberOfLines={1} style={{ fontSize: 12.5, fontFamily: F.black, color: '#fff' }}>{u.displayName || me}</T>
