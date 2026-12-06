@@ -39,7 +39,7 @@ export default function Sifre() {
     setBusy(true); setErr(null);
     const r = await resetPassword(String(t), p1);
     setBusy(false);
-    if (r.error) setErr(r.error); // başarılıysa giriş yapıldı; yönlendirme ana düzende
+    if (r.error) setErr(r.error); else router.replace('/'); // başarılıysa o hesapla giriş yapıldı
   };
 
   const reset = !!t && !bad;
