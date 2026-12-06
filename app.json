@@ -96,7 +96,8 @@
         ],
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleDevelopmentRegion": "tr",
-        "NSFaceIDUsageDescription": "Uygulama kilidini Face ID ile açabilmen için."
+        "NSFaceIDUsageDescription": "Uygulama kilidini Face ID ile açabilmen için.",
+        "NSLocalNetworkUsageDescription": "Sesli ve görüntülü görüşmeyi aynı ağdaki cihazlar arasında doğrudan, daha hızlı kurabilmek için yerel ağ kullanılır."
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,

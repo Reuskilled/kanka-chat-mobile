@@ -37,7 +37,7 @@ export const YENILIKLER: Yenilik[] = [
     'Alt menü Instagram gibi: parmağını menüde sağa sola kaydır, bırakınca o sekmeye geç',
     'Rozetler ve Başarımlar ayrıldı; rozete dokununca kaç kişide olduğu ve kimlerde olduğu görünür',
   ] },
-  { id: 5, tarih: '4 Aralık 2026', baslik: 'Discord gibi kaydırma', maddeler: [
+  { id: 5, tarih: '4 Aralık 2026', baslik: 'Kaydırarak gezin', maddeler: [
     'Sohbette sağa kaydır: oda listesine dön (parmağını takip eder)',
     'Oda ya da mesaj listesinde sola kaydır: en son sohbetine geri dön',
     'Yanıtlamak için mesajı artık sola kaydır',
@@ -50,7 +50,7 @@ export const YENILIKLER: Yenilik[] = [
     'Kategori izinleri ve "kategoriyle eşitle"',
     'Ses odalarında kişi sınırı ve ses kalitesi, odayı çoğaltma',
     'iPhone’dan ekran paylaşımı (sesli odada Ekran düğmesi)',
-    'Discord gibi hesap değiştirme: Sen → Hesap değiştir (5 hesaba kadar)',
+    'Hesap değiştirme: Sen → Hesap değiştir (5 hesaba kadar)',
     'Güncellemeden sonra bu "Neler yeni" paneli',
   ] },
   { id: 3, tarih: '2 Aralık 2026', baslik: 'Profil, rozetler ve kolaylıklar', maddeler: [
