@@ -53,7 +53,7 @@ export default function RootLayout() {
       if (seg[0] === 'sunucu-ekle' && typeof gq.kod === 'string') afterLogin.current = gq.kod;
       router.replace('/giris');
     }
-    if (phase === 'in' && inAuth) {
+    if (phase === 'in' && inAuth && !(seg[0] === 'sifre' && typeof gq.t === 'string')) { // giriş açıkken gelen şifre sıfırlama linki: yeni şifre ekranı kalsın
       const kod = afterLogin.current; afterLogin.current = null;
       if (kod) router.replace({ pathname: '/sunucu-ekle', params: { kod } }); else router.replace('/');
     }
