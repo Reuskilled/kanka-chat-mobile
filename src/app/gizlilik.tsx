@@ -86,6 +86,10 @@ export default function Gizlilik() {
         ]} />
       </Section>
 
+      <Section title="YouTube" hint="Birlikte izle YouTube'un resmi oynatıcısıyla çalışır; YouTube/Google bu sırada cihazından veri alabilir. Kapatırsan oynatıcı hiç yüklenmez. Bütün cihazlarında geçerli.">
+        <ToggleRow title="YouTube içerikleri" value={c.youtube !== false} disabled={busy} onChange={v => set({ youtube: v })} last />
+      </Section>
+
       <Section title="Diğer">
         <Row icon="game" title="Etkinlik gizliliği" sub="Oynadığın oyun ve dinlediğin şarkı kime görünsün" onPress={() => router.push('/etkinlik' as any)} />
         <Row icon="close" title="Engellediklerin" sub={blocked ? `${blocked} kişi` : 'Kimseyi engellemedin'} onPress={() => router.push('/arkadaslar' as any)} />
