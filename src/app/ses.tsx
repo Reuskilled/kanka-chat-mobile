@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
 import { useKanka, setVoice } from '@/lib/kanka';
 import { yayinVar } from '@/lib/yayin';
+import { dikKilitle, serbestBirak, yatayKilitle } from '@/lib/yon';
 import { leaveVoice, pttHold, setPtt, toggleDeaf, toggleMute, toggleSpeaker, voiceTitle, toggleCam, toggleScreen, flipCam, watchStream, getLocalVideo, getRemoteVideo, sidOf } from '@/lib/voice';
 import { VideoView } from '@/components/VideoView';
 import { T, IconButton } from '@/components/ui';
@@ -50,6 +52,35 @@ function Tile({ t, speaking, muted, deaf, onOpen, onLong }: { t: TileInfo; speak
         </View>
       )}
     </Pressable>
+  );
+}
+
+// Büyük görüntü (yayın / kamera): açıkken telefon yan çevrilebilir (otomatik döndürme açıksa kendiliğinden),
+// "Yan çevir" düğmesi otomatik döndürme kapalı olsa da ekranı yatay yapar. Kapanınca uygulama yine dik olur.
+// Kontroller dokununca görünür, birkaç saniye sonra kaybolur (yatayda görüntünün üstünü kapatmasın).
+function BuyukGoruntu({ t, title, onClose, onStop }: { t: TileInfo; title: string; onClose: () => void; onStop?: () => void }) {
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const yatay = width > height;
+  const [ui, setUi] = useState(true);
+  useEffect(() => { serbestBirak(); return () => { dikKilitle(); }; }, []);
+  useEffect(() => { if (!ui) return; const tm = setTimeout(() => setUi(false), 3500); return () => clearTimeout(tm); }, [ui, yatay]);
+  const cevir = () => { (yatay ? dikKilitle : yatayKilitle)(); setUi(true); };
+  return (
+    <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <StatusBar hidden={yatay} style="light" />
+      <Pressable accessibilityRole="button" accessibilityLabel={ui ? 'Kontrolleri gizle' : 'Kontrolleri göster'} onPress={() => setUi(v => !v)} style={{ flex: 1 }}>
+        <VideoView stream={t.video} mirror={t.mirror} fit="contain" style={{ flex: 1 }} />
+      </Pressable>
+      {ui && (
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: yatay ? 10 : insets.top + 8, left: Math.max(insets.left, 8), right: Math.max(insets.right, 8), flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <IconButton label="Küçült" bg="rgba(0,0,0,0.55)" onPress={onClose}><Icon name="down" color="#fff" stroke={2.4} /></IconButton>
+          <T numberOfLines={1} style={{ flex: 1, fontFamily: F.heavy, fontSize: 15, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 6 }}>{title}</T>
+          {Platform.OS !== 'web' && <IconButton label={yatay ? 'Dik hâle dön' : 'Yan çevir'} bg="rgba(0,0,0,0.55)" onPress={cevir}><Icon name="rotate" color="#fff" /></IconButton>}
+          {onStop && <Pressable accessibilityRole="button" onPress={onStop} style={{ paddingHorizontal: 14, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center' }}><T style={{ fontFamily: F.heavy, fontSize: 13 }}>İzlemeyi bırak</T></Pressable>}
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -175,15 +206,9 @@ export default function Ses() {
       <SoundboardSheet ch={ch} open={sheet === 'sb'} onClose={() => setSheet(null)} />
       <InstrumentSheet open={sheet === 'ins'} onClose={() => setSheet(null)} />
       <VoiceModSheet ch={ch} name={modOf} onClose={() => setModOf(null)} />
-      <Modal visible={!!fullTile} animationType="fade" supportedOrientations={['portrait', 'landscape']} onRequestClose={() => setFull(null)}>
-        <View style={{ flex: 1, backgroundColor: '#000' }}>
-          {fullTile && <VideoView stream={fullTile.video} mirror={fullTile.mirror} fit="contain" style={{ flex: 1 }} />}
-          <View style={{ position: 'absolute', top: insets.top + 8, left: 8, right: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <IconButton label="Küçült" bg="rgba(0,0,0,0.55)" onPress={() => setFull(null)}><Icon name="down" color="#fff" stroke={2.4} /></IconButton>
-            <T numberOfLines={1} style={{ flex: 1, fontFamily: F.heavy, fontSize: 15 }}>{fullTile ? (fullTile.me ? 'Sen' : users[fullTile.name]?.displayName || fullTile.name) : ''}</T>
-            {fullTile?.live && fullTile.sid && <Pressable accessibilityRole="button" onPress={() => { watchStream(fullTile.sid!, false); setFull(null); }} style={{ paddingHorizontal: 14, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center' }}><T style={{ fontFamily: F.heavy, fontSize: 13 }}>İzlemeyi bırak</T></Pressable>}
-          </View>
-        </View>
+      <Modal visible={!!fullTile} animationType="fade" supportedOrientations={['portrait', 'landscape']} statusBarTranslucent onRequestClose={() => setFull(null)}>
+        {fullTile && <BuyukGoruntu t={fullTile} title={fullTile.me ? 'Sen' : users[fullTile.name]?.displayName || fullTile.name} onClose={() => setFull(null)}
+          onStop={fullTile.live && fullTile.sid ? () => { watchStream(fullTile.sid!, false); setFull(null); } : undefined} />}
       </Modal>
     </View>
   );
