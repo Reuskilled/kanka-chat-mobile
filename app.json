@@ -31,7 +31,9 @@
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.USE_EXACT_ALARM",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.ACCESS_MEDIA_LOCATION"
       ],
       "intentFilters": [
         {
@@ -97,7 +99,8 @@
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleDevelopmentRegion": "tr",
         "NSFaceIDUsageDescription": "Uygulama kilidini Face ID ile açabilmen için.",
-        "NSLocalNetworkUsageDescription": "Sesli ve görüntülü görüşmeyi aynı ağdaki cihazlar arasında doğrudan, daha hızlı kurabilmek için yerel ağ kullanılır."
+        "NSLocalNetworkUsageDescription": "Sesli ve görüntülü görüşmeyi aynı ağdaki cihazlar arasında doğrudan, daha hızlı kurabilmek için yerel ağ kullanılır.",
+        "NSPhotoLibraryAddUsageDescription": "Sohbetteki fotoğraf ve videoları galerine kaydedebilmen için."
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,
@@ -312,7 +315,16 @@
           "initialOrientation": "PORTRAIT_UP"
         }
       ],
-      "./plugins/with-yatay-izin.js"
+      "./plugins/with-yatay-izin.js",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Sohbete ya da profiline koymak istediğin fotoğrafı seçebilmen için.",
+          "savePhotosPermission": "Sohbetteki fotoğraf ve videoları galerine kaydedebilmen için.",
+          "isAccessMediaLocationEnabled": false,
+          "granularPermissions": []
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

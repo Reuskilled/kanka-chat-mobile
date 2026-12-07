@@ -13,6 +13,8 @@ const P: Record<string, (c: string) => React.ReactNode> = {
   chevron: () => <Path d="m9 6 6 6-6 6" />,
   arrowRight: () => <Path d="M5 12h14M13 6l6 6-6 6" />,
   down: () => <Path d="m6 9 6 6 6-6" />,
+  download: () => <Path d="M12 4v11M7 10l5 5 5-5M5 20h14" />,
+  share: () => (<><Path d="M12 15V3M7 8l5-5 5 5" /><Path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></>),
   up: () => <Path d="m6 15 6-6 6 6" />,
   close: () => <Path d="M6 6l12 12M18 6 6 18" />,
   folder: () => <Path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,

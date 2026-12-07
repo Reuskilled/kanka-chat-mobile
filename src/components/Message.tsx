@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { ActivityIndicator, Alert, Animated, PanResponder, Platform, Pressable, Vibration, View, Linking } from 'react-native';
 import { C, F } from '@/lib/theme';
@@ -13,7 +13,7 @@ import { T } from './ui';
 import { Avatar } from './Avatar';
 import { UserTag } from './TagChip';
 import { Icon } from './Icon';
-import { MsgImage, openImages } from './ImageViewer';
+import { MsgImage, openImages, UzunBas } from './ImageViewer';
 import { BotBadge, CompRows, EmbedCard, EphFooter } from './BotParts';
 import { FwdTag, MsgKind, RichText, ThreadChip, TicketActions } from './MsgExtras';
 import { StilliIsim } from '@/components/Kozmetik';
@@ -41,6 +41,7 @@ function Reactions({ m, me }: { m: Msg; me: string | null }) {
 function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string }) {
   const dec = useKanka(s => (m0.enc ? s.dec[m0.id] : undefined));
   const locked = useKanka(s => s.e2eLocked);
+  const korunan = useKanka(s => !!m0.app || m0.kind === 'bot' || !!s.users[m0.author]?.bot); // bot kartı görselleri kaydedilmez
   if (m0.deleted) return <T style={{ fontSize: 14, color: C.faint, fontStyle: 'italic' }}>Bu mesaj silindi</T>;
   let m = m0;
   if (m0.enc) {
@@ -83,9 +84,9 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
       ) : !!m.text && <RichText text={m.text} me={me} chId={chId} />}
       <MsgKind m={m} me={me} />
       {!!m.audio && <VoiceNote id={m.id} src={m.audio} dur={m.duration || 0} />}
-      {img && <MsgImage uri={img} onPress={() => openImages(gallery, 0)} />}
+      {img && <MsgImage uri={img} onPress={() => openImages(gallery, 0, korunan)} />}
       {(m.files || []).map((f, i) => f.kind === 'image' ? (
-        abs(f.url) ? <MsgImage key={i} uri={abs(f.url)!} label={f.name} onPress={() => openImages(gallery, gallery.indexOf(abs(f.url)!))} /> : null
+        abs(f.url) ? <MsgImage key={i} uri={abs(f.url)!} label={f.name} onPress={() => openImages(gallery, gallery.indexOf(abs(f.url)!), korunan)} /> : null
       ) : (
         <FileCard key={i} name={f.name || 'dosya'} note={f.size ? fmtSize(f.size) : undefined} onPress={() => { const u = abs(f.url); if (u) Linking.openURL(u); }} />
       ))}
@@ -230,6 +231,7 @@ const MessageBody = memo(function MessageBody({ m, head, onLong, chId, onThread 
   const repDec = useKanka(s => (m.replyTo?.enc ? s.dec[m.replyTo.id] : undefined));
   const blocked = useKanka(s => !!m.author && s.blocked.includes(m.author));
   const [showB, setShowB] = useState(false);
+  const uzun = useCallback(() => onLong(m), [onLong, m]);
   const repText = m.replyTo?.enc ? (repDec && 'inner' in repDec ? String(repDec.inner.t || 'Dosya') : 'Şifreli mesaj') : m.replyTo?.text;
   if (!m.author && m.kind !== 'bot') return <SysRow m={m} chId={chId} />;
   if (m.kind === 'system' || m.kind === 'daily' || m.kind === 'call') return <SysRow m={m} chId={chId} />;
@@ -242,7 +244,8 @@ const MessageBody = memo(function MessageBody({ m, head, onLong, chId, onThread 
     </Pressable>
   );
   return (
-    <Pressable onLongPress={() => onLong(m)} delayLongPress={300} accessibilityHint="Seçenekler için basılı tut"
+    <UzunBas.Provider value={uzun}>
+    <Pressable onLongPress={uzun} delayLongPress={300} accessibilityHint="Seçenekler için basılı tut"
       style={({ pressed }) => ({ flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingTop: head ? 12 : 2, paddingBottom: 2, backgroundColor: pressed ? 'rgba(255,255,255,0.03)' : 'transparent' })}>
       <View style={{ width: 40 }}>{head && (person ? <Pressable accessibilityRole="button" accessibilityLabel={`${name} profilini aç`} onPress={() => openUser(author)}><Avatar name={author} size={40} /></Pressable> : <Avatar name={author} size={40} />)}</View>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -277,5 +280,6 @@ const MessageBody = memo(function MessageBody({ m, head, onLong, chId, onThread 
         <Reactions m={m} me={me} />
       </View>
     </Pressable>
+    </UzunBas.Provider>
   );
 });

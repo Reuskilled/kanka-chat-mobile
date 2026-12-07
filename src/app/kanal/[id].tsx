@@ -5,7 +5,9 @@ import { setSonKanal } from '@/lib/kaydir';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { C, F } from '@/lib/theme';
-import { displayName, openUser, pinsGet, type Att, type Voice, ask, dmAppCmds, getState, msgLink, sendKind, delMsg, pinMsg, dmPeers, e2e, findChannel, join, leave, loadOlder, react, send, takeShare, typing, unlockE2E, useKanka, openWelcome, watchStart } from '@/lib/kanka';
+import { mesajMedyasi } from '@/lib/medya';
+import { galeriyeKaydet, paylas } from '@/lib/kaydet';
+import { displayName, openUser, showToast, pinsGet, type Att, type Voice, ask, dmAppCmds, getState, msgLink, sendKind, delMsg, pinMsg, dmPeers, e2e, findChannel, join, leave, loadOlder, react, send, takeShare, typing, unlockE2E, useKanka, openWelcome, watchStart } from '@/lib/kanka';
 import type { AppCmd, Msg } from '@/lib/types';
 import { dayLabel } from '@/lib/time';
 import { T, IconButton } from '@/components/ui';
@@ -212,6 +214,13 @@ export default function Kanal() {
     setTimeout(() => { setHl(mid); listRef.current?.scrollToIndex({ index: idx, viewPosition: 0.5, animated: true }); }, 350);
     setTimeout(() => setHl(null), 2600);
   };
+  // Uzun basma menüsü: mesajdaki fotoğraf/video/dosya (bot kartlarındaki görseller kaydedilmez)
+  const menuKorunan = !!menu && (!!menu.app || menu.kind === 'bot' || !!users[menu.author || '']?.bot);
+  const menuMedya = menu && !menuKorunan ? mesajMedyasi(menu, menu.enc && dec[menu.id] && 'inner' in dec[menu.id] ? (dec[menu.id] as any).inner : null) : null;
+  const kaydetCalis = async (f: () => Promise<unknown>, ok: string) => {
+    showToast('Hazırlanıyor…');
+    try { await f(); showToast(ok || null); } catch (e: any) { showToast(null); Alert.alert('Kaydedilemedi', e?.message || 'Bir şeyler ters gitti, tekrar dene.'); }
+  };
   const menuText = menu ? (menu.enc ? (dec[menu.id] && 'inner' in dec[menu.id] ? String((dec[menu.id] as any).inner.t || '') : '') : menu.text || '') : '';
 
   const watchX = isDm ? [{ t: 'Birlikte izle', ic: '📺', takesText: true, on: (t: string) => (/youtu/.test(t) || /^[\w-]{11}$/.test(t.trim()) ? watchStart(t.trim()) : Alert.alert('Birlikte izle', 'Önce mesaj kutusuna bir YouTube linki yapıştır, sonra buna dokun.')) }] : [];
@@ -376,6 +385,10 @@ export default function Kanal() {
               ...(menu && !secure && !menu.ephemeral && menu.kind !== 'system' ? [{ t: 'Yanıt dizisi', ic: 'chat', on: () => setThread(menu.id) }] : []),
               ...(menu && !menu.enc && !menu.ephemeral && ['text', 'bot', 'plan', 'poll', 'song'].includes(menu.kind || 'text') ? [{ t: 'İlet', ic: 'send', on: () => setFwd(menu) }] : []),
               ...(menuText ? [{ t: 'Metni kopyala', ic: 'file', on: () => Clipboard.setStringAsync(menuText) }] : []),
+              ...(menuMedya?.foto.length ? [{ t: menuMedya.foto.length > 1 ? `Fotoğrafları kaydet (${menuMedya.foto.length})` : menuMedya.gif ? 'GIF\'i kaydet' : 'Fotoğrafı kaydet', ic: 'download', on: () => kaydetCalis(() => galeriyeKaydet(menuMedya.foto), menuMedya.foto.length > 1 ? 'Fotoğraflar galerine kaydedildi' : 'Galerine kaydedildi') }] : []),
+              ...(menuMedya?.video.length ? [{ t: menuMedya.video.length > 1 ? `Videoları kaydet (${menuMedya.video.length})` : 'Videoyu kaydet', ic: 'download', on: () => kaydetCalis(() => galeriyeKaydet(menuMedya.video), 'Video galerine kaydedildi') }] : []),
+              ...(menuMedya?.dosya || []).slice(0, 3).map(d => ({ t: menuMedya!.dosya.length > 1 ? `İndir: ${d.name || 'dosya'}` : 'Dosyayı indir', ic: 'download', on: () => kaydetCalis(() => paylas(d), '') })),
+              ...(menuMedya && (menuMedya.foto.length || menuMedya.video.length) ? [{ t: 'Paylaş', ic: 'share', on: () => kaydetCalis(() => paylas((menuMedya.foto[0] || menuMedya.video[0])!), '') }] : []),
               ...(menu && !menu.ephemeral ? [{ t: 'Bağlantıyı kopyala', ic: 'tag', on: () => Clipboard.setStringAsync(msgLink(id, menu.id)) }] : []),
               ...(menu && canPin && !menu.ephemeral && !!menu.author ? [{ t: (menu as any).pinned ? 'Sabitlemeyi kaldır' : 'Sabitle', ic: 'pin', on: () => pinMsg(menu.id) }] : []),
               ...(menu && menu.author && menu.author !== me && users[menu.author] ? [{ t: 'Profili gör', ic: 'users', on: () => openUser(menu.author!) }] : []),
