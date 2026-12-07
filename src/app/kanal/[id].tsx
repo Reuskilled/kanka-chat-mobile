@@ -7,6 +7,7 @@ import * as Clipboard from 'expo-clipboard';
 import { C, F } from '@/lib/theme';
 import { mesajMedyasi } from '@/lib/medya';
 import { galeriyeKaydet, paylas } from '@/lib/kaydet';
+import { gifFavSet, type Gif } from '@/lib/kanka';
 import { displayName, openUser, showToast, pinsGet, type Att, type Voice, ask, dmAppCmds, getState, msgLink, sendKind, delMsg, pinMsg, dmPeers, e2e, findChannel, join, leave, loadOlder, react, send, takeShare, typing, unlockE2E, useKanka, openWelcome, watchStart } from '@/lib/kanka';
 import type { AppCmd, Msg } from '@/lib/types';
 import { dayLabel } from '@/lib/time';
@@ -221,6 +222,10 @@ export default function Kanal() {
     showToast('Hazırlanıyor…');
     try { await f(); showToast(ok || null); } catch (e: any) { showToast(null); Alert.alert('Kaydedilemedi', e?.message || 'Bir şeyler ters gitti, tekrar dene.'); }
   };
+  // Mesajdaki GIF: favorilere ekle / çıkar (Discord'daki yıldız)
+  const gifFavs = useKanka(s => s.gifFav);
+  const menuGif: Gif | null = menu && !menuKorunan && !menu.enc && menu.gif ? (typeof menu.gif === 'string' ? { url: menu.gif, prev: menu.gif } : { url: menu.gif.url, prev: menu.gif.prev || menu.gif.url, w: menu.gif.w, h: menu.gif.h, title: menu.gif.title }) : null;
+  const menuGifFav = !!menuGif && gifFavs.some(x => x.url === menuGif.url);
   const menuText = menu ? (menu.enc ? (dec[menu.id] && 'inner' in dec[menu.id] ? String((dec[menu.id] as any).inner.t || '') : '') : menu.text || '') : '';
 
   const watchX = isDm ? [{ t: 'Birlikte izle', ic: '📺', takesText: true, on: (t: string) => (/youtu/.test(t) || /^[\w-]{11}$/.test(t.trim()) ? watchStart(t.trim()) : Alert.alert('Birlikte izle', 'Önce mesaj kutusuna bir YouTube linki yapıştır, sonra buna dokun.')) }] : [];
@@ -385,6 +390,7 @@ export default function Kanal() {
               ...(menu && !secure && !menu.ephemeral && menu.kind !== 'system' ? [{ t: 'Yanıt dizisi', ic: 'chat', on: () => setThread(menu.id) }] : []),
               ...(menu && !menu.enc && !menu.ephemeral && ['text', 'bot', 'plan', 'poll', 'song'].includes(menu.kind || 'text') ? [{ t: 'İlet', ic: 'send', on: () => setFwd(menu) }] : []),
               ...(menuText ? [{ t: 'Metni kopyala', ic: 'file', on: () => Clipboard.setStringAsync(menuText) }] : []),
+              ...(menuGif ? [{ t: menuGifFav ? 'GIF\'i favorilerden çıkar' : 'GIF\'i favorilere ekle', ic: menuGifFav ? 'starFill' : 'star', on: () => gifFavSet(menuGif, !menuGifFav).then(e => (e ? Alert.alert('Olmadı', e) : showToast(menuGifFav ? 'Favorilerden çıkarıldı' : 'Favori GIF\'lere eklendi ⭐'))) }] : []),
               ...(menuMedya?.foto.length ? [{ t: menuMedya.foto.length > 1 ? `Fotoğrafları kaydet (${menuMedya.foto.length})` : menuMedya.gif ? 'GIF\'i kaydet' : 'Fotoğrafı kaydet', ic: 'download', on: () => kaydetCalis(() => galeriyeKaydet(menuMedya.foto), menuMedya.foto.length > 1 ? 'Fotoğraflar galerine kaydedildi' : 'Galerine kaydedildi') }] : []),
               ...(menuMedya?.video.length ? [{ t: menuMedya.video.length > 1 ? `Videoları kaydet (${menuMedya.video.length})` : 'Videoyu kaydet', ic: 'download', on: () => kaydetCalis(() => galeriyeKaydet(menuMedya.video), 'Video galerine kaydedildi') }] : []),
               ...(menuMedya?.dosya || []).slice(0, 3).map(d => ({ t: menuMedya!.dosya.length > 1 ? `İndir: ${d.name || 'dosya'}` : 'Dosyayı indir', ic: 'download', on: () => kaydetCalis(() => paylas(d), '') })),
