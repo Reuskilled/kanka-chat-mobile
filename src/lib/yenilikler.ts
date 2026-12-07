@@ -5,6 +5,11 @@ import { getItem, setItem } from './storage';
 export type Yenilik = { id: number; tarih: string; baslik: string; maddeler: string[] };
 
 export const YENILIKLER: Yenilik[] = [
+  { id: 13, tarih: '7 Aralık 2026', baslik: 'Uzun bas, kaydet · daha sağlam ses', maddeler: [
+    'Mesaja ya da resme uzun bas: fotoğrafı ve videoyu galerine kaydet, dosyayı indir, paylaş',
+    'iPhone\'da seste bir ses çaldıktan sonra mikrofonun ya da hoparlörün susması düzeltildi',
+    'Bağlantı takılırsa ses kendiliğinden toparlanır; gerekirse odaya sessizce yeniden girer',
+  ] },
   { id: 12, tarih: '7 Aralık 2026', baslik: 'Kaydırarak kullan', maddeler: [
     'Sohbette sola kaydır: sunucuda üye listesi, özel mesajda profil, grupta grup bilgisi açılır; sağa kaydırınca kapanır',
     'Mesajlar ve oda listesinde okunmamış sohbeti sağa kaydır: okundu',
