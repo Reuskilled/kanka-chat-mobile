@@ -457,7 +457,7 @@ export function wireVoice() {
     if (videoStream && /kamera|yayın|ekran/i.test(msg)) stopVideo(true);
   });
   onSocket('voiceRekey', ({ sid, name, old }: { sid: string; name: string; old: string }) => { // karşı taraf yeniden bağlandı: bağlantıyı yeni kimliğe taşı
-    if (old && peers[old]) {
+    if (old && peers[old] && (!peerNames[old] || peerNames[old] === name)) { // başkasının bağlantısını kendine taşıyamasın: eski kimlik aynı kişiye ait olmalı
       if (peers[sid] && peers[sid] !== peers[old]) { try { peers[sid].close(); } catch {} } // aynı kişiye ikinci bağlantı açılmışsa kapat
       peers[sid] = peers[old]; peers[sid]._sid = sid; peers[sid]._polite = (socketId() || '') < sid; delete peers[old];
       if (remoteVideo[old]) { remoteVideo[sid] = remoteVideo[old]; delete remoteVideo[old]; }
