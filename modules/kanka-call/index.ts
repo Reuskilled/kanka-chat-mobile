@@ -13,6 +13,8 @@ type Native = {
   setMuted(ch: string, muted: boolean): Promise<void>;
   addListener(name: 'changed', cb: () => void): { remove(): void };
   addListener(name: 'yayin', cb: (e: { durum: 'basladi' | 'bitti' }) => void): { remove(): void };
+  addListener(name: 'rota', cb: (e: { kulaklik: boolean }) => void): { remove(): void };
+  kulaklik?(): boolean;
   yayinVar(): boolean;
   yayinDurdur(): void;
 };

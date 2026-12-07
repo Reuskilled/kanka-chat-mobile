@@ -21,3 +21,6 @@ export async function bgStop() {}
 export async function bgUpdate(_muted: boolean) {}
 export type BgAction = 'mic' | 'leave';
 export const setBgActionHandler = (_fn: (a: BgAction) => void) => {};
+
+export const setRotaHandler = (_fn: (k: boolean) => void) => {};
+export const kulaklikVar = () => false;
