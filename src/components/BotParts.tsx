@@ -1,8 +1,9 @@
 // Geliştirici botlarının mesaj parçaları: BOT etiketi, kartlar (embed), butonlar / seçim menüleri / kişi-rol-oda seçicileri,
 // "sadece sen görüyorsun" alt bilgisi, botun açtığı form ve / komut formu. Webdeki (public/index.html) davranışla aynı.
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
+import { openImages } from './ImageViewer';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { C, F } from '@/lib/theme';
@@ -50,7 +51,7 @@ export function EmbedCard({ e, chId }: { e: Embed; chId?: string }) {
         </View>
       )}
       {img && (
-        <Pressable accessibilityRole="imagebutton" accessibilityLabel="Görseli aç" onPress={() => Linking.openURL(img)}>
+        <Pressable accessibilityRole="imagebutton" accessibilityLabel="Görseli aç" onPress={() => openImages([img], 0, true)}>
           <Image source={{ uri: img }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 8, backgroundColor: C.field }} contentFit="cover" />
         </Pressable>
       )}
