@@ -24,3 +24,7 @@ export const setBgActionHandler = (_fn: (a: BgAction) => void) => {};
 
 export const setRotaHandler = (_fn: (k: boolean) => void) => {};
 export const kulaklikVar = () => false;
+export type Rota = { id: string; ad: string; tur: string; secili: boolean };
+let hop = true;
+export async function rotalar(): Promise<Rota[]> { return [{ id: 'hoparlor', ad: 'Hoparlör', tur: 'hoparlor', secili: hop }, { id: 'ahize', ad: 'Telefon (ahize)', tur: 'ahize', secili: !hop }]; }
+export function rotaSec(id: string) { hop = id === 'hoparlor'; return hop; }

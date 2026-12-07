@@ -36,7 +36,8 @@ export type State = {
   u15: LoginResult['u15'];
   needVeli: boolean;
   warns: SiteWarn[];
-  gifFav: Gif[]; // favori GIF'ler (hesaba bağlı, bütün cihazlarda aynı)
+  gifFav: Gif[];
+  sesCikis: string; // seste ses nereden çıkıyor: hoparlor | ahize | bt | kablolu | araba // favori GIF'ler (hesaba bağlı, bütün cihazlarda aynı)
   staff: string | null; // Kanka ekibindeki rütbe (owner/admin/mod/destek): Yönetim paneli
   rcSite: number; // Kanka genelinde açık şikayet (sadece ekip görür)
   welcomeFor: string | null;
@@ -90,7 +91,7 @@ export type Acct = { onb: Onb | null; entry: { s: string | null; id: string; nam
 
 let state: State = {
   hesaplar: [], switching: null, badgeInfo: {}, phase: 'boot', connected: false, me: null, meUser: null, users: {}, presence: {}, onMobile: {}, servers: [], dms: [], privCfg: null, voice: {},
-  lastMsg: {}, read: {}, dmCnt: {}, banner: null, msgs: {}, more: {}, typing: {}, cur: null, ageGate: null, u15: null, needVeli: false, warns: [], gifFav: [], staff: null, rcSite: 0, welcomeFor: null, picksFor: null, friends: [], reqIn: [], reqOut: [], blocked: [], userSheet: null, dec: {}, ice: [], vflags: {}, myVoice: null, vPeers: [], vConnecting: false, muted: false, deaf: false, speaker: true, ptt: false, speaking: {}, ringing: null, outgoing: null, myCam: false, myScreen: false, camFront: true, vMedia: {}, vWatch: null, vVer: 0, vToast: null, vCount: null, vStage: null, minor: false, magaza: { play: false, apple: false }, e2eLocked: false, e2eBusy: false, notice: null, prefs: null, appForm: null, selServer: null, myEmail: null, toast: null, watch: {}, vLive: {}, acct: { onb: null, entry: null, wrapOff: false, matchOff: false, tagDefs: {}, tagCan: [] },
+  lastMsg: {}, read: {}, dmCnt: {}, banner: null, msgs: {}, more: {}, typing: {}, cur: null, ageGate: null, u15: null, needVeli: false, warns: [], gifFav: [], sesCikis: 'hoparlor', staff: null, rcSite: 0, welcomeFor: null, picksFor: null, friends: [], reqIn: [], reqOut: [], blocked: [], userSheet: null, dec: {}, ice: [], vflags: {}, myVoice: null, vPeers: [], vConnecting: false, muted: false, deaf: false, speaker: true, ptt: false, speaking: {}, ringing: null, outgoing: null, myCam: false, myScreen: false, camFront: true, vMedia: {}, vWatch: null, vVer: 0, vToast: null, vCount: null, vStage: null, minor: false, magaza: { play: false, apple: false }, e2eLocked: false, e2eBusy: false, notice: null, prefs: null, appForm: null, selServer: null, myEmail: null, toast: null, watch: {}, vLive: {}, acct: { onb: null, entry: null, wrapOff: false, matchOff: false, tagDefs: {}, tagCan: [] },
 };
 const INIT: State = { ...state };
 const subs = new Set<() => void>();

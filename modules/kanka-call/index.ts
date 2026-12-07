@@ -15,6 +15,8 @@ type Native = {
   addListener(name: 'yayin', cb: (e: { durum: 'basladi' | 'bitti' }) => void): { remove(): void };
   addListener(name: 'rota', cb: (e: { kulaklik: boolean }) => void): { remove(): void };
   kulaklik?(): boolean;
+  rotalar?(): { dis: { id: string; ad: string; tur: string }[]; secili: string };
+  rotaSec?(uid: string | null): void;
   yayinVar(): boolean;
   yayinDurdur(): void;
 };

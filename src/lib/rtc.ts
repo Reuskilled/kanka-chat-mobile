@@ -12,14 +12,50 @@ export { RTCPeerConnection, mediaDevices, MediaStream };
 let stopFg: (() => void) | null = null;
 if (Platform.OS === 'android') notifee.registerForegroundService(() => new Promise<void>(res => { stopFg = res; }));
 
-// Ses yönü: Bluetooth / kablolu kulaklık bağlıysa ses ONLARA gider (Discord gibi), değilse hoparlör ya da ahize (seçime göre).
-// Eskiden hoparlör her zaman zorlanıyordu; zorla hoparlör bağlı Bluetooth kulaklığı da eziyordu.
+// Ses yönü (Discord gibi): Bluetooth / kablolu kulaklık bağlanınca ses kendiliğinden ona geçer; hoparlör düğmesinden
+// istenen çıkış seçilir (Bluetooth, kulaklık, hoparlör, telefon ahizesi). Zorla hoparlör kulaklığı ezmesin diye
+// kulaklık varken (ve kişi telefonu seçmediyse) zorlama yapılmaz.
 let tercihHoparlor = true, kulaklik = false;
+let disSecim: string | null = null; // null: otomatik (kulaklık varsa o) · 'dahili': kulaklık olsa da telefon · başka: seçilen cihaz
+let andDurum: { list: string[]; sec: string } = { list: [], sec: '' };
 function rotaUygula() {
-  // null: zorlama yok, sistem seçer (kulaklık önce gelir); true: hoparlör; false: ahize
-  try { InCallManager.setForceSpeakerphoneOn(kulaklik ? (null as any) : tercihHoparlor); } catch {}
+  try {
+    if (disSecim === 'dahili' || !kulaklik) {
+      if (Platform.OS === 'ios') KankaCall?.rotaSec?.(null);
+      InCallManager.setForceSpeakerphoneOn(tercihHoparlor); // true: hoparlör · false: ahize
+    } else {
+      InCallManager.setForceSpeakerphoneOn(null as any); // zorlama yok: sistem kulaklığı seçer
+      if (disSecim && Platform.OS === 'ios' && !disSecim.startsWith('cikis:')) KankaCall?.rotaSec?.(disSecim);
+      if (disSecim && Platform.OS === 'android') InCallManager.chooseAudioRoute(disSecim).catch(() => {});
+    }
+  } catch {}
 }
-function kulaklikDegisti(k: boolean) { if (k === kulaklik) return; kulaklik = k; rotaUygula(); onRota?.(k); }
+function kulaklikDegisti(k: boolean) { if (k === kulaklik) return; kulaklik = k; disSecim = null; rotaUygula(); onRota?.(k); }
+
+export type Rota = { id: string; ad: string; tur: string; secili: boolean };
+const AND_AD: Record<string, [string, string]> = { BLUETOOTH: ['Bluetooth', 'bt'], WIRED_HEADSET: ['Kablolu kulaklık', 'kablolu'], SPEAKER_PHONE: ['Hoparlör', 'hoparlor'], EARPIECE: ['Telefon (ahize)', 'ahize'] };
+function andOku(d: { availableAudioDeviceList?: string; selectedAudioDevice?: string } | null) {
+  let list: string[] = []; try { list = JSON.parse(d?.availableAudioDeviceList || '[]'); } catch {}
+  andDurum = { list, sec: d?.selectedAudioDevice || '' };
+}
+// Seçilebilecek ses çıkışları ve şu an seçili olan
+export async function rotalar(): Promise<Rota[]> {
+  if (Platform.OS === 'android') {
+    try { const r = await InCallManager.chooseAudioRoute('SORGU'); if (r) andOku(r); } catch {} // bilinmeyen ad: hiçbir şeyi değiştirmez, durumu döner
+    const ids = ['BLUETOOTH', 'WIRED_HEADSET', 'SPEAKER_PHONE', 'EARPIECE'].filter(x => andDurum.list.includes(x) || x === 'SPEAKER_PHONE');
+    return ids.map(id => ({ id, ad: AND_AD[id][0], tur: AND_AD[id][1], secili: andDurum.sec === id }));
+  }
+  let r: { dis: { id: string; ad: string; tur: string }[]; secili: string } = { dis: [], secili: tercihHoparlor ? 'hoparlor' : 'ahize' };
+  try { r = KankaCall?.rotalar?.() || r; } catch {}
+  return [...r.dis.map(x => ({ ...x, secili: r.secili === x.id })), { id: 'hoparlor', ad: 'Hoparlör', tur: 'hoparlor', secili: r.secili === 'hoparlor' }, { id: 'ahize', ad: 'Telefon (ahize)', tur: 'ahize', secili: r.secili === 'ahize' }];
+}
+export function rotaSec(id: string) {
+  if (id === 'hoparlor' || id === 'SPEAKER_PHONE') { tercihHoparlor = true; disSecim = 'dahili'; }
+  else if (id === 'ahize' || id === 'EARPIECE') { tercihHoparlor = false; disSecim = 'dahili'; }
+  else disSecim = id;
+  rotaUygula();
+  return tercihHoparlor;
+}
 // Android 12+: Bluetooth kulaklığı görmek için "Yakındaki cihazlar" izni gerekir (yoksa InCallManager Bluetooth'u hiç başlatmaz)
 async function btIzni() {
   if (Platform.OS !== 'android' || Number(Platform.Version) < 31) return;
@@ -33,13 +69,13 @@ let onRota: ((kulaklik: boolean) => void) | null = null;
 export const setRotaHandler = (fn: (k: boolean) => void) => { onRota = fn; };
 export const kulaklikVar = () => kulaklik;
 export async function audioStart(speaker: boolean) {
-  tercihHoparlor = speaker;
+  tercihHoparlor = speaker; disSecim = null;
   await btIzni();
   if (!dinleyici) {
     if (Platform.OS === 'android') { // InCallManager haber verir (başlarken de bir kez)
-      dinleyici = DeviceEventEmitter.addListener('onAudioDeviceChanged', (d: { availableAudioDeviceList?: string }) => {
-        let list: string[] = []; try { list = JSON.parse(d?.availableAudioDeviceList || '[]'); } catch {}
-        kulaklikDegisti(list.includes('BLUETOOTH') || list.includes('WIRED_HEADSET'));
+      dinleyici = DeviceEventEmitter.addListener('onAudioDeviceChanged', (d: { availableAudioDeviceList?: string; selectedAudioDevice?: string }) => {
+        andOku(d);
+        kulaklikDegisti(andDurum.list.includes('BLUETOOTH') || andDurum.list.includes('WIRED_HEADSET'));
       });
     } else if (KankaCall?.addListener) dinleyici = KankaCall.addListener('rota', e => kulaklikDegisti(!!e?.kulaklik));
   }
@@ -47,7 +83,7 @@ export async function audioStart(speaker: boolean) {
   if (Platform.OS === 'ios') { try { kulaklik = !!KankaCall?.kulaklik?.(); } catch {} }
   rotaUygula();
 }
-export function audioStop() { try { InCallManager.stop(); } catch {} dinleyici?.remove(); dinleyici = null; kulaklik = false; }
+export function audioStop() { try { InCallManager.stop(); } catch {} dinleyici?.remove(); dinleyici = null; kulaklik = false; disSecim = null; }
 export function setSpeaker(on: boolean) { tercihHoparlor = on; rotaUygula(); }
 
 // Bildirimdeki düğmeler (uygulama arka plandayken de): mikrofonu aç/kapat, sesli odadan ayrıl
