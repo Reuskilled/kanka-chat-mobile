@@ -256,7 +256,7 @@ export function UserSheet() {
   const socials = Object.entries(u?.socials || {}).filter(([k, h]) => SOCIAL[k] && typeof h === 'string' && h.trim()) as [string, string][];
   const bot = u?.bot ? (typeof u.bot === 'object' ? u.bot : {}) as { dogrulandi?: boolean; sahip?: string | null } : name === 'Kanka Bot' ? { dogrulandi: true, sahip: null } : null;
   return (
-    <Sheet open onClose={close}>
+    <Sheet open onClose={close} buyur>
       <View style={{ marginHorizontal: -16, marginTop: -16 }}>
         <View style={{ height: 96, overflow: 'hidden', borderTopLeftRadius: 4, borderTopRightRadius: 4 }}>
           {banner ? <Image source={{ uri: banner }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" />
