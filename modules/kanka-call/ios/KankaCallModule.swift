@@ -1,13 +1,25 @@
 import ExpoModulesCore
 import UIKit
+import AVFoundation
+
+// Ses yönü: Bluetooth ya da kablolu kulaklık bağlı mı (hoparlör zorlanmasın, ses kulaklığa gitsin)
+enum KankaRota {
+  static let disPortlar: Set<AVAudioSession.Port> = [.bluetoothHFP, .bluetoothA2DP, .bluetoothLE, .headphones, .headsetMic, .usbAudio, .carAudio]
+  static func kulaklik() -> Bool {
+    let s = AVAudioSession.sharedInstance()
+    if s.currentRoute.outputs.contains(where: { disPortlar.contains($0.portType) }) { return true }
+    return (s.availableInputs ?? []).contains(where: { disPortlar.contains($0.portType) })
+  }
+}
 
 // JS tarafı: olaylar kuyrukta bekler, "changed" gelince takeEvents ile alınır (uygulama soğuk açılınca da kaybolmasın)
 public class KankaCallModule: Module {
   private var yayinObs: [KankaDarwin] = []
+  private var rotaObs: NSObjectProtocol?
 
   public func definition() -> ModuleDefinition {
     Name("KankaCall")
-    Events("changed", "yayin")
+    Events("changed", "yayin", "rota")
 
     OnCreate {
       KankaCallManager.shared.start()
@@ -16,7 +28,13 @@ public class KankaCallModule: Module {
         KankaDarwin("kanka.yayin.basladi") { [weak self] in self?.sendEvent("yayin", ["durum": "basladi"]) },
         KankaDarwin("kanka.yayin.bitti") { [weak self] in self?.sendEvent("yayin", ["durum": "bitti"]) },
       ]
+      // Kulaklık takılınca / Bluetooth bağlanınca ya da kopunca JS ses yönünü yeniden seçer
+      self.rotaObs = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
+        self?.sendEvent("rota", ["kulaklik": KankaRota.kulaklik()])
+      }
     }
+
+    Function("kulaklik") { () -> Bool in KankaRota.kulaklik() }
 
     // Ekran paylaşımı (iPhone): eklenti var mı, uygulamadan durdur
     Function("yayinVar") { () -> Bool in KankaYayin.available }

@@ -14,7 +14,7 @@ import { ask, fire, getState, type State, onSocket, setVoice, socketId, findChan
 import { router } from 'expo-router';
 import { can as canSrv } from './admin';
 import { iosYayin, onYayinBitti, yayinBaslat, yayinDurdur, yayinVar } from './yayin';
-import { RTCPeerConnection, mediaDevices, MediaStream, audioStart, audioStop, setSpeaker, bgStart, bgStop, bgUpdate, setBgActionHandler, webPlay, webStop } from './rtc';
+import { RTCPeerConnection, mediaDevices, MediaStream, audioStart, audioStop, setSpeaker, setRotaHandler, kulaklikVar, bgStart, bgStop, bgUpdate, setBgActionHandler, webPlay, webStop } from './rtc';
 
 type PC = any; // RTCPeerConnection (react-native-webrtc ya da tarayıcı)
 const peers: Record<string, PC> = {};
@@ -359,7 +359,10 @@ export function toggleMute() {
     setVoice({ vToast: `${sm.by ? displayName(sm.by) + ' seni' : 'Bir yetkili seni'} seste herkes için susturdu. Sadece yetkililer kaldırabilir.` }); return; }
   if (isListener()) { setVoice({ vToast: 'Sahnede dinleyicisin. Konuşmak için söz iste.' }); return; } const m = !st().muted; setVoice({ muted: m, ...(m ? {} : { deaf: false }) }); applyMute(); playSound(m ? 'mute' : 'unmute'); const ch = st().myVoice; if (ch?.startsWith('call:')) muteCallKit(ch.slice(5), m); }
 export function toggleDeaf() { const d = !st().deaf; setVoice({ deaf: d }); applyMute(); playSound(d ? 'deafen' : 'undeafen'); }
-export function toggleSpeaker() { const s = !st().speaker; setVoice({ speaker: s }); setSpeaker(s); }
+export function toggleSpeaker() {
+  const s = !st().speaker; setVoice({ speaker: s }); setSpeaker(s);
+  if (kulaklikVar()) setVoice({ vToast: 'Kulaklık bağlı: ses kulaklıktan gelmeye devam ediyor. Çıkarınca ' + (s ? 'hoparlöre' : 'ahizeye') + ' geçer.' });
+}
 
 // ---- Aramalar ----
 // Arama bildirimine dokunuldu: arayan hâlâ hatdaysa aramaya katıl, kapattıysa haber ver
@@ -417,6 +420,7 @@ export function declineCall() { const r = st().ringing; if (r) fire('callDecline
 let wired = false;
 export function wireVoice() {
   // Android bildirimindeki düğmeler
+  setRotaHandler(k => { if (st().myVoice) setVoice({ vToast: k ? '🎧 Ses kulaklığa geçti' : (st().speaker ? '🔊 Ses hoparlöre geçti' : 'Ses ahizeye geçti') }); });
   setBgActionHandler(a => { if (!st().myVoice) return; if (a === 'leave') leaveVoice(); else { if (st().ptt) setVoice({ ptt: false }); toggleMute(); } });
   if (wired) return; wired = true;
   onSocket('voiceJoined', ({ sid, name }: { sid: string; name: string }) => { peerNames[sid] = name;

@@ -1,8 +1,9 @@
 // Telefon (Android/iOS): WebRTC react-native-webrtc'den; ses yönlendirme (hoparlör / kulaklık / Bluetooth) InCallManager ile;
 // arka planda ses kesilmesin diye Android ön plan hizmeti (Notifee). Web önizlemesinde rtc.web.ts kullanılır.
-import { Platform } from 'react-native';
+import { DeviceEventEmitter, PermissionsAndroid, Platform } from 'react-native';
 import { RTCPeerConnection, mediaDevices, MediaStream } from 'react-native-webrtc';
 import InCallManager from 'react-native-incall-manager';
+import { KankaCall } from '../../modules/kanka-call';
 import notifee, { AndroidImportance, AndroidForegroundServiceType, EventType } from '@notifee/react-native';
 
 export { RTCPeerConnection, mediaDevices, MediaStream };
@@ -11,11 +12,43 @@ export { RTCPeerConnection, mediaDevices, MediaStream };
 let stopFg: (() => void) | null = null;
 if (Platform.OS === 'android') notifee.registerForegroundService(() => new Promise<void>(res => { stopFg = res; }));
 
-export async function audioStart(speaker: boolean) {
-  try { InCallManager.start({ media: 'audio' }); InCallManager.setForceSpeakerphoneOn(speaker); InCallManager.setKeepScreenOn(false); } catch {}
+// Ses yönü: Bluetooth / kablolu kulaklık bağlıysa ses ONLARA gider (Discord gibi), değilse hoparlör ya da ahize (seçime göre).
+// Eskiden hoparlör her zaman zorlanıyordu; zorla hoparlör bağlı Bluetooth kulaklığı da eziyordu.
+let tercihHoparlor = true, kulaklik = false;
+function rotaUygula() {
+  // null: zorlama yok, sistem seçer (kulaklık önce gelir); true: hoparlör; false: ahize
+  try { InCallManager.setForceSpeakerphoneOn(kulaklik ? (null as any) : tercihHoparlor); } catch {}
 }
-export function audioStop() { try { InCallManager.stop(); } catch {} }
-export function setSpeaker(on: boolean) { try { InCallManager.setForceSpeakerphoneOn(on); } catch {} }
+function kulaklikDegisti(k: boolean) { if (k === kulaklik) return; kulaklik = k; rotaUygula(); onRota?.(k); }
+// Android 12+: Bluetooth kulaklığı görmek için "Yakındaki cihazlar" izni gerekir (yoksa InCallManager Bluetooth'u hiç başlatmaz)
+async function btIzni() {
+  if (Platform.OS !== 'android' || Number(Platform.Version) < 31) return;
+  try {
+    const p = PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT;
+    if (!(await PermissionsAndroid.check(p))) await PermissionsAndroid.request(p, { title: 'Bluetooth kulaklık', message: 'Seste Bluetooth kulaklığını kullanabilmek için Kanka\'nın yakındaki cihazlara bağlanmasına izin ver.', buttonPositive: 'İzin ver', buttonNegative: 'Şimdi değil' });
+  } catch {}
+}
+let dinleyici: { remove: () => void } | null = null;
+let onRota: ((kulaklik: boolean) => void) | null = null;
+export const setRotaHandler = (fn: (k: boolean) => void) => { onRota = fn; };
+export const kulaklikVar = () => kulaklik;
+export async function audioStart(speaker: boolean) {
+  tercihHoparlor = speaker;
+  await btIzni();
+  if (!dinleyici) {
+    if (Platform.OS === 'android') { // InCallManager haber verir (başlarken de bir kez)
+      dinleyici = DeviceEventEmitter.addListener('onAudioDeviceChanged', (d: { availableAudioDeviceList?: string }) => {
+        let list: string[] = []; try { list = JSON.parse(d?.availableAudioDeviceList || '[]'); } catch {}
+        kulaklikDegisti(list.includes('BLUETOOTH') || list.includes('WIRED_HEADSET'));
+      });
+    } else if (KankaCall?.addListener) dinleyici = KankaCall.addListener('rota', e => kulaklikDegisti(!!e?.kulaklik));
+  }
+  try { InCallManager.start({ media: 'audio' }); InCallManager.setKeepScreenOn(false); } catch {}
+  if (Platform.OS === 'ios') { try { kulaklik = !!KankaCall?.kulaklik?.(); } catch {} }
+  rotaUygula();
+}
+export function audioStop() { try { InCallManager.stop(); } catch {} dinleyici?.remove(); dinleyici = null; kulaklik = false; }
+export function setSpeaker(on: boolean) { tercihHoparlor = on; rotaUygula(); }
 
 // Bildirimdeki düğmeler (uygulama arka plandayken de): mikrofonu aç/kapat, sesli odadan ayrıl
 let bgTitle = '', bgOn = false;
