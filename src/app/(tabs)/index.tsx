@@ -1,5 +1,5 @@
 import { useSolaKaydir } from '@/lib/kaydir';
-import { useMemo, useState, useEffect, useRef } from 'react';
+import { memo, useMemo, useState, useEffect, useRef } from 'react';
 import { Alert, Animated, PanResponder, Pressable, ScrollView, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
@@ -37,7 +37,10 @@ function FolderFace({ f, servers }: { f: Folder; servers: Server[] }) {
     </View>
   );
 }
-function ServerIcon({ s, active, onPress, onLongPress, onPressOut, lifted }: { s: Server; active: boolean; onPress: () => void; onLongPress: () => void; onPressOut: () => void; lifted?: boolean }) {
+// Satırlar sadece kendi verileri değişince yeniden çizilir (biri çevrimiçi olunca bütün liste baştan çizilmesin).
+// Dokunma işleyicileri karşılaştırılmaz: hepsi ref üzerinden en güncel hali çağırır; sırası değişen simge "sira" ile yenilenir.
+const ServerIcon = memo(ServerIconIc, (a, b) => a.s === b.s && a.active === b.active && a.lifted === b.lifted && a.sira === b.sira);
+function ServerIconIc({ s, active, onPress, onLongPress, onPressOut, lifted }: { s: Server; active: boolean; onPress: () => void; onLongPress: () => void; onPressOut: () => void; lifted?: boolean; sira?: string }) {
   const img = abs(s.iconImg);
   // Okunmamış oda varsa solda küçük beyaz çizgi (Discord gibi); susturulmuş sunucuda gösterme
   const unread = useKanka(st => !active && !(st.prefs as any)?.muted?.includes(s.id) && s.channels.some(c => c.type !== 'voice' && c.type !== 'stage' && isUnread(st, c.id)));
@@ -57,7 +60,12 @@ function SrvFace({ s, img, active }: { s: Server; img: string | null; active?: b
     <T style={{ fontFamily: F.black, fontSize: 16, color: active ? C.accent : C.ink2 }}>{(s.icon || s.name.slice(0, 2)).slice(0, 3)}</T>;
 }
 
-function ChannelRow({ c, sv, active, voiceUsers, onLong }: { c: Channel; sv?: Server; active?: boolean; voiceUsers?: string[]; onLong: (c: Channel) => void }) {
+// Çevrimiçi sayısı ayrı: durum değişiklikleri (en sık gelen güncelleme) sadece bu küçük yazıyı yeniler, ana ekranı değil
+function CevrimiciSayi({ members }: { members: string[] }) {
+  return <>{useKanka(st => { let n = 0; for (const m of members) { const p = st.presence[m]; if (p && p !== 'offline') n++; } return n; })}</>;
+}
+const ChannelRow = memo(ChannelRowIc);
+function ChannelRowIc({ c, sv, active, voiceUsers, onLong }: { c: Channel; sv?: Server; active?: boolean; voiceUsers?: string[]; onLong: (c: Channel) => void }) {
   const voice = c.type === 'voice' || c.type === 'stage';
   const n = voiceUsers?.length || 0;
   const live = useKanka(st => st.vLive[c.id]);
@@ -129,7 +137,6 @@ export default function Sunucular() {
   const solaKaydir = useSolaKaydir(); // sola kaydır: en son açık sohbete dön
   const servers = useKanka(s => s.servers);
   const voice = useKanka(s => s.voice);
-  const presence = useKanka(s => s.presence);
   const [sel, setSel] = useState<string | null>(null);
   useEffect(() => { getItem('kanka-son-sunucu').then(v => v && setSel(v)); }, []);
   const want = useKanka(s => s.selServer); // katılınca / kurunca başka ekrandan seçilen sunucu
@@ -200,7 +207,8 @@ export default function Sunucular() {
     const u = [...units]; const [x] = u.splice(index, 1); u.splice(Math.max(0, Math.min(u.length, to)), 0, x); saveUnits(u);
   };
   const unfolder = (sv: Server) => { const inF = menuPos(sv).inF; if (!inF) return; const u = unitsWithout(units, sv.id), at = u.findIndex(x => x.f?.id === inF.id); u.splice(at < 0 ? u.length : at + 1, 0, { id: sv.id }); saveUnits(u); };
-  const pick = (id: string) => { setSel(id); setPickedAt(want?.n ?? 0); setItem('kanka-son-sunucu', id); };
+  const wantRef = useRef(want); useEffect(() => { wantRef.current = want; }, [want]);
+  const pick = (id: string) => { setSel(id); setPickedAt(wantRef.current?.n ?? 0); setItem('kanka-son-sunucu', id); };
 
   const groups = useMemo(() => {
     if (!server) return [];
@@ -210,7 +218,6 @@ export default function Sunucular() {
     for (const k of server.categories) { const list = server.channels.filter(c => c.cat === k.id); if (list.length) out.push({ id: k.id, name: k.name, list }); }
     return out;
   }, [server]);
-  const online = server ? server.members.filter(m => presence[m] && presence[m] !== 'offline').length : 0;
   const banner = abs(server?.banner);
 
   return (
@@ -229,7 +236,7 @@ export default function Sunucular() {
               <View key={key} onLayout={e => { centers.current[i] = e.nativeEvent.layout.y + e.nativeEvent.layout.height / 2; }}>
                 {drag && drag.to === i && drag.to < drag.from && <View style={{ position: 'absolute', top: -6, left: 16, right: 16, height: 3, borderRadius: 2, backgroundColor: C.accent }} />}
                 {sv ? (
-                  <ServerIcon s={sv} active={sv.id === server?.id} lifted={lifted} onPress={() => pick(sv.id)} onLongPress={() => startDrag(key, i)} onPressOut={() => pressOut(key, () => setSrvMenu(sv))} />
+                  <ServerIcon s={sv} active={sv.id === server?.id} lifted={lifted} sira={key + ':' + i} onPress={() => pick(sv.id)} onLongPress={() => startDrag(key, i)} onPressOut={() => pressOut(key, () => setSrvMenu(sv))} />
                 ) : u.f && (
                   <View style={{ width: 72, alignItems: 'center', opacity: lifted ? 0.3 : 1 }}>
                     <View style={{ width: 62, alignItems: 'center', gap: 10, borderRadius: 18, paddingBottom: u.f.open ? 7 : 0, backgroundColor: u.f.open ? fCol(u.f) + '29' : 'transparent' }}>
@@ -241,7 +248,7 @@ export default function Sunucular() {
                           {u.f.open ? <Icon name="folder" size={26} color={fCol(u.f)} stroke={2.2} /> : <FolderFace f={u.f} servers={servers} />}
                         </Pressable>
                       </View>
-                      {u.f.open && u.f.ids.map(id => { const m = servers.find(x => x.id === id); return m ? <ServerIcon key={id} s={m} active={m.id === server?.id} onPress={() => pick(m.id)} onLongPress={() => setSrvMenu(m)} onPressOut={() => {}} /> : null; })}
+                      {u.f.open && u.f.ids.map(id => { const m = servers.find(x => x.id === id); return m ? <ServerIcon key={id} s={m} active={m.id === server?.id} sira={id} onPress={() => pick(m.id)} onLongPress={() => setSrvMenu(m)} onPressOut={() => {}} /> : null; })}
                     </View>
                   </View>
                 )}
@@ -278,7 +285,7 @@ export default function Sunucular() {
                 <Icon name={canAdmin(server) ? 'settings' : 'userAdd'} size={20} color="#fff" />
               </Pressable>
               <T accessibilityRole="header" numberOfLines={1} style={{ fontFamily: F.black, fontSize: 19 }}>{server.name}</T>
-              <T style={{ fontSize: 12.5, color: '#d4d4d8', marginTop: 2 }}>{server.members.length} üye · {online} çevrimiçi</T>
+              <T style={{ fontSize: 12.5, color: '#d4d4d8', marginTop: 2 }}>{server.members.length} üye · <CevrimiciSayi members={server.members} /> çevrimiçi</T>
             </View>
             <ScrollView contentContainerStyle={{ padding: 8, paddingBottom: 24 }}>
               <OnbCard serverId={server.id} />
