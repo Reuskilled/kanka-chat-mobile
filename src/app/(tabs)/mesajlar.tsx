@@ -4,7 +4,8 @@ import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
-import { useKanka, dmPeers, activityText, displayName, isUnread, decPrev } from '@/lib/kanka';
+import { useKanka, dmPeers, activityText, displayName, isUnread, decPrev, markRead } from '@/lib/kanka';
+import { KaydirSatir } from '@/components/KaydirSatir';
 import type { Inner } from '@/lib/e2e';
 import type { Dm } from '@/lib/types';
 import { T, IconButton } from '@/components/ui';
@@ -33,7 +34,9 @@ function DmRow({ d }: { d: Dm }) {
   const prevText = p ? (p.e ? (inner ? inner.t || (inner.g ? 'GIF' : inner.au ? 'Sesli mesaj' : inner.f ? 'Dosya' : 'Mesaj') : 'Mesaj') : p.t || '') : '';
   const off = !group && (!pres[other] || pres[other] === 'offline');
   const title = group ? d.name || (d.members || []).filter(n => n !== me).join(', ') : u?.displayName || other;
+  // Sağa kaydır: okundu işaretle (okunmamış varsa)
   return (
+    <KaydirSatir radius={0} bg={C.bg} sag={unread ? { t: 'Okundu', ic: 'check', c: '#2563eb', on: () => markRead(d.id) } : null}>
     <Pressable accessibilityRole="button" accessibilityLabel={`${title} ile sohbet`} onPress={() => router.push({ pathname: '/kanal/[id]', params: { id: d.id } })}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: pressed ? C.hover : 'transparent', opacity: off ? 0.6 : 1 })}>
       {!group && <AfisArka id={u?.nameBanner} radius={0} />}
@@ -57,6 +60,7 @@ function DmRow({ d }: { d: Dm }) {
         </View>
       </View>
     </Pressable>
+    </KaydirSatir>
   );
 }
 

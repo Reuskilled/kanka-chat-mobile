@@ -8,7 +8,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
 import { abs } from '@/lib/config';
-import { fire, getState, liveInfo, type LiveInfo, orderServers, savePrefs, useKanka, railUnits, saveUnits, unitsWithout, newFolderId, folderName, FOLDER_COLORS, FOLDER_COLOR_AD, type Unit, openPicks, isUnread } from '@/lib/kanka';
+import { fire, getState, liveInfo, type LiveInfo, orderServers, savePrefs, useKanka, railUnits, saveUnits, unitsWithout, newFolderId, folderName, FOLDER_COLORS, FOLDER_COLOR_AD, type Unit, openPicks, isUnread, markRead } from '@/lib/kanka';
+import { KaydirSatir } from '@/components/KaydirSatir';
 import { getItem, setItem } from '@/lib/storage';
 import type { Channel, Folder, Server } from '@/lib/types';
 import { OdaAdi, OdaSimgesi, odaSimgeVar } from '@/components/OdaAdi';
@@ -64,6 +65,7 @@ function ChannelRow({ c, sv, active, voiceUsers, onLong }: { c: Channel; sv?: Se
   const [peek, setPeek] = useState<string | null>(null);
   return (
     <View>
+      <KaydirSatir radius={10} bg={C.panel} sag={unread ? { t: 'Okundu', ic: 'check', c: '#2563eb', on: () => markRead(c.id) } : null}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={(voice ? 'Sesli oda ' : 'Kanal ') + c.name}
@@ -86,6 +88,7 @@ function ChannelRow({ c, sv, active, voiceUsers, onLong }: { c: Channel; sv?: Se
         {unread && <View accessibilityLabel="Okunmamış mesaj var" style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.ink }} />}
         {n > 0 && <T style={{ fontSize: 12, color: C.online, fontFamily: F.heavy }}>{n} kişi</T>}
       </Pressable>
+      </KaydirSatir>
       {n > 0 && (
         <View style={{ flexDirection: 'row', gap: 4, paddingLeft: 36, paddingBottom: 6 }}>
           {voiceUsers!.slice(0, 8).map(u => live?.includes(u) ? (

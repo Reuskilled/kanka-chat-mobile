@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Alert, Animated, Modal, PanResponder, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -140,6 +140,17 @@ export default function Ses() {
   const [sheet, setSheet] = useState<'ping' | 'sb' | 'ins' | null>(null), [modOf, setModOf] = useState<string | null>(null);
   useEffect(() => { if (!vToast) return; const t = setTimeout(() => setVoice({ vToast: null }), 5000); return () => clearTimeout(t); }, [vToast]);
   const run = async (f: () => Promise<{ error?: string }>) => { const r = await f(); if (r.error) Alert.alert('Olmadı', r.error); };
+  // Discord gibi: aşağı kaydırınca ses ekranı küçülür (sesten çıkmaz, alttaki çubukta kalır)
+  const [ty] = useState(() => new Animated.Value(0));
+  const [kucult] = useState(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => g.dy > 24 && g.dy > Math.abs(g.dx) * 1.6,
+    onPanResponderMove: (_, g) => ty.setValue(Math.max(0, g.dy)),
+    onPanResponderRelease: (_, g) => {
+      if (g.dy > 140 || (g.dy > 60 && g.vy > 0.8)) Animated.timing(ty, { toValue: 900, duration: 180, useNativeDriver: true }).start(() => { router.back(); setTimeout(() => ty.setValue(0), 400); });
+      else Animated.spring(ty, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+    },
+    onPanResponderTerminate: () => Animated.spring(ty, { toValue: 0, useNativeDriver: true }).start(),
+  }));
 
   const people = useMemo(() => {
     const list = ch && !ch.startsWith('call:') && voice[ch] ? voice[ch] : [me, ...vPeers];
@@ -165,8 +176,9 @@ export default function Ses() {
   const status = outgoing && !vPeers.length ? 'Çalıyor…' : 'Bağlı';
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bgDeep, paddingTop: insets.top }}>
-      <View style={{ height: 64, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8 }}>
+    <Animated.View {...kucult.panHandlers} style={{ flex: 1, backgroundColor: C.bgDeep, paddingTop: insets.top, transform: [{ translateY: ty }] }}>
+      <View accessible accessibilityLabel="Küçültmek için aşağı kaydır" style={{ alignItems: 'center', paddingTop: 6 }}><View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: C.lineStrong }} /></View>
+      <View style={{ height: 58, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8 }}>
         <IconButton label="Küçült" onPress={() => router.back()}><Icon name="down" stroke={2.4} /></IconButton>
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -181,7 +193,7 @@ export default function Ses() {
         {!isCall && <IconButton label="Arena oyunları" onPress={() => router.push({ pathname: '/arena' as any, params: { ch } })}><Icon name="game" size={22} color={C.muted} /></IconButton>}
         {!isCall && <IconButton label="Oda sohbeti" onPress={() => router.push({ pathname: '/kanal/[id]', params: { id: ch } })}><Icon name="chat" size={21} color={C.muted} /></IconButton>}
       </View>
-      <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, padding: 12 }}>
+      <ScrollView alwaysBounceVertical={false} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, padding: 12 }}>
         {tiles.map(t => {
           const f = flags?.[t.name];
           return <Tile key={t.name} t={t} onOpen={() => setFull(t.name)} onLong={!t.me && modOk ? () => setModOf(t.name) : undefined} speaking={!!speaking[t.name]} muted={t.me ? muted || deaf : f?.m} deaf={t.me ? deaf : f?.d} />;
@@ -210,6 +222,6 @@ export default function Ses() {
         {fullTile && <BuyukGoruntu t={fullTile} title={fullTile.me ? 'Sen' : users[fullTile.name]?.displayName || fullTile.name} onClose={() => setFull(null)}
           onStop={fullTile.live && fullTile.sid ? () => { watchStream(fullTile.sid!, false); setFull(null); } : undefined} />}
       </Modal>
-    </View>
+    </Animated.View>
   );
 }

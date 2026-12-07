@@ -142,9 +142,14 @@ export default function Kanal() {
   // iPhone'da geçiş ve geri kaydırma sistemin (native stack); kendi kayma animasyonumuz sadece Android'de
   const nativeNav = Platform.OS === 'ios';
   const [tx] = useState(() => new Animated.Value(nativeNav ? 0 : W));
-  const gest = useRef({ members: false, w: W, leaving: false });
+  const gest = useRef({ members: false, w: W, leaving: false, sola: null as null | (() => void) });
   const [leaving, setLeaving] = useState(false);
-  useEffect(() => { gest.current.members = !isDm && !!f; gest.current.w = W; });
+  // Sola kaydırma (Discord gibi): sunucuda üye listesi, grupta grup bilgisi, DM'de karşıdakinin profili
+  useEffect(() => {
+    gest.current.w = W;
+    gest.current.sola = !isDm && f ? () => setPanel('uyeler') : id.startsWith('g:') ? () => setPanel('grup') : other ? () => openUser(other) : null;
+    gest.current.members = !!gest.current.sola;
+  });
   useEffect(() => {
     setSonKanal(id);
     if (!nativeNav) Animated.timing(tx, { toValue: 0, duration: 230, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
@@ -168,7 +173,7 @@ export default function Kanal() {
     onPanResponderTerminationRequest: () => false,
     onPanResponderMove: (_, g) => { if (g.dx > 0 && !gest.current.leaving) tx.setValue(g.dx); },
     onPanResponderRelease: (_, g) => {
-      if (g.dx < -60 && gest.current.members) { setPanel('uyeler'); return; }
+      if (g.dx < -60 && gest.current.sola) { gest.current.sola(); return; }
       if (g.dx > gest.current.w * 0.3 || (g.dx > 40 && g.vx > 0.5)) goBack();
       else Animated.spring(tx, { toValue: 0, useNativeDriver: true, bounciness: 0, speed: 18 }).start();
     },

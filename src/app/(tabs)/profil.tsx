@@ -51,6 +51,7 @@ export default function Profil() {
   const benAkt = useKanka(s => (s.me ? s.users[s.me]?.activities : null)); // masaüstünde oynadığın oyun, Spotify'da dinlediğin şarkı
   const pres = useKanka(s => s.presence[s.me || ''] || 'online');
   const friends = useKanka(s => s.friends.length);
+  const staff = useKanka(s => s.staff), rcSite = useKanka(s => s.rcSite);
   const blockedN = useKanka(s => s.blocked.length);
   const satis = useSparkSatis();
   const reqIn = useKanka(s => s.reqIn.length);
@@ -133,6 +134,9 @@ export default function Profil() {
         <Sep />
         {(satis || !!u.sp) && <Row icon="zap" label="Kanka Spark" value={u.sp ? 'Açık' : undefined} onPress={() => router.push('/spark' as any)} />}
       </View>
+      {!!staff && <View style={{ marginHorizontal: 16, marginTop: 12, borderRadius: 16, backgroundColor: C.panel, overflow: 'hidden' }}>
+        <Row icon="shield" label="Yönetim paneli" value={rcSite ? `${rcSite} şikayet` : 'Kanka ekibi'} onPress={() => router.push('/yonetim' as any)} />
+      </View>}
       <View style={{ marginHorizontal: 16, marginTop: 12, borderRadius: 16, backgroundColor: C.panel, overflow: 'hidden' }}>
         <Row icon="users" label="Engellediklerin" value={blockedN ? String(blockedN) : undefined} onPress={() => router.push('/engellenenler' as any)} />
         <Sep />
