@@ -7,13 +7,14 @@ import { C, F } from '@/lib/theme';
 import { useKanka, setVoice } from '@/lib/kanka';
 import { yayinVar } from '@/lib/yayin';
 import { dikKilitle, serbestBirak, yatayKilitle } from '@/lib/yon';
-import { leaveVoice, pttHold, setPtt, toggleDeaf, toggleMute, toggleSpeaker, voiceTitle, toggleCam, toggleScreen, flipCam, watchStream, getLocalVideo, getRemoteVideo, sidOf } from '@/lib/voice';
+import { leaveVoice, pttHold, setPtt, toggleDeaf, toggleMute, cikisSec, cikisYenile, sesCikislari, type Rota, voiceTitle, toggleCam, toggleScreen, flipCam, watchStream, getLocalVideo, getRemoteVideo, sidOf } from '@/lib/voice';
 import { VideoView } from '@/components/VideoView';
 import { T, IconButton } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
 import { AfisArka, StilliIsim } from '@/components/Kozmetik';
 import { InstrumentSheet } from '@/components/Instrument';
+import { Sheet } from '@/components/AdminUI';
 import { PingSheet, SoundboardSheet, StageBar, VoiceModSheet, canModVoice } from '@/components/VoicePanels';
 
 type TileInfo = { name: string; me: boolean; sid: string | null; video: any; mirror: boolean; live: boolean; watching: boolean; sharing: boolean };
@@ -120,6 +121,32 @@ function Ctl({ label, icon, on, danger, onPress, short }: { label: string; icon:
   );
 }
 
+// Ses çıkışı: Discord'daki gibi hoparlör düğmesine basınca Bluetooth / kulaklık / hoparlör / telefon seçilir
+const CIKIS: Record<string, [string, string]> = { hoparlor: ['Hoparlör', 'speaker'], ahize: ['Ahize', 'phone'], bt: ['Bluetooth', 'headphones'], kablolu: ['Kulaklık', 'headphones'], araba: ['Araba', 'speaker'] };
+function CikisSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [list, setList] = useState<Rota[] | null>(null);
+  useEffect(() => { if (!open) return; let ok = true; sesCikislari().then(l => ok && setList(l)); return () => { ok = false; }; }, [open]);
+  const sec = (r: Rota) => { cikisSec(r.id); onClose(); };
+  return (
+    <Sheet open={open} onClose={onClose} title="Ses çıkışı">
+      <View style={{ borderRadius: 16, backgroundColor: C.card, overflow: 'hidden' }}>
+        {(list || []).map((r, i, a) => (
+          <Pressable key={r.id} accessibilityRole="radio" accessibilityState={{ selected: r.secili }} onPress={() => sec(r)}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 58, paddingHorizontal: 16, backgroundColor: pressed ? C.hover : 'transparent', borderBottomWidth: i === a.length - 1 ? 0 : 1, borderBottomColor: C.line })}>
+            <Icon name={CIKIS[r.tur]?.[1] || 'speaker'} size={22} color={r.secili ? C.accent : C.ink} />
+            <View style={{ flex: 1 }}>
+              <T style={{ fontFamily: F.heavy, fontSize: 15.5, color: r.secili ? C.accent : C.ink }}>{r.ad}</T>
+              {r.tur === 'ahize' && <T style={{ fontSize: 12.5, color: C.muted }}>Telefonla konuşur gibi, kulağına tut</T>}
+            </View>
+            {r.secili && <Icon name="check" size={20} color={C.accent} />}
+          </Pressable>
+        ))}
+      </View>
+      {list && !list.some(r => r.tur === 'bt' || r.tur === 'kablolu') && <T style={{ fontSize: 12.5, color: C.faint }}>Bluetooth ya da kablolu kulaklık bağlayınca burada çıkar; bağlanınca ses kendiliğinden ona geçer.</T>}
+    </Sheet>
+  );
+}
+
 export default function Ses() {
   const insets = useSafeAreaInsets();
   const me = useKanka(s => s.me)!;
@@ -128,7 +155,7 @@ export default function Ses() {
   const vPeers = useKanka(s => s.vPeers);
   const flags = useKanka(s => (ch ? s.vflags[ch] : undefined));
   const speaking = useKanka(s => s.speaking);
-  const ptt = useKanka(s => s.ptt), muted = useKanka(s => s.muted), deaf = useKanka(s => s.deaf), speaker = useKanka(s => s.speaker);
+  const ptt = useKanka(s => s.ptt), muted = useKanka(s => s.muted), deaf = useKanka(s => s.deaf), speaker = useKanka(s => s.speaker), cikis = useKanka(s => s.sesCikis);
   const outgoing = useKanka(s => s.outgoing);
   const connecting = useKanka(s => s.vConnecting);
   const myCam = useKanka(s => s.myCam), myScreen = useKanka(s => s.myScreen), camFront = useKanka(s => s.camFront);
@@ -137,7 +164,7 @@ export default function Ses() {
   const vToast = useKanka(s => s.vToast);
   const users = useKanka(s => s.users);
   const [full, setFull] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<'ping' | 'sb' | 'ins' | null>(null), [modOf, setModOf] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<'ping' | 'sb' | 'ins' | 'cikis' | null>(null), [modOf, setModOf] = useState<string | null>(null);
   useEffect(() => { if (!vToast) return; const t = setTimeout(() => setVoice({ vToast: null }), 5000); return () => clearTimeout(t); }, [vToast]);
   const run = async (f: () => Promise<{ error?: string }>) => { const r = await f(); if (r.error) Alert.alert('Olmadı', r.error); };
   // Discord gibi: aşağı kaydırınca ses ekranı küçülür (sesten çıkmaz, alttaki çubukta kalır)
@@ -207,7 +234,7 @@ export default function Ses() {
       )}
       <PttBar />
       <View style={{ paddingTop: 16, paddingBottom: insets.bottom + 22, paddingHorizontal: 12, backgroundColor: C.panel, borderTopLeftRadius: ptt ? 0 : 24, borderTopRightRadius: ptt ? 0 : 24, flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Ctl label={speaker ? 'Hoparlör' : 'Ahize'} icon="speaker" on={speaker} onPress={toggleSpeaker} />
+        <Ctl label={`Ses çıkışı: ${CIKIS[cikis]?.[0] || 'Hoparlör'}, değiştirmek için dokun`} short={CIKIS[cikis]?.[0] || (speaker ? 'Hoparlör' : 'Ahize')} icon={CIKIS[cikis]?.[1] || 'speaker'} on={cikis !== 'ahize'} onPress={() => { cikisYenile(); setSheet('cikis'); }} />
         <Ctl label={muted || deaf ? 'Mikrofon kapalı' : 'Mikrofon'} short="Mikrofon" icon={muted || deaf ? 'micOff' : 'mic'} on={!(muted || deaf)} onPress={toggleMute} />
         <Ctl label={myCam ? 'Kamerayı kapat' : 'Kamerayı aç'} short="Kamera" icon={myCam ? 'video' : 'videoOff'} on={myCam} onPress={() => run(toggleCam)} />
         {(Platform.OS !== 'ios' || yayinVar()) && <Ctl label={myScreen ? 'Ekran paylaşımını durdur' : 'Ekranı paylaş'} short="Ekran" icon="screen" on={myScreen} onPress={() => run(toggleScreen)} />}
@@ -215,6 +242,7 @@ export default function Ses() {
         <Ctl label="Ayrıl" icon="hangup" danger onPress={() => { leaveVoice(); router.back(); }} />
       </View>
       <PingSheet open={sheet === 'ping'} onClose={() => setSheet(null)} />
+      <CikisSheet open={sheet === 'cikis'} onClose={() => setSheet(null)} />
       <SoundboardSheet ch={ch} open={sheet === 'sb'} onClose={() => setSheet(null)} />
       <InstrumentSheet open={sheet === 'ins'} onClose={() => setSheet(null)} />
       <VoiceModSheet ch={ch} name={modOf} onClose={() => setModOf(null)} />

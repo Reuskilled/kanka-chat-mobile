@@ -11,6 +11,7 @@ export const YENILIKLER: Yenilik[] = [
     'iPhone\'da seste bir ses çaldıktan sonra mikrofonun ya da hoparlörün susması düzeltildi',
     'Bağlantı takılırsa ses kendiliğinden toparlanır; gerekirse odaya sessizce yeniden girer',
     'Seste Bluetooth ya da kablolu kulaklık bağlıysa ses artık kulaklıktan gelir; çıkarınca hoparlöre döner',
+    'Seste hoparlör düğmesine bas: Bluetooth, kulaklık, hoparlör ya da telefon gibi kulağa (ahize) seç',
     'Profil kartı yukarı çekince tam ekran olur, aşağı çekince kapanır; bütün alttan açılan pencereler içerikten tutup aşağı çekince kapanır',
   ] },
   { id: 12, tarih: '7 Aralık 2026', baslik: 'Kaydırarak kullan', maddeler: [
