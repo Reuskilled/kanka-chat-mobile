@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platfo
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
-import { editMsg, findChannel, forwardMsg, gifs, noteGet, noteSet, schedule, scheduledList, sendKind, threadReply, unschedule, useKanka, type Gif, type Scheduled } from '@/lib/kanka';
+import { editMsg, findChannel, forwardMsg, gifFavSet, gifs, showToast, noteGet, noteSet, schedule, scheduledList, sendKind, threadReply, unschedule, useKanka, type Gif, type Scheduled } from '@/lib/kanka';
 import type { Msg } from '@/lib/types';
 import { Sheet, Chips } from './AdminUI';
 import { T, Field, Button, IconButton } from './ui';
@@ -18,25 +18,46 @@ const input = { minHeight: 48, borderRadius: 12, backgroundColor: C.card, border
 // ---- GIF ----
 export function GifSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [q, setQ] = useState(''), [items, setItems] = useState<Gif[] | null>(null), [err, setErr] = useState('');
+  const [fav, setFav] = useState(false);
+  const favs = useKanka(s => s.gifFav);
   const seq = useRef(0);
   useEffect(() => {
-    if (!open) return;
+    if (!open || fav) return;
     const my = ++seq.current;
     const t = setTimeout(async () => { const r = await gifs(q.trim()); if (my !== seq.current) return; setItems(r.items); setErr(r.error || ''); }, q ? 350 : 0);
     return () => clearTimeout(t);
-  }, [q, open]);
+  }, [q, open, fav]);
   const pick = async (g: Gif) => { onClose(); const e = await sendKind({ kind: 'text', text: '', gif: g }); if (e) Alert.alert('Gönderilemedi', e); };
+  const yildiz = async (g: Gif) => { const on = !favs.some(x => x.url === g.url); const e = await gifFavSet(g, on); if (e) Alert.alert('Olmadı', e); else showToast(on ? 'Favori GIF\'lere eklendi ⭐' : 'Favorilerden çıkarıldı'); };
+  const liste = fav ? favs : items;
   return (
     <Sheet open={open} onClose={onClose} title="GIF">
-      <TextInput value={q} onChangeText={setQ} placeholder="GIF ara" placeholderTextColor={C.faint} accessibilityLabel="GIF ara" style={input} />
-      {!!err && <T style={{ color: C.danger }}>{err}</T>}
-      {items === null ? <ActivityIndicator color={C.accent} /> : (
+      <TextInput value={q} onChangeText={t => { setQ(t); if (t) setFav(false); }} placeholder="GIF ara" placeholderTextColor={C.faint} accessibilityLabel="GIF ara" style={input} />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: fav }} onPress={() => setFav(f => !f)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1.5, borderColor: fav ? '#ffc93c' : C.lineStrong, backgroundColor: fav ? 'rgba(255,201,60,0.12)' : 'transparent' }}>
+          <Icon name="starFill" size={15} color="#ffc93c" />
+          <T style={{ fontFamily: F.heavy, fontSize: 13.5, color: fav ? '#ffc93c' : C.ink }}>Favoriler{favs.length ? ` · ${favs.length}` : ''}</T>
+        </Pressable>
+      </View>
+      {!!err && !fav && <T style={{ color: C.danger }}>{err}</T>}
+      {liste === null ? <ActivityIndicator color={C.accent} /> : fav && !liste.length ? (
+        <T style={{ color: C.muted, textAlign: 'center', padding: 24 }}>Henüz favori GIF yok. Bir GIF’in köşesindeki yıldıza bas ya da sohbette GIF’e uzun bas, burada dursun.</T>
+      ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {items.map(g => (
-            <Pressable key={g.url} accessibilityRole="imagebutton" accessibilityLabel={g.title || 'GIF'} onPress={() => pick(g)} style={{ width: '48.5%', aspectRatio: g.w && g.h ? Math.max(0.6, Math.min(1.8, g.w / g.h)) : 1.3, borderRadius: 10, overflow: 'hidden', backgroundColor: C.field }}>
-              <Image source={{ uri: g.prev || g.url }} style={{ flex: 1 }} contentFit="cover" autoplay />
-            </Pressable>
-          ))}
+          {liste.map(g => {
+            const on = favs.some(x => x.url === g.url);
+            return (
+              <Pressable key={g.url} accessibilityRole="imagebutton" accessibilityLabel={g.title || 'GIF'} accessibilityHint="Gönderir; basılı tutunca favorilere ekler ya da çıkarır" onPress={() => pick(g)} onLongPress={() => yildiz(g)} delayLongPress={350}
+                style={{ width: '48.5%', aspectRatio: g.w && g.h ? Math.max(0.6, Math.min(1.8, g.w / g.h)) : 1.3, borderRadius: 10, overflow: 'hidden', backgroundColor: C.field }}>
+                <Image source={{ uri: g.prev || g.url }} style={{ flex: 1 }} contentFit="cover" autoplay />
+                <Pressable accessibilityRole="button" accessibilityLabel={on ? 'Favorilerden çıkar' : 'Favorilere ekle'} hitSlop={6} onPress={() => yildiz(g)}
+                  style={{ position: 'absolute', top: 6, right: 6, width: 30, height: 30, borderRadius: 9, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name={on ? 'starFill' : 'star'} size={16} color={on ? '#ffc93c' : '#fff'} />
+                </Pressable>
+              </Pressable>
+            );
+          })}
         </View>
       )}
     </Sheet>

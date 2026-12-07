@@ -44,6 +44,7 @@ const P: Record<string, (c: string) => React.ReactNode> = {
   more: () => (<><Circle cx={5} cy={12} r={1.2} /><Circle cx={12} cy={12} r={1.2} /><Circle cx={19} cy={12} r={1.2} /></>),
   gif: () => (<><Rect x={3} y={5} width={18} height={14} rx={3} /><Path d="M10 10H8.5a1.5 1.5 0 0 0 0 3H10v-1.2M13 10v4M16 14v-4h2.2M16 12h1.8" /></>),
   star: () => <Path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" />,
+  starFill: (c: string) => <Path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill={c} />,
   game: () => (<><Rect x={2.5} y={7} width={19} height={11} rx={5} /><Path d="M7 11v3M5.5 12.5h3" /><Circle cx={15.5} cy={11.5} r={0.6} /><Circle cx={17.5} cy={13.5} r={0.6} /></>),
   check: () => <Path d="m5 12.5 4.5 4.5L19 7.5" />,
   cake: () => (<><Path d="M4 21h16M5 21v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7" /><Path d="M5 16c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0M12 12V9M12 6.5v-.01" /></>),

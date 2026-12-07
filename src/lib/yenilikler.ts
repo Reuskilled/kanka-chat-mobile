@@ -7,6 +7,7 @@ export type Yenilik = { id: number; tarih: string; baslik: string; maddeler: str
 export const YENILIKLER: Yenilik[] = [
   { id: 13, tarih: '7 Aralık 2026', baslik: 'Uzun bas, kaydet · daha sağlam ses', maddeler: [
     'Mesaja ya da resme uzun bas: fotoğrafı ve videoyu galerine kaydet, dosyayı indir, paylaş',
+    'Favori GIF\'ler: GIF panelinde yıldıza bas ya da sohbetteki GIF\'e uzun bas; Favoriler sekmesinde durur, bilgisayarla aynı',
     'iPhone\'da seste bir ses çaldıktan sonra mikrofonun ya da hoparlörün susması düzeltildi',
     'Bağlantı takılırsa ses kendiliğinden toparlanır; gerekirse odaya sessizce yeniden girer',
   ] },
