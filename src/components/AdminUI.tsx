@@ -1,6 +1,6 @@
 // Yönetim ekranlarının ortak parçaları: başlık, bölüm, satır, seçim çipleri, alttan açılan pencere
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, Switch, View, useWindowDimensions } from 'react-native';
+import { Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, Switch, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
@@ -76,39 +76,70 @@ export function Chips<V extends string | number>({ value, options, onChange }: {
   );
 }
 
-// Alttan açılan pencere (klavye açılınca yukarı kayar)
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title?: string; children: ReactNode }) {
+// Alttan açılan pencere (klavye açılınca yukarı kayar). Discord gibi: aşağı kaydırınca kapanır.
+// İçerik en üstteyken kaydırma pencereye geçer: aşağı çekince kapanır, yukarı çekince içerik kayar.
+// buyur: yarım açılır, yukarı çekince tam ekran olur (profil kartı gibi); tam ekrandan aşağı çekince önce küçülür.
+export function Sheet({ open, onClose, title, children, buyur }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; buyur?: boolean }) {
   const insets = useSafeAreaInsets();
   const { height: H } = useWindowDimensions();
-  // Aşağı sürükleyince kapanır (içerik en üstteyken ya da tutamaçtan)
+  const fullH = H - insets.top - 6, ofs = buyur ? Math.max(0, fullH - Math.round(H * 0.68)) : 0;
   const [ty] = useState(() => new Animated.Value(0));
-  const sc = useRef({ y: 0, h: H, close: onClose });
-  useEffect(() => { sc.current.h = H; sc.current.close = onClose; });
-  useEffect(() => { if (open) { ty.setValue(0); sc.current.y = 0; } }, [open, ty]);
+  const [tam, setTam] = useState(false), [kaydir, setKaydir] = useState(false);
+  const scRef = useRef<ScrollViewInstance | null>(null);
+  const sc = useRef({ y: 0, H, ofs, base: ofs, tam: false, kay: false, close: onClose, setTam, setKaydir, buyur: !!buyur });
+  useEffect(() => { Object.assign(sc.current, { H, ofs, close: onClose, buyur: !!buyur }); if (!sc.current.tam) sc.current.base = ofs; });
+  // Her açılışta yarım boyda ve en üstte başla
+  const [acik0, setAcik0] = useState(open);
+  if (open !== acik0) { setAcik0(open); if (open) { setTam(false); setKaydir(false); } }
+  useEffect(() => {
+    if (!open) return;
+    Object.assign(sc.current, { y: 0, tam: false, kay: false, base: sc.current.ofs });
+    ty.setValue(sc.current.ofs);
+  }, [open, ty]);
   // eslint-disable-next-line react-hooks/refs
   const [pan] = useState(() => {
-    const want = (g: { dx: number; dy: number }) => sc.current.y <= 0 && g.dy > 6 && g.dy > Math.abs(g.dx) * 1.4;
+    const c = sc.current;
+    const git = (to: number, done?: () => void) => Animated.spring(ty, { toValue: to, useNativeDriver: true, bounciness: 2, speed: 16 }).start(done);
+    const kapat = () => Animated.timing(ty, { toValue: c.H, duration: 180, useNativeDriver: true }).start(() => c.close());
+    const want = (g: { dx: number; dy: number }) => Math.abs(g.dy) > 6 && Math.abs(g.dy) > Math.abs(g.dx) * 1.4 && (c.y <= 0 || (c.buyur && !c.tam));
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) => want(g),
       onMoveShouldSetPanResponder: (_, g) => want(g),
       onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_, g) => ty.setValue(Math.max(0, g.dy)),
-      onPanResponderRelease: (_, g) => {
-        if (g.dy > 120 || g.vy > 0.9) Animated.timing(ty, { toValue: sc.current.h, duration: 180, useNativeDriver: true }).start(() => sc.current.close());
-        else Animated.spring(ty, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+      onPanResponderMove: (_, g) => {
+        if (g.dy >= 0) { ty.setValue(c.base + g.dy); return; }
+        if (c.buyur && !c.tam) { ty.setValue(Math.max(0, c.base + g.dy)); return; } // yukarı: büyüt
+        ty.setValue(c.base); scRef.current?.scrollTo({ y: -g.dy, animated: false }); // tam ekranda en üstteyken yukarı: içeriği kaydır
       },
-      onPanResponderTerminate: () => Animated.spring(ty, { toValue: 0, useNativeDriver: true }).start(),
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > 0) {
+          if (g.dy > 120 || g.vy > 0.9) {
+            if (c.buyur && c.tam && g.dy < c.H * 0.4 && g.vy < 1.8) { c.tam = false; c.base = c.ofs; c.setTam(false); git(c.ofs); } // tam ekrandan: önce küçül
+            else kapat();
+          } else git(c.base);
+          return;
+        }
+        if (c.buyur && !c.tam) {
+          if (-g.dy > 60 || g.vy < -0.6) { c.tam = true; c.base = 0; c.setTam(true); git(0); } else git(c.base);
+          return;
+        }
+        if (-g.dy > 4) { const y = -g.dy + Math.max(0, -g.vy) * 220; scRef.current?.scrollTo({ y, animated: true }); }
+      },
+      onPanResponderTerminate: () => git(c.base),
     });
   });
-  const dim = ty.interpolate({ inputRange: [0, 400], outputRange: [1, 0], extrapolate: 'clamp' });
+  const dim = ty.interpolate({ inputRange: [ofs, ofs + 400], outputRange: [1, 0], extrapolate: 'clamp' });
+  const kaydirAcik = kaydir && (!buyur || tam);
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <Animated.View style={{ flex: 1, opacity: dim }}><Pressable accessibilityLabel="Kapat" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }} /></Animated.View>
-        <Animated.View {...pan.panHandlers} style={{ maxHeight: '88%', backgroundColor: C.panel, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingBottom: insets.bottom + 12, transform: [{ translateY: ty }] }}>
-          <View accessible accessibilityLabel="Kapatmak için aşağı kaydır" style={{ alignItems: 'center', paddingTop: 8, paddingBottom: 4 }}><View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: C.lineStrong }} /></View>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <Animated.View style={{ position: 'absolute', inset: 0, opacity: dim }}><Pressable accessibilityLabel="Kapat" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }} /></Animated.View>
+        <Animated.View {...pan.panHandlers} style={{ ...(buyur ? { height: fullH } : { maxHeight: '88%' }), backgroundColor: C.panel, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingBottom: insets.bottom + 12, transform: [{ translateY: ty }] }}>
+          <View accessible accessibilityLabel={buyur ? 'Büyütmek için yukarı, kapatmak için aşağı kaydır' : 'Kapatmak için aşağı kaydır'} style={{ alignItems: 'center', paddingTop: 8, paddingBottom: 4 }}><View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: C.lineStrong }} /></View>
           {!!title && <T accessibilityRole="header" numberOfLines={1} style={{ fontFamily: F.black, fontSize: 18, paddingHorizontal: 18, paddingTop: 10 }}>{title}</T>}
-          <ScrollView keyboardShouldPersistTaps="handled" bounces={false} scrollEventThrottle={16} onScroll={e => { sc.current.y = e.nativeEvent.contentOffset.y; }} contentContainerStyle={{ padding: 16, gap: 12 }}>{children}</ScrollView>
+          <ScrollView ref={scRef} keyboardShouldPersistTaps="handled" bounces={false} overScrollMode="never" scrollEnabled={kaydirAcik} scrollEventThrottle={16}
+            onScroll={e => { const y = e.nativeEvent.contentOffset.y, k = y > 0.5; sc.current.y = y; if (k !== sc.current.kay) { sc.current.kay = k; setKaydir(k); } }}
+            contentContainerStyle={{ padding: 16, gap: 12, ...(buyur ? { paddingBottom: 16 + ofs * (tam ? 0 : 1) } : {}) }}>{children}</ScrollView>
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>

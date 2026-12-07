@@ -10,6 +10,7 @@ export const YENILIKLER: Yenilik[] = [
     'Favori GIF\'ler: GIF panelinde yıldıza bas ya da sohbetteki GIF\'e uzun bas; Favoriler sekmesinde durur, bilgisayarla aynı',
     'iPhone\'da seste bir ses çaldıktan sonra mikrofonun ya da hoparlörün susması düzeltildi',
     'Bağlantı takılırsa ses kendiliğinden toparlanır; gerekirse odaya sessizce yeniden girer',
+    'Profil kartı yukarı çekince tam ekran olur, aşağı çekince kapanır; bütün alttan açılan pencereler içerikten tutup aşağı çekince kapanır',
   ] },
   { id: 12, tarih: '7 Aralık 2026', baslik: 'Kaydırarak kullan', maddeler: [
     'Sohbette sola kaydır: sunucuda üye listesi, özel mesajda profil, grupta grup bilgisi açılır; sağa kaydırınca kapanır',
