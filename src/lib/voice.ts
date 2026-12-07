@@ -7,10 +7,10 @@ import { loopOn, loopStart, loopStop, playSound as playSound0, type Snd } from '
 import { callKitOn, endCallKit, muteCallKit } from './callkit';
 // iPhone: uygulama sesi çalınınca ses oturumu yeniden ayarlanıp hoparlör seçimi düşebiliyor; seste isek hemen geri koy
 function playSound(k: Snd) { playSound0(k); if (Platform.OS === 'ios' && st().myVoice) setTimeout(() => setSpeaker(st().speaker), 350); }
-import { setRecording } from './audioMode';
+import { oturumuTut, setRecording } from './audioMode';
 import { playNote } from './instrEngine';
 import { abs } from './config';
-import { ask, fire, getState, type State, onSocket, setVoice, socketId, findChannel, displayName, dmPeers, afterAuth } from './kanka';
+import { ask, fire, getState, type State, onSocket, setVoice, socketId, findChannel, displayName, dmPeers, afterAuth, showToast } from './kanka';
 import { router } from 'expo-router';
 import { can as canSrv } from './admin';
 import { iosYayin, onYayinBitti, yayinBaslat, yayinDurdur, yayinVar } from './yayin';
@@ -39,16 +39,17 @@ const iceCfg = () => ({ iceServers: st().ice?.length ? st().ice : [{ urls: ['stu
 
 function makePeer(sid: string): PC {
   const pc: PC = new (RTCPeerConnection as any)(iceCfg());
-  Object.assign(pc, { _sid: sid, _polite: (socketId() || '') < sid, _making: false, _ignore: false });
+  // _q: bu bağlantının sinyalleri sırayla işlenir; _cand: karşı tarafın açıklaması gelmeden gelen ağ adayları (kaybolmasın)
+  Object.assign(pc, { _sid: sid, _polite: (socketId() || '') < sid, _making: false, _ignore: false, _q: Promise.resolve(), _cand: [] as any[], _bas: Date.now() });
   peers[sid] = pc;
   setTimeout(syncPeers);
   // Müzik botları ('~' ile başlar) sadece dinlenir: mikrofonu bota göndermek yükleme hattını boşuna doldurur (webdeki gibi)
   if (sid.startsWith('~')) pc.addTransceiver('audio', { direction: 'recvonly' });
   else localStream?.getTracks().forEach((t: any) => pc.addTrack(t, localStream));
   if (videoStream && !sid.startsWith('~')) setTimeout(() => feedPeer(sid));
-  pc.onicecandidate = (e: any) => { if (e.candidate) fire('signal', { to: sid, data: { ice: e.candidate } }); };
+  pc.onicecandidate = (e: any) => { if (e.candidate) fire('signal', { to: pc._sid, data: { ice: e.candidate } }); }; // yeniden bağlanan karşı tarafın yeni kimliğine
   pc.onnegotiationneeded = async () => {
-    try { pc._making = true; await pc.setLocalDescription(); fire('signal', { to: sid, data: { sdp: pc.localDescription } }); }
+    try { pc._making = true; await pc.setLocalDescription(); pc._teklif = Date.now(); fire('signal', { to: pc._sid, data: { sdp: pc.localDescription } }); }
     catch (e) { console.warn('ses teklifi', e); } finally { pc._making = false; }
   };
   pc.ontrack = (e: any) => {
@@ -63,11 +64,99 @@ function makePeer(sid: string): PC {
   };
   pc.onconnectionstatechange = () => {
     clearTimeout(pc._rt);
-    if (pc.connectionState === 'failed') pc.restartIce?.();
-    else if (pc.connectionState === 'disconnected') pc._rt = setTimeout(() => pc.connectionState === 'disconnected' && pc.restartIce?.(), 3000);
+    if (pc.connectionState === 'connected') { pc._bozuk = 0; pc._teklif = 0; return; }
+    pc._bozuk ||= Date.now();
+    if (pc.connectionState === 'failed') yolTazele(pc);
+    else if (pc.connectionState === 'disconnected') pc._rt = setTimeout(() => pc.connectionState === 'disconnected' && yolTazele(pc), 3000);
   };
   return pc;
 }
+// Bağlantı koptu: yeni ağ yolu ara (ICE restart). İki taraf aynı anda denerse kibar taraf geri çekilir.
+function yolTazele(pc: PC) {
+  const now = Date.now(); if (now - (pc._rs || 0) < 6000) return; pc._rs = now;
+  try { pc.restartIce?.(); } catch {}
+}
+// Sinyaller bağlantı başına sırayla işlenir: teklif işlenirken gelen ağ adayı kaybolmasın (kaybolan aday = bazen hiç bağlanmayan ses)
+async function sinyalIsle(pc: PC, data: any) {
+  if (peers[pc._sid] !== pc) return; // bu arada kapandı
+  if (data.sdp) {
+    const offer = data.sdp.type === 'offer';
+    const collision = offer && (pc._making || pc.signalingState !== 'stable');
+    pc._ignore = !pc._polite && collision; if (pc._ignore) return;
+    if (!offer && pc.signalingState !== 'have-local-offer') return; // geç gelen/eski cevap
+    await pc.setRemoteDescription(data.sdp);
+    if (!offer) pc._teklif = 0;
+    for (const c of pc._cand.splice(0)) { try { await pc.addIceCandidate(c); } catch {} }
+    if (offer) { await pc.setLocalDescription(); fire('signal', { to: pc._sid, data: { sdp: pc.localDescription } }); }
+  } else if (data.ice) {
+    if (!pc.remoteDescription) { if (pc._cand.length < 60) pc._cand.push(data.ice); return; }
+    try { await pc.addIceCandidate(data.ice); } catch (e) { if (!pc._ignore) console.warn(e); }
+  }
+}
+// Odaya girerken (henüz bağlantılar kurulmadan) gelen sinyaller bekletilir, giriş bitince işlenir
+const sigBekle: { from: string; data: any }[] = [];
+function sinyalAl(from: string, data: any) {
+  if (!data || typeof data !== 'object') return;
+  if (joining) { if (sigBekle.length < 300) sigBekle.push({ from, data }); return; }
+  if (!st().myVoice || !localStream) return;
+  const pc = peers[from] || makePeer(from);
+  pc._q = pc._q.then(() => sinyalIsle(pc, data)).catch((e: unknown) => console.warn('ses bağlantısı', e));
+}
+function bekleyenSinyaller() { const l = sigBekle.splice(0); for (const x of l) sinyalAl(x.from, x.data); }
+
+// ---- Ses sağlığı: takılan bağlantıları ve düşen mikrofonu kendiliğinden toparla ----
+let saglikT: ReturnType<typeof setInterval> | null = null, agirDeneme = 0, sonAgir = 0, micYeni = false;
+const micCanli = () => { const t = localStream?.getAudioTracks?.()[0]; return !!t && t.readyState !== 'ended'; };
+// Mikrofon başka bir uygulama / telefon araması yüzünden kapandıysa yenisini al ve bütün bağlantılara tak
+async function micYenile() {
+  if (micYeni || !st().myVoice) return; micYeni = true;
+  try {
+    const s = await getMic(), t = s.getAudioTracks()[0], eski = localStream;
+    if (!st().myVoice) { s.getTracks().forEach((x: any) => x.stop()); return; }
+    localStream = s;
+    for (const pc of Object.values(peers)) for (const snd of pc.getSenders?.() || []) if (snd !== pc._vsender && (snd.track?.kind === 'audio' || snd.track === null)) snd.replaceTrack(t).catch(() => {});
+    eski?.getTracks().forEach((x: any) => { try { x.stop(); } catch {} });
+    applyMute();
+  } catch (e) { console.warn('mikrofon yenilenemedi', e); } finally { micYeni = false; }
+}
+function saglik() {
+  const ch = st().myVoice; if (!ch || joining) return;
+  if (localStream && !micCanli()) micYenile();
+  const now = Date.now(), list = Object.values(peers).filter((pc: PC) => !pc._sid.startsWith('~'));
+  for (const pc of list) {
+    // Gönderdiğimiz teklif cevapsız kaldı (karşı taraf o sırada yeniden bağlanıyordu): geri al. Yoksa bu bağlantıda
+    // bir daha hiçbir görüşme (kamera, yayın, kopunca yeni yol) yapılamaz. Bağlantı kopuksa hemen yeniden teklif et.
+    if (pc.signalingState === 'have-local-offer' && pc._teklif && now - pc._teklif > 8000 && !pc._making) {
+      pc._teklif = 0;
+      pc.setLocalDescription({ type: 'rollback' }).then(() => { if (pc.connectionState !== 'connected') { pc._rs = 0; yolTazele(pc); } }).catch(() => {});
+      continue;
+    }
+    if (pc.connectionState === 'connected') { pc._bozuk = 0; continue; }
+    pc._bozuk ||= now;
+    if (now - pc._bozuk > 8000 && pc.signalingState === 'stable') yolTazele(pc);
+  }
+  // Kimseye bağlanamıyoruz (bizim ağımız değişti / takıldı): odaya sessizce yeniden gir
+  const hepsi = list.length > 0 && list.every((pc: PC) => pc._bozuk && now - pc._bozuk > 25000 && now - pc._bas > 25000);
+  if (hepsi && agirDeneme < 3 && now - sonAgir > 45000) { agirDeneme++; sonAgir = now; setVoice({ vToast: 'Ses bağlantısı tazeleniyor…' }); fullRejoin(ch); }
+}
+function saglikBaslat() { if (!saglikT) saglikT = setInterval(saglik, 4000); }
+function saglikDur() { if (saglikT) clearInterval(saglikT); saglikT = null; }
+
+// Bağlantı tamamen koptuysa: bütün eşleri kapatıp aynı odaya yeniden gir (mikrofon kapanmaz; arka planda yeniden açılamayabilir)
+async function fullRejoin(ch: string) {
+  for (const sid of Object.keys(peers)) closePeer(sid);
+  if (speakT) { clearInterval(speakT); speakT = null; }
+  if (videoStream) stopVideo(true);
+  setVoice({ myVoice: null });
+  for (let i = 0; i < 5; i++) {
+    const r = await joinVoice(ch, { rejoin: true });
+    if (!r.error || st().myVoice) return;
+    if (!/bağlan|cevap|sunucu/i.test(r.error)) { showToast(`Sesli odaya geri dönülemedi: ${r.error}`); break; } // izin, dolu oda vb.: tekrar denemenin anlamı yok
+    await new Promise(res => setTimeout(res, 1500 * (i + 1)));
+  }
+  if (!st().myVoice) { localStream?.getTracks().forEach((t: any) => t.stop()); localStream = null; saglikDur(); oturumuTut(false); audioStop(); bgStop(); setRecording(false); }
+}
+
 function closePeer(sid: string) {
   try { peers[sid]?.close(); } catch {}
   delete peers[sid]; delete peerNames[sid]; delete remoteVideo[sid]; watchers.delete(sid); webStop(sid);
@@ -189,20 +278,22 @@ export function voiceTitle(ch: string | null) {
   return findChannel(ch)?.channel.name || 'Sesli oda';
 }
 
-export async function joinVoice(ch: string): Promise<{ error?: string }> {
+export async function joinVoice(ch: string, opt: { rejoin?: boolean } = {}): Promise<{ error?: string }> {
   if (joining) return { error: 'Bağlanılıyor…' };
   if (st().myVoice === ch) return {};
-  joining = true; setVoice({ vConnecting: true });
+  joining = true; sigBekle.length = 0; setVoice({ vConnecting: true });
+  if (!opt.rejoin) agirDeneme = 0;
   try {
     // Önce izin: yoksa mikrofon açılmaz, bulunduğun odadan da çıkılmaz
     const can = await Promise.race([ask<{ error?: string }>('voiceCan', ch), new Promise<{ error?: string }>(r => setTimeout(() => r({}), 4000))]); // eski sunucu cevap vermezse beklemeden devam
     if (can?.error) return { error: can.error };
     const prev = st().myVoice;
     await setRecording(true); // iOS: önce oturum kayda açık olsun, yoksa sonraki sesler mikrofonu keser
-    if (!prev || !localStream) { try { localStream = await getMic(); } catch { if (!prev) setRecording(false); return { error: 'Mikrofona erişilemedi. Ayarlardan Kanka\'ya mikrofon izni ver.' }; } }
+    // Açık mikrofon varsa onu kullan (yeniden bağlanırken arka planda yeni mikrofon açılamayabilir)
+    if (!localStream || !micCanli()) { try { localStream?.getTracks().forEach((t: any) => t.stop()); localStream = await getMic(); } catch { localStream = null; if (!prev) setRecording(false); return { error: 'Mikrofona erişilemedi. Ayarlardan Kanka\'ya mikrofon izni ver.' }; } }
     const r = await ask<{ error?: string; stage?: { speakers: string[]; hands: string[] } | null; srvMuted?: boolean; peers?: { sid: string; name: string; media?: { cam?: boolean; screen?: boolean } | null }[] }>('voiceJoin', ch);
     if (r?.error || !r) { // girilemedi: eski odada kal; hiçbir odada değilken açtığımız mikrofonu kapat
-      if (!prev) { localStream?.getTracks().forEach((t: any) => t.stop()); localStream = null; setRecording(false); }
+      if (!prev && !opt.rejoin) { localStream?.getTracks().forEach((t: any) => t.stop()); localStream = null; setRecording(false); }
       return { error: r?.error || 'Bağlantı yok' };
     }
     if (prev) { // sunucu eski odadan çıkardı; burada da eski bağlantıları kapat (mikrofon açık kalır)
@@ -212,6 +303,7 @@ export async function joinVoice(ch: string): Promise<{ error?: string }> {
       setVoice({ speaking: {}, vPeers: [], vMedia: {}, vWatch: null, myCam: false, myScreen: false, vStage: null });
     }
     await audioStart(st().speaker); // kayıt modu yukarıda açıldı; ses yönü (hoparlör/ahize) en son InCallManager'da kalsın
+    oturumuTut(true); // iPhone: kısa sesler bitince ses oturumu kapanmasın (mikrofon ve hoparlör düşmesin)
     setVoice({ myVoice: ch, speaking: {}, vStage: r.stage || null, srvMuted: r.srvMuted ? { by: st().srvMuted?.by || null } : null, ...(r.srvMuted || st().ptt ? { muted: true } : {}) });
     vSid = socketId();
     applyMute();
@@ -220,10 +312,11 @@ export async function joinVoice(ch: string): Promise<{ error?: string }> {
     setVoice({ vMedia: vm });
     if (ch.startsWith('call:')) { const live = Object.entries(vm).find(([, m]) => m.screen); if (live) watchStream(live[0]); }
     speakT = setInterval(speakTick, 450);
-    if (!ch.startsWith('call:')) playSound('join');
+    if (!ch.startsWith('call:') && !opt.rejoin) playSound('join');
     bgStart(voiceTitle(ch), st().muted || st().deaf);
+    saglikBaslat();
     return {};
-  } finally { joining = false; setVoice({ vConnecting: false }); }
+  } finally { joining = false; setVoice({ vConnecting: false }); bekleyenSinyaller(); }
 }
 
 export async function leaveVoice(notify = true) {
@@ -235,7 +328,8 @@ export async function leaveVoice(notify = true) {
   for (const sid of Object.keys(peers)) closePeer(sid);
   localStream?.getTracks().forEach((t: any) => t.stop()); localStream = null;
   if (notify && ch) fire('voiceLeave');
-  audioStop(); bgStop(); setRecording(false);
+  saglikDur(); sigBekle.length = 0;
+  audioStop(); bgStop(); setRecording(false); setTimeout(() => { if (!st().myVoice && !joining) oturumuTut(false); }, 1500); // çıkış sesi bitsin
   setVoice({ myVoice: null, speaking: {}, outgoing: null, vPeers: [], vMedia: {}, vWatch: null, myCam: false, myScreen: false, vStage: null, srvMuted: null });
 }
 
@@ -349,6 +443,7 @@ export function wireVoice() {
   });
   onSocket('voiceRekey', ({ sid, name, old }: { sid: string; name: string; old: string }) => { // karşı taraf yeniden bağlandı: bağlantıyı yeni kimliğe taşı
     if (old && peers[old]) {
+      if (peers[sid] && peers[sid] !== peers[old]) { try { peers[sid].close(); } catch {} } // aynı kişiye ikinci bağlantı açılmışsa kapat
       peers[sid] = peers[old]; peers[sid]._sid = sid; peers[sid]._polite = (socketId() || '') < sid; delete peers[old];
       if (remoteVideo[old]) { remoteVideo[sid] = remoteVideo[old]; delete remoteVideo[old]; }
       const m = { ...st().vMedia }; if (m[old]) { m[sid] = m[old]; delete m[old]; setVoice({ vMedia: m }); }
@@ -356,20 +451,7 @@ export function wireVoice() {
     }
     peerNames[sid] = name;
   });
-  onSocket('signal', async ({ from, data }: { from: string; data: any }) => {
-    if (!st().myVoice || !localStream) return;
-    const pc = peers[from] || makePeer(from);
-    try {
-      if (data.sdp) {
-        const collision = data.sdp.type === 'offer' && (pc._making || pc.signalingState !== 'stable');
-        pc._ignore = !pc._polite && collision; if (pc._ignore) return;
-        await pc.setRemoteDescription(data.sdp);
-        if (data.sdp.type === 'offer') { await pc.setLocalDescription(); fire('signal', { to: from, data: { sdp: pc.localDescription } }); }
-      } else if (data.ice) {
-        try { await pc.addIceCandidate(data.ice); } catch (e) { if (!pc._ignore) console.warn(e); }
-      }
-    } catch (e) { console.warn('ses bağlantısı', e); }
-  });
+  onSocket('signal', ({ from, data }: { from: string; data: any }) => sinyalAl(from, data));
   onSocket('voiceLeft', (sid: string) => { closePeer(sid); playSound(st().myVoice?.startsWith('call:') && !Object.keys(peers).length ? 'callEnd' : 'leave'); });
   onSocket('stage', ({ ch, speakers, hands }: { ch: string; speakers: string[]; hands: string[] }) => {
     if (st().myVoice !== ch) return;
@@ -383,6 +465,7 @@ export function wireVoice() {
     const u = abs(d.url); if (!u) return;
     try {
       const pl = createAudioPlayer(u); pl.volume = Math.max(0, Math.min(1, d.vol ?? 0.8)); pl.play();
+      if (Platform.OS === 'ios') setTimeout(() => setSpeaker(st().speaker), 350);
       if (d.by) { sbTalk[d.by] = Date.now() + 2500; setVoice({ speaking: { ...st().speaking, [d.by]: true } }); }
       const sub = pl.addListener?.('playbackStatusUpdate', (x: any) => { if (d.by && x?.duration) sbTalk[d.by] = Date.now() + Math.max(0, (x.duration - (x.currentTime || 0)) * 1000); if (x?.didJustFinish) { sub?.remove(); } });
       setTimeout(() => { try { sub?.remove(); pl.remove(); } catch {} }, 8000);
@@ -437,17 +520,15 @@ export function wireVoice() {
     }
     fullRejoin(ch);
   });
-  function fullRejoin(ch: string) {
-    for (const sid of Object.keys(peers)) closePeer(sid);
-    localStream?.getTracks().forEach((t: any) => t.stop()); localStream = null;
-    if (speakT) { clearInterval(speakT); speakT = null; }
-    if (videoStream) stopVideo(true);
-    setVoice({ myVoice: null });
-    joinVoice(ch);
-  }
   // Android arka planda kamerayı kapatır: karşı tarafta donmuş görüntü kalmasın diye biz de kapatırız
   AppState.addEventListener('change', s => { if (s === 'background' && videoKind === 'cam') { stopVideo(); setVoice({ vToast: 'Uygulama arka plana geçince kameran kapandı.' }); } });
-  AppState.addEventListener('change', s => { if (s === 'active' && st().myVoice) for (const pc of Object.values(peers)) if (pc.connectionState !== 'connected') pc.restartIce?.(); });
+  // Öne gelince: ses oturumu kayda açık mı, hoparlör seçimi yerinde mi, mikrofon canlı mı, kopuk bağlantı var mı
+  AppState.addEventListener('change', s => {
+    if (s !== 'active' || !st().myVoice) return;
+    setRecording(true).then(() => setSpeaker(st().speaker));
+    if (localStream && !micCanli()) micYenile();
+    for (const pc of Object.values(peers)) if (pc.connectionState !== 'connected') { pc._rs = 0; yolTazele(pc); }
+  });
 }
 
 // ---- Ses paneli, sahne, yetkili işlemleri ----
