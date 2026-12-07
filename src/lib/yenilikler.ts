@@ -5,6 +5,12 @@ import { getItem, setItem } from './storage';
 export type Yenilik = { id: number; tarih: string; baslik: string; maddeler: string[] };
 
 export const YENILIKLER: Yenilik[] = [
+  { id: 12, tarih: '7 Aralık 2026', baslik: 'Kaydırarak kullan', maddeler: [
+    'Sohbette sola kaydır: sunucuda üye listesi, özel mesajda profil, grupta grup bilgisi açılır; sağa kaydırınca kapanır',
+    'Mesajlar ve oda listesinde okunmamış sohbeti sağa kaydır: okundu',
+    'Resme bakarken aşağı kaydır: kapanır',
+    'Ses ekranını aşağı kaydır: küçülür, seste kalırsın',
+  ] },
   { id: 11, tarih: '6 Aralık 2026', baslik: 'Karşılama satırı ve Birlikte dinliyor', maddeler: [
     'Sunucuya biri katılınca sohbete kısa bir karşılama satırı düşer, "👋 Selam ver" ile karşılayabilirsin',
     'Sunucu sahipleri: Sunucu ayarları › Genel › Sistem mesajları',

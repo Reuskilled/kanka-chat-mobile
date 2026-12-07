@@ -1,6 +1,6 @@
 // Kanal üst çubuğundaki paneller: üye listesi ve mesaj arama
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Animated, Easing, FlatList, KeyboardAvoidingView, Linking, Modal, PanResponder, Platform, Pressable, TextInput, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { abs } from '@/lib/config';
 import { router } from 'expo-router';
@@ -22,20 +22,53 @@ import { BotBadge } from './BotParts';
 import { AfisArka, Isim } from '@/components/Kozmetik';
 import { UserTag } from '@/components/TagChip';
 
+// Sağdan açılan panel (Discord'daki üye listesi gibi): sağa kaydırınca ya da soldaki boşluğa dokununca kapanır
 function Panel({ open, onClose, title, sub, children }: { open: boolean; onClose: () => void; title: string; sub?: string; children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
+  const { width: W } = useWindowDimensions();
+  const PW = Math.min(W, Math.max(320, Math.round(W * 0.9)));
+  const [goster, setGoster] = useState(open);
+  if (open && !goster) setGoster(true);
+  const [x] = useState(() => new Animated.Value(PW));
+  const r = useRef({ PW, close: onClose, kapaniyor: false });
+  useEffect(() => { r.current.PW = PW; r.current.close = onClose; });
+  useEffect(() => {
+    if (open) { r.current.kapaniyor = false; x.setValue(r.current.PW); Animated.timing(x, { toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }
+    else Animated.timing(x, { toValue: r.current.PW, duration: r.current.kapaniyor ? 0 : 180, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => setGoster(false));
+  }, [open, x]);
+  const kapat = useCallback(() => {
+    if (r.current.kapaniyor) return; r.current.kapaniyor = true;
+    Animated.timing(x, { toValue: r.current.PW, duration: 170, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => r.current.close());
+  }, [x]);
+  // eslint-disable-next-line react-hooks/refs
+  const [pan] = useState(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => g.dx > 12 && g.dx > Math.abs(g.dy) * 1.6,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderMove: (_, g) => x.setValue(Math.max(0, g.dx)),
+    onPanResponderRelease: (_, g) => {
+      if (g.dx > r.current.PW * 0.3 || (g.dx > 40 && g.vx > 0.5)) kapat();
+      else Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 0, speed: 18 }).start();
+    },
+    onPanResponderTerminate: () => Animated.spring(x, { toValue: 0, useNativeDriver: true }).start(),
+  }));
+  const dim = x.interpolate({ inputRange: [0, PW], outputRange: [1, 0], extrapolate: 'clamp' });
   return (
-    <Modal visible={open} animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
-        <View style={{ height: 60, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, backgroundColor: C.panel, borderBottomWidth: 1, borderBottomColor: C.line }}>
-          <IconButton label="Kapat" onPress={onClose}><Icon name="back" stroke={2.4} /></IconButton>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <T accessibilityRole="header" numberOfLines={1} style={{ fontFamily: F.black, fontSize: 17 }}>{title}</T>
-            {!!sub && <T numberOfLines={1} style={{ fontSize: 12, color: C.muted }}>{sub}</T>}
+    <Modal visible={goster} transparent animationType="none" onRequestClose={kapat} statusBarTranslucent>
+      <Animated.View style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.55)', opacity: dim }}>
+        <Pressable accessibilityLabel="Kapat" onPress={kapat} style={{ flex: 1 }} />
+      </Animated.View>
+      <Animated.View {...pan.panHandlers} style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: PW, transform: [{ translateX: x }], backgroundColor: C.bg, borderTopLeftRadius: PW < W ? 18 : 0, borderBottomLeftRadius: PW < W ? 18 : 0, overflow: 'hidden' }}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, paddingTop: insets.top }}>
+          <View style={{ height: 60, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, backgroundColor: C.panel, borderBottomWidth: 1, borderBottomColor: C.line }}>
+            <View style={{ flex: 1, minWidth: 0, paddingLeft: 8 }}>
+              <T accessibilityRole="header" numberOfLines={1} style={{ fontFamily: F.black, fontSize: 17 }}>{title}</T>
+              {!!sub && <T numberOfLines={1} style={{ fontSize: 12, color: C.muted }}>{sub}</T>}
+            </View>
+            <IconButton label="Kapat" onPress={kapat}><Icon name="close" stroke={2.4} /></IconButton>
           </View>
-        </View>
-        <View style={{ flex: 1, paddingBottom: insets.bottom }}>{children}</View>
-      </KeyboardAvoidingView>
+          <View style={{ flex: 1, paddingBottom: insets.bottom }}>{children}</View>
+        </KeyboardAvoidingView>
+      </Animated.View>
     </Modal>
   );
 }

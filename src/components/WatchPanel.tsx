@@ -23,7 +23,7 @@ export function WatchPanel({ chId }: { chId: string }) {
   if (ytKapali) return ( // Gizlilik'te YouTube kapalı: oynatıcı hiç yüklenmez
     <View style={{ marginHorizontal: 10, marginTop: 6, borderRadius: 14, padding: 14, backgroundColor: C.card, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <T style={{ fontSize: 15 }}>📺</T>
-      <T style={{ flex: 1, fontSize: 12.5, color: C.muted }}>Birlikte izleme açık ama YouTube'u kapattığın için sende oynatılmıyor. Sen › Gizlilik ve güvenlik › YouTube.</T>
+      <T style={{ flex: 1, fontSize: 12.5, color: C.muted }}>Birlikte izleme açık ama YouTube’u kapattığın için sende oynatılmıyor. Sen › Gizlilik ve güvenlik › YouTube.</T>
       <Pressable accessibilityRole="button" accessibilityLabel="Birlikte izlemeyi bitir" hitSlop={8} onPress={watchStop}><Icon name="close" size={18} color={C.muted} /></Pressable>
     </View>
   );
