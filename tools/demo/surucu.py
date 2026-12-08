@@ -44,6 +44,14 @@ def tap(rx, wait=12, must=False):
         if must: sys.exit(1)
         return False
     x, y = center(nd); sh('input', 'tap', str(x), str(y)); log('dokun:', rx, x, y); time.sleep(1.2); return True
+def kaydir_dokun(rx, kez=8):  # listede aşağı kaydırarak bul
+    for _ in range(kez):
+        nd = find(rx, 1)
+        if nd is not None:
+            x, y = center(nd)
+            if y < 2050: sh('input', 'tap', str(x), str(y)); log('dokun:', rx, x, y); time.sleep(1.5); return True
+        sh('input', 'swipe', '620', '1700', '620', '900', '500'); time.sleep(1.5)
+    log('YOK (kaydırarak):', rx); snap('yok-kaydir'); return False
 def typ(s):  # emülatör yavaş: harf harf yaz, yoksa kontrollü alanda harfler karışıyor
     for ch in s: sh('input', 'text', ch); time.sleep(0.35)
 def izin():  # sistem izin pencereleri
@@ -66,13 +74,14 @@ rec = subprocess.Popen(['adb', 'shell', 'screenrecord', '--bit-rate', '8000000',
 tap(r'Kanka HQ', 8); time.sleep(1.5); snap('sunucu')
 for _ in range(3):
     if not tap(r'^(Tamam|Atla|Kaydet|Devam)$', 2): break
-tap(r'^Sohbet$', 8, must=True); time.sleep(2); snap('oda')
+if not kaydir_dokun(r'^Oyun Odası 1$'): sys.exit(1)
+time.sleep(2); snap('oda')
 tap(r'^(Katıl|Odaya katıl|Bağlan|Gir|Sese katıl|Sesli odaya katıl)$', 6); time.sleep(2); izin(); time.sleep(4); snap('seste')
 sh('input', 'keyevent', 'KEYCODE_HOME'); time.sleep(3)
 sh('cmd', 'statusbar', 'expand-notifications'); time.sleep(5); snap('bildirim-ses')
 sh('cmd', 'statusbar', 'collapse'); time.sleep(1.5)
 sh('am', 'start', '-n', 'com.kanka.chat/.MainActivity'); time.sleep(4); snap('geri')
-if find(r'Ekranı paylaş', 3) is None: tap(r'Sohbet|Ses paneli|Seste', 5); time.sleep(2)
+if find(r'Ekranı paylaş', 3) is None: tap(r'Oyun Odası 1|Ses paneli|Seste', 5); time.sleep(2)
 tap(r'Ekranı paylaş', 8); time.sleep(3); snap('izin-penceresi')
 tap(r'^(Entire screen|Tüm ekran|Ekranın tamamı)$', 4); time.sleep(1)
 tap(r'^(Start|Start now|Şimdi başlat|Başlat|Next|İleri)$', 6); time.sleep(1); tap(r'^(Start|Start now|Şimdi başlat|Başlat)$', 3)
