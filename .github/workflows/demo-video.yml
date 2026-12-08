@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       apk_run: { description: 'APK yeniden kullanılacak çalıştırma no (boş = derle)', required: false, default: '' }
-permissions: { contents: read, actions: read }
+permissions: { contents: write, actions: read }
 jobs:
   derle:
     if: inputs.apk_run == ''
@@ -70,3 +70,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: demo-video, path: out }
+      - name: Sonucu sürüm dosyası olarak koy (demo-video etiketi)
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cd out && zip -q -r ../demo-cikti.zip . -x demo.mp4 && cd ..
+          gh release delete demo-video -R ${{ github.repository }} -y --cleanup-tag || true
+          gh release create demo-video -R ${{ github.repository }} --prerelease --title "Play izin videosu" --notes "Emülatörde otomatik çekildi" demo-cikti.zip $(ls out/demo.mp4 2>/dev/null)
