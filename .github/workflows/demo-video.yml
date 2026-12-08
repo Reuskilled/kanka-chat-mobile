@@ -1,0 +1,72 @@
+name: Play izin videosu (emülatör)
+# Play Console ön plan hizmeti beyanı için video: yerel Kanka sunucusu + emülatörde ekran kaydı.
+# apk_run verilirse o çalıştırmanın APK'sı tekrar kullanılır (derleme atlanır).
+on:
+  workflow_dispatch:
+    inputs:
+      apk_run: { description: 'APK yeniden kullanılacak çalıştırma no (boş = derle)', required: false, default: '' }
+permissions: { contents: read, actions: read }
+jobs:
+  derle:
+    if: inputs.apk_run == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: Emülatör için APK (yerel sunucu, x86_64)
+        env: { EXPO_PUBLIC_KANKA_URL: 'http://10.0.2.2:3313' }
+        run: |
+          npx expo prebuild --platform android --no-install
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
+          cd android && chmod +x gradlew && ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=x86_64
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/demo.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: demo-apk, path: demo.apk }
+  video:
+    needs: derle
+    if: always() && (needs.derle.result == 'success' || inputs.apk_run != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: demo-apk, run-id: '${{ inputs.apk_run || github.run_id }}', github-token: '${{ github.token }}' }
+      - name: Yerel Kanka sunucusu (boş veri + demo hesap)
+        run: |
+          git clone -q --depth 1 https://github.com/Reuskilled/kanka-chat srv && cd srv && npm ci --omit=dev -q
+          mkdir -p /tmp/kd && echo '{"users":{},"servers":[],"beta":{"on":false}}' > /tmp/kd/data.json
+          (KANKA_SQLITE=0 DATA_DIR=/tmp/kd PORT=3313 nohup node server.js > /tmp/srv.log 2>&1 &)
+          mkdir /tmp/sio && cd /tmp/sio && npm init -y -q >/dev/null && npm i -q socket.io-client
+          sleep 6; echo "DEMO_PW=Demo.$RANDOM.Sifre" >> $GITHUB_ENV
+      - run: DEMO_PW="$DEMO_PW" node tools/demo/seed.js /tmp/sio/node_modules/socket.io-client
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Emülatörde kayıt
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -skin 1080x2400
+          script: |
+            adb install -r demo.apk
+            adb shell pm grant com.kanka.chat android.permission.POST_NOTIFICATIONS || true
+            python3 tools/demo/surucu.py || echo SURUCU_HATA
+            adb logcat -d -s ReactNativeJS:V > out/rn.txt || true
+      - if: always()
+        run: cp /tmp/srv.log out/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: demo-video, path: out }
