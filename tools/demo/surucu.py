@@ -44,7 +44,8 @@ def tap(rx, wait=12, must=False):
         if must: sys.exit(1)
         return False
     x, y = center(nd); sh('input', 'tap', str(x), str(y)); log('dokun:', rx, x, y); time.sleep(1.2); return True
-def typ(s): sh('input', 'text', s.replace(' ', '%s'))
+def typ(s):  # emülatör yavaş: harf harf yaz, yoksa kontrollü alanda harfler karışıyor
+    for ch in s: sh('input', 'text', ch); time.sleep(0.35)
 def izin():  # sistem izin pencereleri
     for _ in range(3):
         if not tap(r'^(Allow|İzin ver|While using the app|Uygulamayı kullanırken)$', 3): break
@@ -53,8 +54,9 @@ time.sleep(20); nodes(); sh('am', 'start', '-n', 'com.kanka.chat/.MainActivity')
 if find(r'kullanici_adi|Kullanıcı adı', 5) is None: tap(r'^Giriş yap$', 8)
 f = find(r'kullanici_adi|Kullanıcı adı', 15)
 if f is None: snap('giris-yok'); sys.exit(1)
-x, y = center(f); sh('input', 'tap', str(x), str(y)); typ('Deniz'); time.sleep(.5)
-f = find(r'••••|^Şifre$', 5); x, y = center(f); sh('input', 'tap', str(x), str(y)); typ(PW); sh('input', 'keyevent', '66'); time.sleep(6)
+x, y = center(f); sh('input', 'tap', str(x), str(y)); time.sleep(2); typ('Deniz'); time.sleep(1.5)
+f = find(r'••••|^Şifre$', 5); x, y = center(f); sh('input', 'tap', str(x), str(y)); time.sleep(2); typ(PW); time.sleep(1.5)
+sh('input', 'keyevent', 'KEYCODE_BACK'); time.sleep(1.5); snap('girildi'); tap(r'^Giriş yap$', 5); time.sleep(8)
 izin(); snap('giris-sonrasi')
 for _ in range(3):  # açılıştaki tanıtım/haber pencerelerini kapat
     if not tap(r'^(Tamam|Kapat|Anladım|Atla|Şimdi değil|Sonra)$', 3): break
