@@ -9,26 +9,35 @@ def snap(ad):
     with open(p + '.png', 'wb') as f: f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
     sh('uiautomator', 'dump', '/sdcard/ui.xml'); x = subprocess.run(['adb', 'exec-out', 'cat', '/sdcard/ui.xml'], capture_output=True).stdout
     open(p + '.xml', 'wb').write(x); return x
+LOG = open(f'{OUT}/surucu-log.txt', 'w', encoding='utf-8')
+def log(*a): print(*a); print(*a, file=LOG, flush=True)
 def nodes():
-    sh('uiautomator', 'dump', '/sdcard/ui.xml'); x = subprocess.run(['adb', 'exec-out', 'cat', '/sdcard/ui.xml'], capture_output=True).stdout
-    try: return list(ET.fromstring(x).iter('node'))
-    except Exception: return []
+    for _ in range(3):
+        r = subprocess.run(['adb', 'exec-out', 'uiautomator', 'dump', '/dev/tty'], capture_output=True)
+        x = r.stdout; i = x.find(b'<?xml'); j = x.rfind(b'</hierarchy>')
+        if i >= 0 and j > i:
+            try: return list(ET.fromstring(x[i:j + 12]).iter('node'))
+            except Exception as e: log('ayrıştırma hatası', e)
+        else: log('döküm boş', r.returncode, x[:200], r.stderr[:200])
+        time.sleep(1)
+    return []
 def center(nd):
     a, b, c, d = map(int, re.findall(r'\d+', nd.get('bounds'))); return (a + c) // 2, (b + d) // 2
 def find(rx, wait=12):
     r = re.compile(rx, re.I); t = time.time()
-    while time.time() - t < wait:
-        for nd in nodes():
-            if r.search(nd.get('text') or '') or r.search(nd.get('content-desc') or ''): return nd
+    while True:
+        ns = nodes(); log('bul', rx, len(ns), [x.get('text') for x in ns if x.get('text')][:8])
+        for nd in ns:
+                if r.search(nd.get('text') or '') or r.search(nd.get('content-desc') or ''): return nd
+        if time.time() - t > wait: return None
         time.sleep(1)
-    return None
 def tap(rx, wait=12, must=False):
     nd = find(rx, wait)
     if not nd:
-        print('YOK:', rx); snap('yok-' + re.sub(r'\W+', '_', rx)[:30])
+        log('YOK:', rx); snap('yok-' + re.sub(r'\W+', '_', rx)[:30])
         if must: sys.exit(1)
         return False
-    x, y = center(nd); sh('input', 'tap', str(x), str(y)); print('dokun:', rx, x, y); time.sleep(1.2); return True
+    x, y = center(nd); sh('input', 'tap', str(x), str(y)); log('dokun:', rx, x, y); time.sleep(1.2); return True
 def typ(s): sh('input', 'text', s.replace(' ', '%s'))
 def izin():  # sistem izin pencereleri
     for _ in range(3):
