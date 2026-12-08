@@ -33,7 +33,7 @@ def find(rx, wait=12):
         time.sleep(1)
 def tap(rx, wait=12, must=False):
     nd = find(rx, wait)
-    if not nd:
+    if nd is None:
         log('YOK:', rx); snap('yok-' + re.sub(r'\W+', '_', rx)[:30])
         if must: sys.exit(1)
         return False
@@ -46,7 +46,7 @@ def izin():  # sistem izin pencereleri
 sh('am', 'start', '-n', 'com.kanka.chat/.MainActivity'); time.sleep(12); snap('acilis')
 if find(r'kullanici_adi|Kullanıcı adı', 5) is None: tap(r'^Giriş yap$', 8)
 f = find(r'kullanici_adi|Kullanıcı adı', 15)
-if not f: snap('giris-yok'); sys.exit(1)
+if f is None: snap('giris-yok'); sys.exit(1)
 x, y = center(f); sh('input', 'tap', str(x), str(y)); typ('Deniz'); time.sleep(.5)
 f = find(r'••••|^Şifre$', 5); x, y = center(f); sh('input', 'tap', str(x), str(y)); typ(PW); sh('input', 'keyevent', '66'); time.sleep(6)
 izin(); snap('giris-sonrasi')
@@ -64,7 +64,7 @@ sh('input', 'keyevent', 'KEYCODE_HOME'); time.sleep(3)
 sh('cmd', 'statusbar', 'expand-notifications'); time.sleep(5); snap('bildirim-ses')
 sh('cmd', 'statusbar', 'collapse'); time.sleep(1.5)
 sh('am', 'start', '-n', 'com.kanka.chat/.MainActivity'); time.sleep(4); snap('geri')
-if not find(r'Ekranı paylaş', 3): tap(r'Sohbet|Ses paneli|Seste', 5); time.sleep(2)
+if find(r'Ekranı paylaş', 3) is None: tap(r'Sohbet|Ses paneli|Seste', 5); time.sleep(2)
 tap(r'Ekranı paylaş', 8); time.sleep(3); snap('izin-penceresi')
 tap(r'^(Entire screen|Tüm ekran|Ekranın tamamı)$', 4); time.sleep(1)
 tap(r'^(Start|Start now|Şimdi başlat|Başlat|Next|İleri)$', 6); time.sleep(1); tap(r'^(Start|Start now|Şimdi başlat|Başlat)$', 3)
