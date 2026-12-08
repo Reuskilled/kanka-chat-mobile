@@ -55,8 +55,8 @@ if find(r'kullanici_adi|Kullanıcı adı', 5) is None: tap(r'^Giriş yap$', 8)
 f = find(r'kullanici_adi|Kullanıcı adı', 15)
 if f is None: snap('giris-yok'); sys.exit(1)
 x, y = center(f); sh('input', 'tap', str(x), str(y)); time.sleep(2); typ('Deniz'); time.sleep(1.5)
-f = find(r'••••|^Şifre$', 5); x, y = center(f); sh('input', 'tap', str(x), str(y)); time.sleep(2); typ(PW); time.sleep(1.5)
-sh('input', 'keyevent', 'KEYCODE_BACK'); time.sleep(1.5); snap('girildi'); tap(r'^Giriş yap$', 5); time.sleep(8)
+sh('input', 'keyevent', '66'); time.sleep(2)  # "ileri": şifre alanına geçer
+typ(PW); time.sleep(1.5); snap('girildi'); sh('input', 'keyevent', '66'); time.sleep(10)
 izin(); snap('giris-sonrasi')
 for _ in range(3):  # açılıştaki tanıtım/haber pencerelerini kapat
     if not tap(r'^(Tamam|Kapat|Anladım|Atla|Şimdi değil|Sonra)$', 3): break
