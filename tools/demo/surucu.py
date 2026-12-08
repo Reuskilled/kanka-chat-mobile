@@ -12,12 +12,18 @@ def snap(ad):
 LOG = open(f'{OUT}/surucu-log.txt', 'w', encoding='utf-8')
 def log(*a): print(*a); print(*a, file=LOG, flush=True)
 def nodes():
-    for _ in range(3):
+    for _ in range(6):
         r = subprocess.run(['adb', 'exec-out', 'uiautomator', 'dump', '/dev/tty'], capture_output=True)
         x = r.stdout; i = x.find(b'<?xml'); j = x.rfind(b'</hierarchy>')
         if i >= 0 and j > i:
-            try: return list(ET.fromstring(x[i:j + 12]).iter('node'))
-            except Exception as e: log('ayrıştırma hatası', e)
+            try: ns = list(ET.fromstring(x[i:j + 12]).iter('node'))
+            except Exception as e: log('ayrıştırma hatası', e); ns = None
+            if ns is not None:
+                # emülatör yavaş: "... isn't responding" penceresi çıkarsa Bekle'ye bas
+                w = [nd for nd in ns if (nd.get('text') or '') in ('Wait', 'Bekle')]
+                if w and any("responding" in (nd.get('text') or '') or 'yanıt vermiyor' in (nd.get('text') or '') for nd in ns):
+                    x2, y2 = center(w[0]); sh('input', 'tap', str(x2), str(y2)); log('ANR kapatıldı'); time.sleep(2); continue
+                return ns
         else: log('döküm boş', r.returncode, x[:200], r.stderr[:200])
         time.sleep(1)
     return []
@@ -43,7 +49,7 @@ def izin():  # sistem izin pencereleri
     for _ in range(3):
         if not tap(r'^(Allow|İzin ver|While using the app|Uygulamayı kullanırken)$', 3): break
 
-sh('am', 'start', '-n', 'com.kanka.chat/.MainActivity'); time.sleep(12); snap('acilis')
+time.sleep(20); nodes(); sh('am', 'start', '-n', 'com.kanka.chat/.MainActivity'); time.sleep(12); snap('acilis')
 if find(r'kullanici_adi|Kullanıcı adı', 5) is None: tap(r'^Giriş yap$', 8)
 f = find(r'kullanici_adi|Kullanıcı adı', 15)
 if f is None: snap('giris-yok'); sys.exit(1)
