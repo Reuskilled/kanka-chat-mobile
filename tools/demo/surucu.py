@@ -60,11 +60,22 @@ def izin():  # sistem izin pencereleri
 
 time.sleep(20); nodes(); sh('am', 'start', '-n', 'com.kanka.chat/.MainActivity'); time.sleep(12); snap('acilis')
 if find(r'kullanici_adi|Kullanıcı adı', 5) is None: tap(r'^Giriş yap$', 8)
-f = find(r'kullanici_adi|Kullanıcı adı', 15)
-if f is None: snap('giris-yok'); sys.exit(1)
-x, y = center(f); sh('input', 'tap', str(x), str(y)); time.sleep(2); typ('Deniz'); time.sleep(1.5)
-sh('input', 'keyevent', '66'); time.sleep(2)  # "ileri": şifre alanına geçer
-typ(PW); time.sleep(1.5); snap('girildi'); sh('input', 'keyevent', '66'); time.sleep(10)
+def alanlar(): return [nd for nd in nodes() if nd.get('class') == 'android.widget.EditText']
+def temizle_yaz(nd, metin):
+    x, y = center(nd); sh('input', 'tap', str(x), str(y)); time.sleep(1.5)
+    sh('input', 'keycombination', '113', '29'); time.sleep(.5); sh('input', 'keyevent', '67'); time.sleep(.8); typ(metin); time.sleep(1)
+for deneme in range(4):
+    e = alanlar()
+    if len(e) < 2:
+        if deneme == 0 and find(r'^Giriş yap$', 1) is None: snap('giris-yok'); sys.exit(1)
+        time.sleep(3); continue
+    temizle_yaz(e[0], 'Deniz')
+    e = alanlar()
+    if (e[0].get('text') or '') != 'Deniz': log('kullanıcı adı tutmadı:', e[0].get('text')); continue
+    temizle_yaz(e[1], PW); snap('girildi'); sh('input', 'keyevent', 'KEYCODE_BACK'); time.sleep(1.5)
+    tap(r'^Giriş yap$', 5); time.sleep(10)
+    if len(alanlar()) < 2: log('giriş tamam'); break
+    log('giriş olmadı, tekrar')
 izin(); snap('giris-sonrasi')
 for _ in range(3):  # açılıştaki tanıtım/haber pencerelerini kapat
     if not tap(r'^(Tamam|Kapat|Anladım|Atla|Şimdi değil|Sonra)$', 3): break
