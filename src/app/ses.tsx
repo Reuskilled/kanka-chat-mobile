@@ -19,7 +19,7 @@ import { PingSheet, SoundboardSheet, StageBar, VoiceModSheet, canModVoice } from
 
 type TileInfo = { name: string; me: boolean; sid: string | null; video: any; mirror: boolean; live: boolean; watching: boolean; sharing: boolean };
 
-function Tile({ t, speaking, muted, deaf, onOpen, onLong }: { t: TileInfo; speaking: boolean; muted?: boolean; deaf?: boolean; onOpen: () => void; onLong?: () => void }) {
+function Tile({ t, speaking, muted, deaf, srv, onOpen, onLong }: { t: TileInfo; speaking: boolean; muted?: boolean; deaf?: boolean; srv?: boolean; onOpen: () => void; onLong?: () => void }) {
   const u = useKanka(s => s.users[t.name]);
   const name = u?.displayName || t.name;
   const big = !!t.video || t.sharing || t.live;
@@ -47,9 +47,10 @@ function Tile({ t, speaking, muted, deaf, onOpen, onLong }: { t: TileInfo; speak
       <View style={{ position: 'absolute', left: 10, bottom: 10, right: 44, flexDirection: 'row' }}>
         <View style={{ flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, flexShrink: 1 }}><StilliIsim text={name + (t.me ? ' (sen)' : '')} ns={u?.nameStyle} style={{ fontFamily: F.heavy, fontSize: 13, color: C.ink }} /></View>
       </View>
-      {(muted || deaf) && (
-        <View style={{ position: 'absolute', right: 8, bottom: 8, width: 28, height: 28, borderRadius: 14, backgroundColor: C.danger, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={deaf ? 'headphonesOff' : 'micOff'} size={15} color="#fff" stroke={2.6} />
+      {(muted || deaf || srv) && (
+        // yetkili susturduysa kırmızı, kendisi kapattıysa sade (web ile aynı)
+        <View style={{ position: 'absolute', right: 8, bottom: 8, width: 28, height: 28, borderRadius: 14, backgroundColor: srv ? C.danger : 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={deaf ? 'headphonesOff' : 'micOff'} size={15} color={srv ? '#fff' : '#c4c4cc'} stroke={2.6} />
         </View>
       )}
     </Pressable>
@@ -223,7 +224,7 @@ export default function Ses() {
       <ScrollView alwaysBounceVertical={false} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, padding: 12 }}>
         {tiles.map(t => {
           const f = flags?.[t.name];
-          return <Tile key={t.name} t={t} onOpen={() => setFull(t.name)} onLong={!t.me && modOk ? () => setModOf(t.name) : undefined} speaking={!!speaking[t.name]} muted={t.me ? muted || deaf : f?.m} deaf={t.me ? deaf : f?.d} />;
+          return <Tile key={t.name} t={t} onOpen={() => setFull(t.name)} onLong={!t.me && modOk ? () => setModOf(t.name) : undefined} speaking={!!speaking[t.name]} muted={t.me ? muted || deaf : f?.m} deaf={t.me ? deaf : f?.d} srv={!!f?.sm} />;
         })}
       </ScrollView>
       {!isCall && <StageBar ch={ch} />}
