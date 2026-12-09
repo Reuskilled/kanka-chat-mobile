@@ -291,7 +291,7 @@ export async function joinVoice(ch: string, opt: { rejoin?: boolean } = {}): Pro
     await setRecording(true); // iOS: önce oturum kayda açık olsun, yoksa sonraki sesler mikrofonu keser
     // Açık mikrofon varsa onu kullan (yeniden bağlanırken arka planda yeni mikrofon açılamayabilir)
     if (!localStream || !micCanli()) { try { localStream?.getTracks().forEach((t: any) => t.stop()); localStream = await getMic(); } catch { localStream = null; if (!prev) setRecording(false); return { error: 'Mikrofona erişilemedi. Ayarlardan Kanka\'ya mikrofon izni ver.' }; } }
-    const r = await ask<{ error?: string; stage?: { speakers: string[]; hands: string[] } | null; srvMuted?: boolean; peers?: { sid: string; name: string; media?: { cam?: boolean; screen?: boolean } | null }[] }>('voiceJoin', ch);
+    const r = await ask<{ error?: string; stage?: { speakers: string[]; hands: string[] } | null; srvMuted?: boolean; srvDeaf?: boolean; peers?: { sid: string; name: string; media?: { cam?: boolean; screen?: boolean } | null }[] }>('voiceJoin', ch);
     if (r?.error || !r) { // girilemedi: eski odada kal; hiçbir odada değilken açtığımız mikrofonu kapat
       if (!prev && !opt.rejoin) { localStream?.getTracks().forEach((t: any) => t.stop()); localStream = null; setRecording(false); }
       return { error: r?.error || 'Bağlantı yok' };
@@ -305,7 +305,7 @@ export async function joinVoice(ch: string, opt: { rejoin?: boolean } = {}): Pro
     await audioStart(st().speaker); // kayıt modu yukarıda açıldı; ses yönü (hoparlör/ahize) en son InCallManager'da kalsın
     setTimeout(cikisYenile, 1200);
     oturumuTut(true); // iPhone: kısa sesler bitince ses oturumu kapanmasın (mikrofon ve hoparlör düşmesin)
-    setVoice({ myVoice: ch, speaking: {}, vStage: r.stage || null, srvMuted: r.srvMuted ? { by: st().srvMuted?.by || null } : null, ...(r.srvMuted || st().ptt ? { muted: true } : {}) });
+    setVoice({ myVoice: ch, speaking: {}, vStage: r.stage || null, srvMuted: r.srvMuted ? { by: st().srvMuted?.by || null } : null, srvDeaf: r.srvDeaf ? { by: st().srvDeaf?.by || null } : null, ...(r.srvMuted || r.srvDeaf || st().ptt ? { muted: true } : {}), ...(r.srvDeaf ? { deaf: true } : {}) });
     vSid = socketId();
     applyMute();
     const vm: State['vMedia'] = {};
@@ -331,7 +331,7 @@ export async function leaveVoice(notify = true) {
   if (notify && ch) fire('voiceLeave');
   saglikDur(); sigBekle.length = 0;
   audioStop(); bgStop(); setRecording(false); setTimeout(() => { if (!st().myVoice && !joining) oturumuTut(false); }, 1500); // çıkış sesi bitsin
-  setVoice({ myVoice: null, speaking: {}, outgoing: null, vPeers: [], vMedia: {}, vWatch: null, myCam: false, myScreen: false, vStage: null, srvMuted: null });
+  setVoice({ myVoice: null, speaking: {}, outgoing: null, vPeers: [], vMedia: {}, vWatch: null, myCam: false, myScreen: false, vStage: null, srvMuted: null, ...(st().srvDeaf ? { srvDeaf: null, deaf: false } : {}) });
 }
 
 // Sahnede konuşmacı değilsen mikrofonun kapalı kalır (dinleyici)
@@ -349,17 +349,22 @@ export function setPtt(on: boolean) {
   setVoice({ vToast: on ? 'Bas-konuş açık: konuşmak için düğmeyi basılı tut.' : 'Bas-konuş kapandı. Mikrofonun kapalı, açmak için mikrofona dokun.' });
 }
 export function pttHold(down: boolean) {
-  if (!st().ptt || isListener()) return;
+  if (!st().ptt || isListener() || st().srvDeaf) return;
   setVoice({ muted: !down, ...(down ? { deaf: false } : {}) }); applyMute();
   if (Platform.OS !== 'web') Vibration.vibrate(down ? 15 : 8);
 }
 export function toggleMute() {
+  if (st().srvDeaf) { srvDeafUyar(); return; }
   const sm = st().srvMuted, f = sm && st().myVoice ? findChannel(st().myVoice!) : null;
   if (sm) { // Discord'daki gibi: seste susturma yetkisi olan kendi susturmasını kaldırabilir
     if (f && canSrv(f.server, 'voiceMute')) { voiceMod(f.server.id, st().me!, 'unmute').then(e => { if (e) setVoice({ vToast: e }); else { setVoice({ muted: false, srvMuted: null }); applyMute(); } }); return; }
     setVoice({ vToast: `${sm.by ? displayName(sm.by) + ' seni' : 'Bir yetkili seni'} seste herkes için susturdu. Sadece yetkililer kaldırabilir.` }); return; }
   if (isListener()) { setVoice({ vToast: 'Sahnede dinleyicisin. Konuşmak için söz iste.' }); return; } const m = !st().muted; setVoice({ muted: m, ...(m ? {} : { deaf: false }) }); applyMute(); playSound(m ? 'mute' : 'unmute'); const ch = st().myVoice; if (ch?.startsWith('call:')) muteCallKit(ch.slice(5), m); }
-export function toggleDeaf() { const d = !st().deaf; setVoice({ deaf: d }); applyMute(); playSound(d ? 'deafen' : 'undeafen'); }
+function srvDeafUyar() { const sd = st().srvDeaf, f = sd && st().myVoice ? findChannel(st().myVoice!) : null; // yetkili sağırlaştırdıysa sadece yetkili kaldırır
+  if (f && canSrv(f.server, 'voiceMute')) { voiceMod(f.server.id, st().me!, 'undeafen').then(e => { if (e) setVoice({ vToast: e }); }); return; }
+  setVoice({ vToast: `${sd?.by ? displayName(sd.by) + ' seni' : 'Bir yetkili seni'} seste sağırlaştırdı. Sadece yetkililer kaldırabilir.` });
+}
+export function toggleDeaf() { if (st().srvDeaf) { srvDeafUyar(); return; } const d = !st().deaf; setVoice({ deaf: d }); applyMute(); playSound(d ? 'deafen' : 'undeafen'); }
 // Ses çıkışı seçimi (hoparlör düğmesi): Bluetooth, kulaklık, hoparlör, telefon ahizesi
 export { rotalar as sesCikislari };
 export type { Rota };
@@ -492,6 +497,7 @@ export function wireVoice() {
   onSocket('instr', (d: { i: string; n: number; v: number }) => { if (st().myVoice && !st().deaf && d?.i) playNote(d.i, d.n, d.v); });
   onSocket('vCount', (d: { n: number; label: string; by: string; at: number }) => { if (st().myVoice && d?.n) setVoice({ vCount: d }); });
   onSocket('voiceMoveTo', ({ ch }: { ch: string }) => { joinVoice(ch); });
+  onSocket('srvDeaf', ({ on, by }: { on: boolean; by?: string }) => { if (on) { setVoice({ muted: true, deaf: true, srvDeaf: { by: by || st().srvDeaf?.by || null } }); applyMute(); } else if (st().srvDeaf) { setVoice({ srvDeaf: null, deaf: false, muted: !!st().srvMuted || st().ptt, vToast: 'Seste sağırlaştırman kaldırıldı' }); applyMute(); } });
   onSocket('srvMute', ({ on, by }: { on: boolean; by?: string }) => { if (on) { setVoice({ muted: true, srvMuted: { by: by || st().srvMuted?.by || null } }); applyMute(); } else setVoice({ srvMuted: null, vToast: 'Seste susturman kaldırıldı' }); });
   onSocket('ring', (r: NonNullable<ReturnType<typeof st>['ringing']>) => {
     if (st().myVoice === r.callId) return;
@@ -555,7 +561,7 @@ export async function vCountStart(n: number, label: string) { const r = await as
 export async function sbPlay(id: string, from?: string) { const r = await ask<{ error?: string }>('sbPlay', { id, from }); return r?.error || null; }
 export async function stageHand(on: boolean) { const r = await ask<{ error?: string }>('stageHand', on); return r?.error || null; }
 export async function stageSpeaker(name: string, on: boolean) { const r = await ask<{ error?: string }>('stageSpeaker', { name, on }); return r?.error || null; }
-export async function voiceMod(serverId: string, name: string, action: 'mute' | 'unmute' | 'disconnect' | 'move', to?: string) { const r = await ask<{ error?: string }>('voiceMod', { serverId, name, action, to }); return r?.error || null; }
+export async function voiceMod(serverId: string, name: string, action: 'mute' | 'unmute' | 'deafen' | 'undeafen' | 'disconnect' | 'move', to?: string) { const r = await ask<{ error?: string }>('voiceMod', { serverId, name, action, to }); return r?.error || null; }
 
 // ---- Bağlantı istatistikleri (ping penceresi) ----
 export type PeerStat = { name: string; ms: number | null; loss: number; jit: number; relay: boolean };

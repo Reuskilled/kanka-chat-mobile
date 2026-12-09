@@ -49,12 +49,13 @@ export type State = {
   userSheet: string | null; // dokunulan kullanıcının kartı
   dec: Record<string, Dec>; // şifreli mesajların bu cihazda açılmış hâli
   ice: any[];
-  vflags: Record<string, Record<string, { m?: boolean; d?: boolean; sm?: boolean }>>;
+  vflags: Record<string, Record<string, { m?: boolean; d?: boolean; sm?: boolean; sd?: boolean }>>;
   myVoice: string | null;
   vPeers: string[]; // odadaki diğer kişiler (aramalar dahil)
   vConnecting: boolean;
   muted: boolean;
   srvMuted?: { by: string | null } | null; // yetkili seni seste herkes için susturdu
+  srvDeaf?: { by: string | null } | null; // yetkili seni seste sağırlaştırdı: duymazsın, konuşamazsın
   deaf: boolean;
   speaker: boolean;
   ptt: boolean; // bas-konuş: sadece düğmeye basılıyken mikrofon açık

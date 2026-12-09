@@ -224,7 +224,7 @@ export default function Ses() {
       <ScrollView alwaysBounceVertical={false} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, padding: 12 }}>
         {tiles.map(t => {
           const f = flags?.[t.name];
-          return <Tile key={t.name} t={t} onOpen={() => setFull(t.name)} onLong={!t.me && modOk ? () => setModOf(t.name) : undefined} speaking={!!speaking[t.name]} muted={t.me ? muted || deaf : f?.m} deaf={t.me ? deaf : f?.d} srv={!!f?.sm} />;
+          return <Tile key={t.name} t={t} onOpen={() => setFull(t.name)} onLong={!t.me && modOk ? () => setModOf(t.name) : undefined} speaking={!!speaking[t.name]} muted={t.me ? muted || deaf : f?.m} deaf={t.me ? deaf : f?.d} srv={!!(f?.sm || f?.sd)} />;
         })}
       </ScrollView>
       {!isCall && <StageBar ch={ch} />}
