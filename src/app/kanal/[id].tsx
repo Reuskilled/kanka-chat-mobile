@@ -7,7 +7,7 @@ import * as Clipboard from 'expo-clipboard';
 import { C, F } from '@/lib/theme';
 import { mesajMedyasi } from '@/lib/medya';
 import { galeriyeKaydet, paylas } from '@/lib/kaydet';
-import { gifFavSet, type Gif } from '@/lib/kanka';
+import { gifFavSet, savedAdd, savedDel, type Gif } from '@/lib/kanka';
 import { displayName, openUser, showToast, pinsGet, type Att, type Voice, ask, dmAppCmds, getState, msgLink, sendKind, delMsg, pinMsg, dmPeers, e2e, findChannel, join, leave, loadOlder, react, send, takeShare, typing, unlockE2E, useKanka, openWelcome, watchStart } from '@/lib/kanka';
 import type { AppCmd, Msg } from '@/lib/types';
 import { dayLabel } from '@/lib/time';
@@ -15,9 +15,11 @@ import { T, IconButton } from '@/components/ui';
 import { OdaAdi, OdaSimgesi, odaSimgeVar } from '@/components/OdaAdi';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
-import { Message } from '@/components/Message';
+import { setReplyJump, Message } from '@/components/Message';
 import { Composer } from '@/components/Composer';
 import { IstekKart, IstekNotu } from '@/components/IstekKart';
+import { HatirlatSheet } from '@/components/Hatirlat';
+import { useSaved } from '@/lib/saved';
 import { Bulanik } from '@/components/ImageViewer';
 import { WatchPanel } from '@/components/WatchPanel';
 import { startCall } from '@/lib/voice';
@@ -188,6 +190,7 @@ export default function Kanal() {
   const canDel = !!f && (isMod(f.server) || can(f.server, 'manageMessages'));
   const canPin = isDm || (!!f && (canDel || can(f.server, 'pinMessages')));
   const [report, setReport] = useState<Msg | null>(null);
+  const kayitli = useSaved(), [hatirlat, setHatirlat] = useState<{ ch: string; mid: string; var?: number | null } | null>(null);
   const askDel = (m: Msg) => Alert.alert('Mesajı sil', m.author === me ? 'Bu mesaj herkesten silinecek.' : `${users[m.author || '']?.displayName || m.author} kişisinin mesajı silinecek.`, [
     { text: 'Vazgeç', style: 'cancel' }, { text: 'Sil', style: 'destructive', onPress: () => delMsg(m.id) }]);
   const sendReport = async (reason: string) => {
@@ -217,6 +220,7 @@ export default function Kanal() {
     setTimeout(() => { setHl(mid); listRef.current?.scrollToIndex({ index: idx, viewPosition: 0.5, animated: true }); }, 350);
     setTimeout(() => setHl(null), 2600);
   };
+  useEffect(() => { setReplyJump(jumpToMsg); return () => setReplyJump(null); }); // yanıt önizlemesine dokununca asıl mesaja git
   // Uzun basma menüsü: mesajdaki fotoğraf/video/dosya (bot kartlarındaki görseller kaydedilmez)
   const menuKorunan = !!menu && (!!menu.app || menu.kind === 'bot' || !!users[menu.author || '']?.bot);
   const menuMedya = menu && !menuKorunan ? mesajMedyasi(menu, menu.enc && dec[menu.id] && 'inner' in dec[menu.id] ? (dec[menu.id] as any).inner : null) : null;
@@ -345,7 +349,7 @@ export default function Kanal() {
       )}
       {bekliyor && <IstekNotu other={other} />}
       {istek ? <IstekKart chId={id} other={other} bottom={Math.max(insets.bottom, 10) + 4} /> : (
-      <Composer people={kisiler} server={f?.server || null} onGif={() => setPanel('gif')} initial={shared} placeholder={isDm ? `${title} kişisine yaz` : `#${title} kanalına yaz`} onSend={onSend} onVoice={onVoice} onTyping={typing} bottom={Math.max(insets.bottom, 10) + 4} secure={secure} cmds={cmds} onCmd={setCmd} extras={secure ? watchX : [
+      <Composer draftKey={id} people={kisiler} server={f?.server || null} onGif={() => setPanel('gif')} initial={shared} placeholder={isDm ? `${title} kişisine yaz` : `#${title} kanalına yaz`} onSend={onSend} onVoice={onVoice} onTyping={typing} bottom={Math.max(insets.bottom, 10) + 4} secure={secure} cmds={cmds} onCmd={setCmd} extras={secure ? watchX : [
         { t: 'GIF', ic: '🎞️', on: () => setPanel('gif') },
         { t: 'Anket', ic: '📊', on: () => setPanel('anket') },
         { t: 'Plan', ic: '🗓️', on: () => setPanel('plan') },
@@ -398,6 +402,10 @@ export default function Kanal() {
               ...(menuMedya?.dosya || []).slice(0, 3).map(d => ({ t: menuMedya!.dosya.length > 1 ? `İndir: ${d.name || 'dosya'}` : 'Dosyayı indir', ic: 'download', on: () => kaydetCalis(() => paylas(d), '') })),
               ...(menuMedya && (menuMedya.foto.length || menuMedya.video.length) ? [{ t: 'Paylaş', ic: 'share', on: () => kaydetCalis(() => paylas((menuMedya.foto[0] || menuMedya.video[0])!), '') }] : []),
               ...(menu && !menu.ephemeral ? [{ t: 'Bağlantıyı kopyala', ic: 'tag', on: () => Clipboard.setStringAsync(msgLink(id, menu.id)) }] : []),
+              ...(menu && !menu.ephemeral && menu.kind !== 'system' ? (() => { const k = kayitli.find(x => x.ch === id && x.mid === menu.id); return [
+                { t: k ? 'Kaydedilenlerden çıkar' : 'Kaydet', ic: 'bookmark', on: () => (k ? savedDel(k.id) : savedAdd(id, menu.id)).then(e => (e ? Alert.alert('Olmadı', e) : showToast(k ? 'Kaydedilenlerden çıkarıldı' : 'Kaydedildi · Sen › Kaydedilenler'))) },
+                { t: k?.remind ? 'Hatırlatmayı değiştir' : 'Bana hatırlat', ic: 'clock', on: () => setHatirlat({ ch: id, mid: menu.id, var: k?.remind || null }) },
+              ]; })() : []),
               ...(menu && canPin && !menu.ephemeral && !!menu.author ? [{ t: (menu as any).pinned ? 'Sabitlemeyi kaldır' : 'Sabitle', ic: 'pin', on: () => pinMsg(menu.id) }] : []),
               ...(menu && menu.author && menu.author !== me && users[menu.author] ? [{ t: 'Profili gör', ic: 'users', on: () => openUser(menu.author!) }] : []),
               ...(menu && menu.author && menu.author !== me && !menu.enc ? [{ t: 'Şikayet et', ic: 'bell', on: () => setReport(menu) }] : []),
@@ -411,6 +419,7 @@ export default function Kanal() {
           </Pressable>
         </Pressable>
       </Modal>
+      <HatirlatSheet hedef={hatirlat} onClose={() => setHatirlat(null)} />
       <EmojiSheet open={!!reactFor} title="Tepki ver" server={f?.server || null} onClose={() => setReactFor(null)} onPick={(_, key) => { if (reactFor) react(reactFor.id, key); setReactFor(null); }} />
       <Sheet open={panel === 'daha'} onClose={() => setPanel(null)} title={isDm ? title : '#' + title}>
         <View style={{ borderRadius: 14, backgroundColor: C.card, overflow: 'hidden' }}>

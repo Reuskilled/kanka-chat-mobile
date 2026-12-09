@@ -77,7 +77,7 @@ export type State = {
   appForm: AppForm | null; // botun açtığı form
   selServer: { id: string; n: number } | null;
   myEmail: string | null; // ana ekranda açılacak sunucu (katılınca / kurunca)
-  banner: { from: string; text: string; ch: string | null; friend?: boolean; where?: string; n: number } | null; // uygulama açıkken gelen bildirim (üstte kayan kart)
+  banner: { from: string; text: string; ch: string | null; friend?: boolean; where?: string; n: number; mid?: string | null; baslik?: string } | null; // uygulama açıkken gelen bildirim (üstte kayan kart)
   toast: { t: string; n: number } | null; // sunucudan gelen kısa bilgi (ör. başvurun onaylandı)
   watch: Record<string, WatchSt | null>; // birlikte izle (DM/grup)
   vLive: Record<string, string[]>; // ses odalarında ekran yayını yapanlar
@@ -179,6 +179,7 @@ function applyLogin(r: LoginResult) {
     badgeInfo: (r as any).badgeInfo || {}, vLive: (r as any).live || {}, acct: { onb: (r as any).onb || null, entry: (r as any).entrySound || null, wrapOff: !!(r as any).wrapOff, matchOff: !!(r as any).matchOff, botDmOff: !!(r as any).botDmOff, tagDefs: (r as any).tagDefs || {}, tagCan: (r as any).tagCan || [] },
   });
   aktFetch(r.users || []);
+  setTimeout(emitSaved, 0); // kaydedilenler: (yeni) hesabınkini yükle
   ask<{ cfg?: PrivCfg }>('privCfgGet', {}).then(x => x?.cfg && set({ privCfg: x.cfg })).catch(() => {});
   if (r.token) setItem(TOKEN, r.token);
   if (r.user?.name) (r.token ? Promise.resolve(r.token) : getItem(TOKEN)).then(tk => { if (tk) rememberAcct(r.user!.name, tk, r.user!.displayName); });
@@ -243,7 +244,11 @@ function onEvents(s: Socket) {
   s.on('activity', ({ name, activities }: { name: string; activities: User['activities'] }) => name && (aktCache[name] = activities, true) && set(st => (st.users[name] ? { users: { ...st.users, [name]: { ...st.users[name], activities } } } : {})));
   s.on('readSync', ({ id, t }: { id: string; t: number }) => id && set(st => ({ read: { ...st.read, [id]: t }, dmCnt: { ...st.dmCnt, [id]: 0 } })));
   // Bildirim (özel mesaj, etiket, yanıt): sohbet listesindeki okunmamış işareti için
-  s.on('notify', (n: { channelId?: string; dm?: boolean; from?: string; text?: string; friend?: boolean; where?: string }) => {
+  s.on('notify', (n: { channelId?: string; dm?: boolean; from?: string; text?: string; friend?: boolean; where?: string; kind?: string; mid?: string }) => {
+    if (n?.kind === 'hatirlat') { // kaydedilenlerden hatırlatma
+      set({ banner: { from: n.from || state.me || '', baslik: '⏰ Hatırlatma', text: String(n.text || '').replace(/^hatırlatma: /, ''), ch: n.channelId || null, mid: n.mid || null, where: n.where || '', n: Date.now() } });
+      emitSaved(); return;
+    }
     // Uygulama açıkken: o sohbette değilsen üstte kısa bir kart (arkadaşlık isteği, DM, etiket)
     if (n?.from && n.from !== state.me && AppState.currentState === 'active' && (n.friend || (n.channelId && state.cur !== n.channelId)))
       set({ banner: { from: n.from, text: n.friend ? 'sana arkadaşlık isteği gönderdi' : String(n.text || 'Yeni mesaj'), ch: n.channelId || null, friend: !!n.friend, where: n.dm ? '' : n.where || '', n: Date.now() } });
@@ -251,6 +256,7 @@ function onEvents(s: Socket) {
     set(st => ({ lastMsg: { ...st.lastMsg, [ch]: Date.now() }, ...(n.dm && st.cur !== ch ? { dmCnt: { ...st.dmCnt, [ch]: (st.dmCnt[ch] || 0) + 1 } } : {}) }));
     if (state.cur === ch) markReadSoon(ch);
   });
+  s.on('savedChanged', () => emitSaved());
   s.on('chanActivity', ({ channelId }: { channelId: string }) => { if (channelId) { set(st => ({ lastMsg: { ...st.lastMsg, [channelId]: Date.now() } })); if (state.cur === channelId) markReadSoon(channelId); } });
   s.on('users', (list: User[]) => { const users: Record<string, User> = {}; for (const u of list) users[u.name] = u; aktFill(users); set(st => ({ users, meUser: st.me ? users[st.me] ?? st.meUser : st.meUser })); aktFetch(list); });
   s.on('usersPatch', ({ upd = [], del = [] }: { upd?: User[]; del?: string[] }) => { set(st => {
@@ -774,6 +780,14 @@ export async function statPrefs(p: { wrapOff?: boolean; matchOff?: boolean; wipe
   if (r?.ok) setAcct({ wrapOff: !!r.wrapOff, matchOff: !!r.matchOff });
   return r?.ok ? null : r?.error || 'Bağlantı yok';
 }
+// ---- Kaydedilenler ve hatırlatıcılar ----
+export type Saved = { id: string; ch: string; mid: string; at: number; remind?: number | null; fired?: number | null; gone?: boolean; where?: string; snap?: { author?: string | null; text?: string; enc?: boolean; time?: number } };
+const savedSubs = new Set<() => void>();
+const emitSaved = () => savedSubs.forEach(f => f());
+export const onSavedChange = (f: () => void) => { savedSubs.add(f); return () => { savedSubs.delete(f); }; };
+export const savedList = () => ask<{ list?: Saved[] }>('savedList', {}).then(r => r?.list || null);
+export async function savedAdd(ch: string, mid: string, remind?: number | null) { const r = await ask<{ ok?: boolean; error?: string }>('savedAdd', { ch, mid, ...(remind !== undefined ? { remind } : {}) }); return r?.ok ? null : r?.error || 'Bağlantı yok'; }
+export async function savedDel(id: string) { const r = await ask<{ ok?: boolean; error?: string }>('savedDel', id); return r?.ok ? null : r?.error || 'Bağlantı yok'; }
 export async function setTag(sid: string | null): Promise<string | null> {
   const r = await ask<{ ok?: boolean; error?: string }>('tagSet', sid);
   return r?.ok ? null : r?.error || 'Bağlantı yok';

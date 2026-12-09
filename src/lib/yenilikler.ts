@@ -5,6 +5,14 @@ import { getItem, setItem } from './storage';
 export type Yenilik = { id: number; tarih: string; baslik: string; maddeler: string[] };
 
 export const YENILIKLER: Yenilik[] = [
+  { id: 15, tarih: '9 Aralık 2026', baslik: 'Mesajlarda yenilikler', maddeler: [
+    'Kaydet ve Bana hatırlat: mesaja basılı tut; zamanı gelince bildirim gelir (Sen → Kaydedilenler)',
+    'Davet linkleri kart olarak: tek dokunuşla sunucuya katıl',
+    'YouTube ve site bağlantılarının önizlemesi',
+    'Kod bloğu, alıntı, liste ve başlık biçimleri telefonda da düzgün görünüyor',
+    'Yanıttaki alıntıya dokununca asıl mesaja gider',
+    'Sohbetten çıkıp dönünce yarım kalan mesajın yerinde durur',
+  ] },
   { id: 14, tarih: '9 Aralık 2026', baslik: 'Etiketleme', maddeler: [
     'Mesaj yazarken @ yaz: kişi, rol ve @herkes önerileri çıkar, dokununca etiketlenir',
     'Ada ya da kullanıcı adına göre arar, çevrimiçi olanlar önce gelir',

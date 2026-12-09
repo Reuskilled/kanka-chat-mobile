@@ -27,14 +27,18 @@ const sheetGone = () => new Promise<void>(r => setTimeout(r, Platform.OS === 'io
 // iPhone fotoğrafları sıkıştırılınca JPEG olur ama adı .HEIC kalır
 const fixExt = (name?: string | null, mime?: string | null) => (name && mime === 'image/jpeg' ? name.replace(/\.(heic|heif)$/i, '.jpg') : name);
 
-export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secure, cmds, onCmd, extras, initial, server, onGif, people }: {
-  server?: Server | null; onGif?: () => void; people?: string[]; // people: özel sohbet / gruptaki kişiler (@etiket önerisi için)
+// Taslaklar: sohbetten çıkıp dönünce yazdığın yarım mesaj yerinde durur (uygulama açık kaldıkça)
+const taslaklar = new Map<string, string>();
+
+export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secure, cmds, onCmd, extras, initial, server, onGif, people, draftKey }: {
+  server?: Server | null; onGif?: () => void; people?: string[]; draftKey?: string; // people: özel sohbet / gruptaki kişiler (@etiket önerisi için)
   initial?: { text: string; atts: Att[] } | null;
   placeholder: string; bottom: number; secure?: boolean; cmds?: AppCmd[]; onCmd?: (c: AppCmd) => void; extras?: { t: string; ic: string; on: (text: string) => void; takesText?: boolean }[];
   onSend: (text: string, atts: Att[]) => Promise<boolean>; onVoice?: (v: Voice) => Promise<boolean>; onTyping: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const [text, setText] = useState(initial?.text || '');
+  const [text, setText] = useState(() => initial?.text || (draftKey ? taslaklar.get(draftKey) : '') || '');
+  useEffect(() => { if (!draftKey) return; if (text.trim()) taslaklar.set(draftKey, text); else taslaklar.delete(draftKey); }, [text, draftKey]);
   const [atts, setAtts] = useState<Att[]>(initial?.atts || []);
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState(false);

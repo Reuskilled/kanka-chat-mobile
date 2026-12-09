@@ -27,13 +27,13 @@ export function Banner() {
   const insets = useSafeAreaInsets();
   useEffect(() => { if (!b) return; const t = setTimeout(closeBanner, 5000); return () => clearTimeout(t); }, [b]);
   if (!b) return null;
-  const open = () => { closeBanner(); if (b.friend) router.push('/arkadaslar' as any); else if (b.ch) router.push({ pathname: '/kanal/[id]', params: { id: b.ch } }); };
+  const open = () => { closeBanner(); if (b.friend) router.push('/arkadaslar' as any); else if (b.ch) router.push({ pathname: '/kanal/[id]', params: { id: b.ch, ...(b.mid ? { m: b.mid } : {}) } }); };
   return (
-    <Pressable accessibilityRole="alert" accessibilityLabel={`${displayName(b.from)}: ${b.text}. Açmak için dokun`} onPress={open}
+    <Pressable accessibilityRole="alert" accessibilityLabel={`${b.baslik || displayName(b.from)}: ${b.text}. Açmak için dokun`} onPress={open}
       style={{ position: 'absolute', top: insets.top + 8, left: 10, right: 10, zIndex: 61, padding: 12, borderRadius: 18, backgroundColor: C.panel, borderWidth: 1, borderColor: C.lineStrong, flexDirection: 'row', alignItems: 'center', gap: 12, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 14, elevation: 10 }}>
       <Avatar name={b.from} size={40} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <T numberOfLines={1} style={{ fontFamily: F.black, fontSize: 14.5 }}>{displayName(b.from)}{b.where ? <T style={{ fontSize: 12.5, color: C.muted, fontFamily: F.bold }}>{'  ' + b.where}</T> : null}</T>
+        <T numberOfLines={1} style={{ fontFamily: F.black, fontSize: 14.5 }}>{b.baslik || displayName(b.from)}{b.where ? <T style={{ fontSize: 12.5, color: C.muted, fontFamily: F.bold }}>{'  ' + b.where}</T> : null}</T>
         <T numberOfLines={2} style={{ fontSize: 13.5, color: C.ink2 }}>{b.text}</T>
       </View>
     </Pressable>

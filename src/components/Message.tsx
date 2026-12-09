@@ -16,6 +16,7 @@ import { Icon } from './Icon';
 import { MsgImage, openImages, UzunBas } from './ImageViewer';
 import { BotBadge, CompRows, EmbedCard, EphFooter } from './BotParts';
 import { FwdTag, MsgKind, RichText, ThreadChip, TicketActions } from './MsgExtras';
+import { LinkKartlar, type LinkOnizleme } from './LinkKart';
 import { StilliIsim } from '@/components/Kozmetik';
 
 // Mesaj metni: @bahsetmeler vurgulu, linkler tıklanır
@@ -57,6 +58,7 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
     if (ef.length || x.au) return (
       <View>
         {!!m.text && <RichText text={m.text} me={me} chId={chId} />}
+        {!!m.text && <LinkKartlar text={m.text} />}
         {ef.map(f => isImg(f.m) ? <EncImage key={f.i} f={f} /> : <EncFileCard key={f.i} f={f} />)}
         {!!x.au && (encFileOk(x.au) ? <VoiceNote id={m0.id} enc={x.au} dur={Math.min(Math.max(+(x.du || 0), 0), 600)} /> : <FileCard name="Ses mesajı" note="açılamadı" icon="speaker" />)}
       </View>
@@ -82,6 +84,7 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
           <ActivityIndicator size="small" color={C.muted} /><T style={{ fontSize: 14, color: C.muted, fontStyle: 'italic' }}>düşünüyor…</T>
         </View>
       ) : !!m.text && <RichText text={m.text} me={me} chId={chId} />}
+      {m.kind !== 'bot' && !m.loading && <LinkKartlar text={m.text} preview={(m as { preview?: LinkOnizleme }).preview} />}
       <MsgKind m={m} me={me} />
       {!!m.audio && <VoiceNote id={m.id} src={m.audio} dur={m.duration || 0} />}
       {img && <MsgImage uri={img} onPress={() => openImages(gallery, 0, korunan)} />}
@@ -212,6 +215,10 @@ function SwipeReply({ onReply, children }: { onReply?: () => void; children: Rea
   );
 }
 
+// Yanıt önizlemesine dokununca asıl mesaja gidilir (sohbet ekranı kendi atlama işlevini buraya verir)
+let replyJump: ((mid: string) => void) | null = null;
+export const setReplyJump = (f: ((mid: string) => void) | null) => { replyJump = f; };
+
 export const Message = memo(function Message(p: { m: Msg; head: boolean; onLong: (m: Msg) => void; chId?: string; onThread?: (m: Msg) => void; onReply?: (m: Msg) => void }) {
   const { onReply, m } = p;
   const canReply = !!onReply && !m.ephemeral && (!!m.author || m.kind === 'bot') && m.kind !== 'system' && m.kind !== 'daily' && m.kind !== 'call';
@@ -256,12 +263,13 @@ const MessageBody = memo(function MessageBody({ m, head, onLong, chId, onThread 
           </View>
         )}
         {m.replyTo && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${displayName(m.replyTo.author)} kişisinin mesajına yanıt, asıl mesaja gitmek için dokun`} onPress={() => m.replyTo?.id && replyJump?.(m.replyTo.id)} hitSlop={4}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
             <Icon name="reply" size={13} color={C.muted} />
             <T numberOfLines={1} style={{ flex: 1, fontSize: 12.5, color: C.muted }}>
-              <T style={{ fontSize: 12.5, fontFamily: F.heavy, color: C.ink2 }}>{m.replyTo.author}</T> {repText}
+              <T style={{ fontSize: 12.5, fontFamily: F.heavy, color: C.ink2 }}>{displayName(m.replyTo.author)}</T> {repText}
             </T>
-          </View>
+          </Pressable>
         )}
         {head && (
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>

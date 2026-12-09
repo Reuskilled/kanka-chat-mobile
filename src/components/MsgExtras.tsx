@@ -44,13 +44,73 @@ function chanMap(chId?: string): Record<string, string> {
   for (const c of f?.server.channels || []) o[c.name.toLocaleLowerCase('tr')] = c.id;
   return o;
 }
+// Blok biçimleri (webdeki gibi): ```kod```, > alıntı, - / 1. liste, # başlık. Yoksa tek satır içi metin.
+type Blok = { k: 'p' | 'kod' | 'q' | 'ul' | 'ol' | 'h'; t: string; n?: number; items?: string[] };
+const FENCE = /^\s*```/, QUOTE = /^>\s?(.*)$/, UL = /^\s*[-*•]\s+(.+)$/, OL = /^\s*(\d{1,3})[.)]\s+(.+)$/, HEAD = /^(#{1,3})\s+(.+)$/;
+function bloklar(text: string): Blok[] | null {
+  const L = text.replace(/\r\n?/g, '\n').split('\n');
+  if (!L.some(l => FENCE.test(l) || QUOTE.test(l) || UL.test(l) || OL.test(l) || HEAD.test(l))) return null;
+  const out: Blok[] = [], para: string[] = [];
+  const flush = () => { if (para.length) { const t = para.join('\n').replace(/^\n+|\n+$/g, ''); if (t) out.push({ k: 'p', t }); para.length = 0; } };
+  for (let i = 0; i < L.length;) {
+    const l = L[i];
+    if (FENCE.test(l)) {
+      const rest = l.replace(/^\s*```[\w+-]*/, '');
+      if (rest.includes('```')) { para.push(l); i++; continue; } // aynı satırda kapanan satır içi kalır
+      flush(); const body: string[] = []; let j = i + 1;
+      for (; j < L.length && !FENCE.test(L[j]); j++) body.push(L[j]);
+      out.push({ k: 'kod', t: body.join('\n') }); i = j + 1; continue;
+    }
+    if (QUOTE.test(l)) { flush(); const q: string[] = []; while (i < L.length && QUOTE.test(L[i])) q.push(QUOTE.exec(L[i++])![1]); out.push({ k: 'q', t: q.join('\n') }); continue; }
+    const h = HEAD.exec(l); if (h) { flush(); out.push({ k: 'h', t: h[2], n: h[1].length }); i++; continue; }
+    if (UL.test(l) || OL.test(l)) {
+      flush(); const ol = OL.test(l), items: string[] = []; let n = 1;
+      if (ol) n = parseInt(OL.exec(l)![1], 10);
+      while (i < L.length && (ol ? OL.test(L[i]) : UL.test(L[i]))) items.push(ol ? OL.exec(L[i++])![2] : UL.exec(L[i++])![1]);
+      out.push({ k: ol ? 'ol' : 'ul', t: '', n, items }); continue;
+    }
+    para.push(l); i++;
+  }
+  flush(); return out;
+}
 export function RichText({ text, me, chId, size = 15 }: { text: string; me: string | null; chId?: string; size?: number }) {
+  const bl = bloklar(text);
+  if (!bl) return <RichInline text={text} me={me} chId={chId} size={size} />;
+  return (
+    <View style={{ gap: 4 }}>
+      {bl.map((b, i) => b.k === 'kod' ? (
+        <View key={i} style={{ backgroundColor: C.field, borderRadius: 10, padding: 10, borderWidth: 1, borderColor: C.line }}>
+          <T selectable style={{ fontFamily: 'monospace', fontSize: size - 2, lineHeight: Math.round((size - 2) * 1.45), color: C.ink }}>{b.t}</T>
+        </View>
+      ) : b.k === 'q' ? (
+        <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ width: 3, borderRadius: 2, backgroundColor: C.lineStrong }} />
+          <View style={{ flex: 1 }}><RichInline text={b.t} me={me} chId={chId} size={size} /></View>
+        </View>
+      ) : b.k === 'h' ? (
+        <RichInline key={i} text={b.t} me={me} chId={chId} size={size + (b.n === 1 ? 6 : b.n === 2 ? 3 : 1)} kalin />
+      ) : b.k === 'ul' || b.k === 'ol' ? (
+        <View key={i} style={{ gap: 2 }}>
+          {b.items!.map((it, j) => (
+            <View key={j} style={{ flexDirection: 'row', gap: 8, paddingLeft: 4 }}>
+              <T style={{ fontSize: size, lineHeight: Math.round(size * 1.4), color: C.muted, minWidth: b.k === 'ol' ? 18 : 10 }}>{b.k === 'ol' ? `${(b.n || 1) + j}.` : '•'}</T>
+              <View style={{ flex: 1 }}><RichInline text={it} me={me} chId={chId} size={size} /></View>
+            </View>
+          ))}
+        </View>
+      ) : <RichInline key={i} text={b.t} me={me} chId={chId} size={size} />)}
+    </View>
+  );
+}
+function RichInline({ text, me, chId, size = 15, kalin }: { text: string; me: string | null; chId?: string; size?: number; kalin?: boolean }) {
   const em = emojiMap(chId);
+  const users = useKanka(s => s.users);
+  const roller = useKanka(s => (chId && !/^(dm|g):/.test(chId) ? s.servers.find(x => x.channels.some(c => c.id === chId))?.customRoles : undefined));
   const parts = toks(text, em, chanMap(chId));
   const onlyEmo = parts.every(p => p.t === 'emo' || (p.t === 'txt' && !p.v.trim())) && parts.some(p => p.t === 'emo');
   const sz = onlyEmo ? 40 : Math.round(size * 1.4), lh = Math.round(size * 1.4);
   return (
-    <T selectable style={{ fontSize: size, lineHeight: onlyEmo ? 46 : lh, color: C.ink2 }}>
+    <T selectable style={{ fontSize: size, lineHeight: onlyEmo ? 46 : lh, color: kalin ? C.ink : C.ink2, fontFamily: kalin ? F.black : undefined }}>
       {parts.map((p, i) => {
         switch (p.t) {
           case 'b': return <T key={i} style={{ fontSize: size, fontFamily: F.black, color: C.ink }}>{p.v}</T>;
@@ -60,6 +120,9 @@ export function RichText({ text, me, chId, size = 15 }: { text: string; me: stri
           case 'sp': return <Spoiler key={i} v={p.v} size={size} />;
           case 'men': {
             const n = p.v.slice(1), mine = n.toLocaleLowerCase('tr') === (me || '').toLocaleLowerCase('tr') || /^(everyone|herkes)$/i.test(n);
+            const kisi = (users as Record<string, unknown>)[n] !== undefined, rol = kisi ? undefined : roller?.find(r => r.name.toLocaleLowerCase('tr') === n.toLocaleLowerCase('tr'));
+            if (!kisi && !rol && !/^(everyone|herkes)$/i.test(n)) return p.v; // gerçek kişi değil (ör. e-posta adresi): düz yazı
+            if (rol) return <T key={i} style={{ fontSize: size, fontFamily: F.heavy, color: rol.color || '#e5ff66', backgroundColor: C.accentSoft, borderRadius: 5 }}>{p.v}</T>;
             return <T key={i} onPress={() => openUser(n)} style={{ fontSize: size, fontFamily: F.heavy, color: '#e5ff66', backgroundColor: mine ? 'rgba(212,255,0,0.28)' : C.accentSoft, borderRadius: 5 }}>{p.v}</T>;
           }
           case 'ch': return <T key={i} onPress={() => router.push({ pathname: '/kanal/[id]', params: { id: p.u! } })} style={{ fontSize: size, fontFamily: F.heavy, color: '#e5ff66', backgroundColor: C.accentSoft, borderRadius: 5 }}>{p.v}</T>;
