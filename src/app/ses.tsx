@@ -4,7 +4,8 @@ import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
-import { useKanka, setVoice } from '@/lib/kanka';
+import { useKanka, setVoice, findChannel } from '@/lib/kanka';
+import { can } from '@/lib/admin';
 import { yayinVar } from '@/lib/yayin';
 import { dikKilitle, serbestBirak, yatayKilitle } from '@/lib/yon';
 import { leaveVoice, pttHold, setPtt, toggleDeaf, toggleMute, cikisSec, cikisYenile, sesCikislari, type Rota, voiceTitle, toggleCam, toggleScreen, flipCam, watchStream, getLocalVideo, getRemoteVideo, sidOf } from '@/lib/voice';
@@ -193,6 +194,7 @@ export default function Ses() {
   );
   const isCall = ch.startsWith('call:');
   const modOk = !isCall && canModVoice(ch);
+  const kendiSustur = !isCall && !!ch && (() => { const fc = findChannel(ch); return !!fc && can(fc.server, 'voiceMute'); })(); // yetkisi varsa kendini de susturabilir
   const tiles: TileInfo[] = people.map(n => {
     if (n === me) { const v = myCam ? getLocalVideo() : null; return { name: n, me: true, sid: null, video: v, mirror: camFront, live: false, watching: false, sharing: myScreen }; }
     const sid = sidOf(n), m = sid ? vMedia[sid] : undefined, rv = sid ? getRemoteVideo(sid) : null;
@@ -224,7 +226,7 @@ export default function Ses() {
       <ScrollView alwaysBounceVertical={false} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, padding: 12 }}>
         {tiles.map(t => {
           const f = flags?.[t.name];
-          return <Tile key={t.name} t={t} onOpen={() => setFull(t.name)} onLong={!t.me && modOk ? () => setModOf(t.name) : undefined} speaking={!!speaking[t.name]} muted={t.me ? muted || deaf : f?.m} deaf={t.me ? deaf : f?.d} srv={!!(f?.sm || f?.sd)} />;
+          return <Tile key={t.name} t={t} onOpen={() => setFull(t.name)} onLong={modOk && (!t.me || kendiSustur) ? () => setModOf(t.name) : undefined} speaking={!!speaking[t.name]} muted={t.me ? muted || deaf : f?.m} deaf={t.me ? deaf : f?.d} srv={!!(f?.sm || f?.sd)} />;
         })}
       </ScrollView>
       {!isCall && <StageBar ch={ch} />}

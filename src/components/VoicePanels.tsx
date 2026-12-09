@@ -91,7 +91,7 @@ export function VoiceModSheet({ ch, name, onClose }: { ch: string; name: string 
   const [move, setMove] = useState(false);
   const f = ch.startsWith('call:') ? null : findChannel(ch);
   if (!f || !name) return null;
-  const s = f.server, canMute = can(s, 'voiceMute'), canMove = can(s, 'voiceMove'), mod = s.owner === me || can(s, 'manageChannels');
+  const self = name === me, s = f.server, canMute = can(s, 'voiceMute'), canMove = !self && can(s, 'voiceMove'), mod = s.owner === me || can(s, 'manageChannels');
   const run = async (p: Promise<string | null>) => { const e = await p; if (e) Alert.alert('Olmadı', e); else onClose(); };
   const rooms = s.channels.filter(c => (c.type === 'voice' || c.type === 'stage') && c.id !== ch);
   return (
