@@ -5,6 +5,11 @@ import { getItem, setItem } from './storage';
 export type Yenilik = { id: number; tarih: string; baslik: string; maddeler: string[] };
 
 export const YENILIKLER: Yenilik[] = [
+  { id: 16, tarih: '9 Aralık 2026', baslik: 'Emoji ve ses', maddeler: [
+    'Emoji favorileri: bir emojiye basılı tut, favorilerine eklensin (webdekiyle aynı liste)',
+    'Ten rengi seçimi: el ve insan emojilerinde',
+    'Seste yetkili susturması kırmızı, kendi kapattığın sade görünüyor; yetkililer sunucuda sağırlaştırabiliyor',
+  ] },
   { id: 15, tarih: '9 Aralık 2026', baslik: 'Mesajlarda yenilikler', maddeler: [
     'Kaydet ve Bana hatırlat: mesaja basılı tut; zamanı gelince bildirim gelir (Sen → Kaydedilenler)',
     'Davet linkleri kart olarak: tek dokunuşla sunucuya katıl',
