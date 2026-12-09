@@ -71,6 +71,8 @@ export default function Kanal() {
   // Botların / komutları: sunucuda sunucudaki botlarınki, bot DM'inde o botunki
   const otherIsBot = !!other && !!users[other]?.bot;
   const dmBilgi = useKanka(s => (id.startsWith('dm:') ? s.dms.find(d => d.id === id) : undefined));
+  const grupBilgi = useKanka(s => (id.startsWith('g:') ? s.dms.find(d => d.id === id) : undefined));
+  const kisiler = useMemo(() => (id.startsWith('dm:') ? id.slice(3).split('|') : grupBilgi?.members || []), [id, grupBilgi]); // @etiket önerisi
   const istek = !!dmBilgi?.req, bekliyor = !!dmBilgi?.bekliyor; // mesaj isteği: bana gelen / benim gönderdiğim
   const bulanik = useKanka(s => istek && s.privCfg?.bulanik !== false);
   useEffect(() => { if (otherIsBot) dmAppCmds(other).then(setDmCmds); }, [other, otherIsBot]);
@@ -343,7 +345,7 @@ export default function Kanal() {
       )}
       {bekliyor && <IstekNotu other={other} />}
       {istek ? <IstekKart chId={id} other={other} bottom={Math.max(insets.bottom, 10) + 4} /> : (
-      <Composer server={f?.server || null} onGif={() => setPanel('gif')} initial={shared} placeholder={isDm ? `${title} kişisine yaz` : `#${title} kanalına yaz`} onSend={onSend} onVoice={onVoice} onTyping={typing} bottom={Math.max(insets.bottom, 10) + 4} secure={secure} cmds={cmds} onCmd={setCmd} extras={secure ? watchX : [
+      <Composer people={kisiler} server={f?.server || null} onGif={() => setPanel('gif')} initial={shared} placeholder={isDm ? `${title} kişisine yaz` : `#${title} kanalına yaz`} onSend={onSend} onVoice={onVoice} onTyping={typing} bottom={Math.max(insets.bottom, 10) + 4} secure={secure} cmds={cmds} onCmd={setCmd} extras={secure ? watchX : [
         { t: 'GIF', ic: '🎞️', on: () => setPanel('gif') },
         { t: 'Anket', ic: '📊', on: () => setPanel('anket') },
         { t: 'Plan', ic: '🗓️', on: () => setPanel('plan') },

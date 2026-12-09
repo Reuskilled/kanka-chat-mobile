@@ -5,6 +5,10 @@ import { getItem, setItem } from './storage';
 export type Yenilik = { id: number; tarih: string; baslik: string; maddeler: string[] };
 
 export const YENILIKLER: Yenilik[] = [
+  { id: 14, tarih: '9 Aralık 2026', baslik: 'Etiketleme', maddeler: [
+    'Mesaj yazarken @ yaz: kişi, rol ve @herkes önerileri çıkar, dokununca etiketlenir',
+    'Ada ya da kullanıcı adına göre arar, çevrimiçi olanlar önce gelir',
+  ] },
   { id: 13, tarih: '7 Aralık 2026', baslik: 'Uzun bas, kaydet · daha sağlam ses', maddeler: [
     'Mesaja ya da resme uzun bas: fotoğrafı ve videoyu galerine kaydet, dosyayı indir, paylaş',
     'Favori GIF\'ler: GIF panelinde yıldıza bas ya da sohbetteki GIF\'e uzun bas; Favoriler sekmesinde durur, bilgisayarla aynı',

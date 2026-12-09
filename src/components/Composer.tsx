@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useAudioRecorder, useAudioRecorderState, RecordingPresets, requestRecordingPermissionsAsync } from 'expo-audio';
 import { setRecording } from '../lib/audioMode';
@@ -7,7 +7,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '@/lib/theme';
-import { getState, type Att, type Voice } from '@/lib/kanka';
+import { getState, useKanka, type Att, type Voice } from '@/lib/kanka';
 import { fmtDur } from './VoiceNote';
 import { T, IconButton } from './ui';
 import { Icon } from './Icon';
@@ -27,8 +27,8 @@ const sheetGone = () => new Promise<void>(r => setTimeout(r, Platform.OS === 'io
 // iPhone fotoğrafları sıkıştırılınca JPEG olur ama adı .HEIC kalır
 const fixExt = (name?: string | null, mime?: string | null) => (name && mime === 'image/jpeg' ? name.replace(/\.(heic|heif)$/i, '.jpg') : name);
 
-export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secure, cmds, onCmd, extras, initial, server, onGif }: {
-  server?: Server | null; onGif?: () => void;
+export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secure, cmds, onCmd, extras, initial, server, onGif, people }: {
+  server?: Server | null; onGif?: () => void; people?: string[]; // people: özel sohbet / gruptaki kişiler (@etiket önerisi için)
   initial?: { text: string; atts: Att[] } | null;
   placeholder: string; bottom: number; secure?: boolean; cmds?: AppCmd[]; onCmd?: (c: AppCmd) => void; extras?: { t: string; ic: string; on: (text: string) => void; takesText?: boolean }[];
   onSend: (text: string, atts: Att[]) => Promise<boolean>; onVoice?: (v: Voice) => Promise<boolean>; onTyping: () => void;
@@ -41,6 +41,7 @@ export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secur
   const [warn, setWarn] = useState<string | null>(null);
   const [emo, setEmo] = useState(false);
   const sel = useRef({ start: 0, end: 0 });
+  const [caret, setCaret] = useState(-1); // @etiket önerisi imlece göre çıkar
   // Emoji imlecin olduğu yere girer
   const insert = (x: string) => setText(t => { const a = Math.min(sel.current.start, t.length), b = Math.min(sel.current.end, t.length); const n = t.slice(0, a) + x + t.slice(b); sel.current = { start: a + x.length, end: a + x.length }; return n; });
 
@@ -116,11 +117,58 @@ export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secur
   // "/" yazınca botların komutları listelenir
   const slash = /^\/[\p{L}\p{N}_-]*$/u.test(text) && !!cmds?.length && !!onCmd ? text.slice(1).toLocaleLowerCase('tr') : null;
   const cmdList = slash === null ? [] : cmds!.filter(c => c.ad.startsWith(slash) || c.ad.includes(slash)).slice(0, 25);
+  // ---- @etiket: yazarken kişi / rol / @herkes önerisi; seçince @kullanıcıadı yazılır (sunucu bildirimi buna göre gönderir) ----
+  const users = useKanka(s => s.users), me = useKanka(s => s.me), presence = useKanka(s => s.presence);
+  const pos = caret < 0 ? text.length : Math.min(caret, text.length);
+  const mm = /(^|\s)@([\p{L}\p{N}_.-]{0,32})$/u.exec(text.slice(0, pos));
+  const mq = mm ? mm[2].toLocaleLowerCase('tr') : null;
+  const oneriler = useMemo(() => {
+    if (mq === null) return [];
+    const pool = server ? server.members : people || [];
+    const out: { k: string; ins: string; ad: string; alt: string; rol?: { color?: string; icon?: string | null }; herkes?: boolean }[] = [];
+    const puan = (a: string, b: string) => { const x = a.toLocaleLowerCase('tr'), y = b.toLocaleLowerCase('tr'); return x.startsWith(mq) || y.startsWith(mq) ? 0 : x.includes(mq) || y.includes(mq) ? 1 : 2; };
+    const kisi: [number, string][] = [];
+    for (const n of pool) { if (n === me) continue; const u = users[n]; const p = puan(n, u?.displayName || ''); if (p < 2) kisi.push([p * 10 + (presence[n] && presence[n] !== 'offline' ? 0 : 1), n]); if (kisi.length > 400) break; }
+    kisi.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1], 'tr'));
+    for (const [, n] of kisi.slice(0, 8)) out.push({ k: 'u:' + n, ins: n, ad: users[n]?.displayName || n, alt: '@' + n });
+    if (server) {
+      const yetki = server.owner === me || (server.myPerms || []).some(x => x === 'administrator' || x === 'mentionEveryone');
+      for (const r of server.customRoles || []) if (!r.managed && ((r as { mentionable?: boolean }).mentionable !== false || yetki) && puan(r.name, '') < 2) out.push({ k: 'r:' + r.id, ins: r.name, ad: '@' + r.name, alt: 'Rol · bu roldeki herkese bildirim gider', rol: r });
+      if (yetki && 'herkes'.startsWith(mq)) out.push({ k: 'herkes', ins: 'herkes', ad: '@herkes', alt: 'Sunucudaki herkese bildirim gider', herkes: true });
+    }
+    return out.slice(0, 12);
+  }, [mq, server, people, users, me, presence]);
+  const etiketle = (ins: string) => {
+    const a = pos - (mq?.length ?? 0) - 1; if (a < 0) return;
+    const n = text.slice(0, a) + '@' + ins + ' ' + text.slice(pos);
+    const c = a + ins.length + 2; setText(n); setCaret(c); sel.current = { start: c, end: c };
+  };
   const mic = !!onVoice && !text.trim() && !atts.length;
 
   return (
     <View>
       {!!warn && <T style={{ paddingHorizontal: 18, paddingBottom: 6, fontSize: 13, color: '#f87171', fontFamily: F.bold }}>{warn}</T>}
+      {oneriler.length > 0 && !cmdList.length && (
+        <View style={{ marginHorizontal: 10, marginBottom: 4, maxHeight: 280, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.lineStrong, overflow: 'hidden' }}>
+          <T style={{ fontSize: 11.5, fontFamily: F.black, color: C.muted, letterSpacing: 0.6, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 }}>ETİKETLE</T>
+          <ScrollView keyboardShouldPersistTaps="handled">
+            {oneriler.map(o => (
+              <Pressable key={o.k} accessibilityRole="button" accessibilityLabel={`${o.ad} etiketle`} onPress={() => etiketle(o.ins)}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: pressed ? C.hover : 'transparent' })}>
+                {o.k.startsWith('u:') ? <Avatar name={o.ins} size={30} /> : (
+                  <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: o.herkes ? C.accentSoft : C.field, alignItems: 'center', justifyContent: 'center' }}>
+                    {o.rol?.icon && !o.rol.icon.startsWith('http') && !o.rol.icon.startsWith('/') ? <T style={{ fontSize: 15 }}>{o.rol.icon}</T> : <Icon name={o.herkes ? 'users' : 'tag'} size={16} color={o.herkes ? C.accent : o.rol?.color || C.muted} />}
+                  </View>
+                )}
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <T numberOfLines={1} style={{ fontFamily: F.heavy, fontSize: 14.5, color: o.rol?.color || C.ink }}>{o.ad}</T>
+                  <T numberOfLines={1} style={{ fontSize: 12.5, color: C.muted }}>{o.alt}</T>
+                </View>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      )}
       {cmdList.length > 0 && (
         <View style={{ marginHorizontal: 10, marginBottom: 4, maxHeight: 260, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.lineStrong, overflow: 'hidden' }}>
           <T style={{ fontSize: 11.5, fontFamily: F.black, color: C.muted, letterSpacing: 0.6, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 }}>BOT KOMUTLARI</T>
@@ -173,7 +221,7 @@ export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secur
           <TextInput
             value={text}
             onChangeText={v => { setText(v); if (v) onTyping(); }}
-            onSelectionChange={e => { sel.current = e.nativeEvent.selection; }}
+            onSelectionChange={e => { sel.current = e.nativeEvent.selection; setCaret(e.nativeEvent.selection.end); }}
             // Enter'a basınca gönder (klavyedeki tuş da "Gönder" olur)
             returnKeyType="send"
             submitBehavior="submit"
