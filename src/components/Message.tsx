@@ -239,6 +239,20 @@ const MessageBody = memo(function MessageBody({ m, head, onLong, chId, onThread 
   const blocked = useKanka(s => !!m.author && s.blocked.includes(m.author));
   const [showB, setShowB] = useState(false);
   const uzun = useCallback(() => onLong(m), [onLong, m]);
+  // Beni ilgilendiren mesaj (webdeki gibi sarı vurgu): @adım, @herkes/@everyone, rollerimden biri ya da bana yanıt
+  const bana = useKanka(s => {
+    const ben = s.me; if (!ben || !m.author || m.author === ben || m.kind === 'bot') return false;
+    if (m.replyTo?.author === ben) return true;
+    const d = m.enc ? s.dec[m.id] : undefined, t = m.enc ? (d && 'inner' in d ? String(d.inner.t || '') : '') : m.text || '';
+    if (!t.includes('@')) return false;
+    const n = t.toLocaleLowerCase('tr').replace(/https?:\/\/\S+/g, ' ');
+    if (/@(everyone|herkes)(?![\p{L}\p{N}_.-])/u.test(n)) return true;
+    const kac = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp('@' + kac(ben.toLocaleLowerCase('tr')) + '(?![\\p{L}\\p{N}_.-])', 'u').test(n)) return true;
+    const cid = chId || m.channelId; if (!cid || /^(dm|g):/.test(cid)) return false;
+    const sv = s.servers.find(x => x.channels.some(c => c.id === cid)), mine = sv?.memberRoles?.[ben] || [];
+    return !!sv?.customRoles?.some(r => mine.includes(r.id) && n.includes('@' + r.name.toLocaleLowerCase('tr')));
+  });
   const repText = m.replyTo?.enc ? (repDec && 'inner' in repDec ? String(repDec.inner.t || 'Dosya') : 'Şifreli mesaj') : m.replyTo?.text;
   if (!m.author && m.kind !== 'bot') return <SysRow m={m} chId={chId} />;
   if (m.kind === 'system' || m.kind === 'daily' || m.kind === 'call') return <SysRow m={m} chId={chId} />;
@@ -253,7 +267,7 @@ const MessageBody = memo(function MessageBody({ m, head, onLong, chId, onThread 
   return (
     <UzunBas.Provider value={uzun}>
     <Pressable onLongPress={uzun} delayLongPress={300} accessibilityHint="Seçenekler için basılı tut"
-      style={({ pressed }) => ({ flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingTop: head ? 12 : 2, paddingBottom: 2, backgroundColor: pressed ? 'rgba(255,255,255,0.03)' : 'transparent' })}>
+      style={({ pressed }) => ({ flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingTop: head ? 12 : 2, paddingBottom: 2, backgroundColor: pressed ? 'rgba(255,255,255,0.03)' : bana ? 'rgba(255,179,71,0.08)' : 'transparent', borderLeftWidth: bana ? 3 : 0, borderLeftColor: '#e5ff66' })}>
       <View style={{ width: 40 }}>{head && (person ? <Pressable accessibilityRole="button" accessibilityLabel={`${name} profilini aç`} onPress={() => openUser(author)}><Avatar name={author} size={40} /></Pressable> : <Avatar name={author} size={40} />)}</View>
       <View style={{ flex: 1, minWidth: 0 }}>
         {m.inter && (
