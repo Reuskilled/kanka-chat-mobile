@@ -15,7 +15,7 @@ import { T, IconButton } from '@/components/ui';
 import { OdaAdi, OdaSimgesi, odaSimgeVar } from '@/components/OdaAdi';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
-import { setReplyJump, Message } from '@/components/Message';
+import { setReplyJump, setReactAdd, Message } from '@/components/Message';
 import { Composer } from '@/components/Composer';
 import { IstekKart, IstekNotu } from '@/components/IstekKart';
 import { HatirlatSheet } from '@/components/Hatirlat';
@@ -220,7 +220,8 @@ export default function Kanal() {
     setTimeout(() => { setHl(mid); listRef.current?.scrollToIndex({ index: idx, viewPosition: 0.5, animated: true }); }, 350);
     setTimeout(() => setHl(null), 2600);
   };
-  useEffect(() => { setReplyJump(jumpToMsg); return () => setReplyJump(null); }); // yanıt önizlemesine dokununca asıl mesaja git
+  useEffect(() => { setReplyJump(jumpToMsg); return () => setReplyJump(null); });
+  useEffect(() => { setReactAdd(setReactFor); return () => setReactAdd(null); }, []); // tepkilerin yanındaki + düğmesi // yanıt önizlemesine dokununca asıl mesaja git
   // Uzun basma menüsü: mesajdaki fotoğraf/video/dosya (bot kartlarındaki görseller kaydedilmez)
   const menuKorunan = !!menu && (!!menu.app || menu.kind === 'bot' || !!users[menu.author || '']?.bot);
   const menuMedya = menu && !menuKorunan ? mesajMedyasi(menu, menu.enc && dec[menu.id] && 'inner' in dec[menu.id] ? (dec[menu.id] as any).inner : null) : null;

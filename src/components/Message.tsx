@@ -3,7 +3,8 @@ import { router } from 'expo-router';
 import { ActivityIndicator, Alert, Animated, PanResponder, Platform, Pressable, Vibration, View, Linking } from 'react-native';
 import { C, F } from '@/lib/theme';
 import { abs } from '@/lib/config';
-import { useKanka, react, openUser, displayName, send } from '@/lib/kanka';
+import { useKanka, react, openUser, displayName, send, emojiMap } from '@/lib/kanka';
+import { Image } from 'expo-image';
 import { RoleIcon } from './RoleIcon';
 import { clock } from '@/lib/time';
 import { encFileOk, isImg, useEncFile, openEncFile, type EncFile } from '@/lib/encfile';
@@ -20,21 +21,33 @@ import { LinkKartlar, type LinkOnizleme } from './LinkKart';
 import { StilliIsim } from '@/components/Kozmetik';
 
 // Mesaj metni: @bahsetmeler vurgulu, linkler tıklanır
-function Reactions({ m, me }: { m: Msg; me: string | null }) {
+// Tepki ekle düğmesi sohbet ekranındaki emoji panelini açar (ekran kendi işlevini buraya verir)
+let reactAdd: ((m: Msg) => void) | null = null;
+export const setReactAdd = (f: ((m: Msg) => void) | null) => { reactAdd = f; };
+function Reactions({ m, me, chId }: { m: Msg; me: string | null; chId?: string }) {
   const list = Object.entries(m.reactions || {}).filter(([, who]) => who?.length);
   if (!list.length) return null;
+  const em = emojiMap(chId || m.channelId);
+  const kim = (e: string, who: string[]) => Alert.alert(`${e.startsWith(':') ? e : e} · ${who.length} kişi`, who.map(n => (n === me ? 'Sen' : displayName(n))).slice(0, 40).join('\n') + (who.length > 40 ? `\n… ve ${who.length - 40} kişi daha` : ''));
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
       {list.map(([e, who]) => {
-        const mine = !!me && who.includes(me);
+        const mine = !!me && who.includes(me), ozel = /^:([a-z0-9_]{2,24}):$/.exec(e), url = ozel ? abs(em[ozel[1]]) : null;
         return (
-          <Pressable key={e} accessibilityRole="button" accessibilityLabel={`${e} tepkisi, ${who.length} kişi${mine ? ', sen de verdin' : ''}`} onPress={() => react(m.id, e)}
+          <Pressable key={e} accessibilityRole="button" accessibilityState={{ selected: mine }} accessibilityLabel={`${e} tepkisi, ${who.length} kişi${mine ? ', sen de verdin' : ''}`} accessibilityHint="Basılı tutunca kimlerin verdiği görünür"
+            onPress={() => react(m.id, e)} onLongPress={() => kim(e, who)} delayLongPress={350}
             style={{ height: 30, paddingHorizontal: 10, borderRadius: 15, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: mine ? C.accentSoft : C.field, borderWidth: 1, borderColor: mine ? 'rgba(212,255,0,0.5)' : C.lineStrong }}>
-            <T style={{ fontSize: 14 }}>{e.startsWith(':') ? '⭐' : e}</T>
+            {url ? <Image source={{ uri: url }} style={{ width: 18, height: 18 }} contentFit="contain" accessibilityLabel={e} /> : <T style={{ fontSize: 14 }}>{ozel ? '❔' : e}</T>}
             <T style={{ fontSize: 13, fontFamily: F.heavy }}>{who.length}</T>
           </Pressable>
         );
       })}
+      {!m.ephemeral && list.length < 20 && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Tepki ekle" onPress={() => reactAdd?.(m)} hitSlop={4}
+          style={{ height: 30, paddingHorizontal: 10, borderRadius: 15, flexDirection: 'row', alignItems: 'center', gap: 3, borderWidth: 1, borderStyle: 'dashed', borderColor: C.lineStrong }}>
+          <Icon name="smile" size={15} color={C.muted} /><T style={{ fontSize: 13, fontFamily: F.heavy, color: C.muted }}>+</T>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -299,7 +312,7 @@ const MessageBody = memo(function MessageBody({ m, head, onLong, chId, onThread 
         <FwdTag m={m} />
         <Body m={m} me={me} chId={chId} />
         <ThreadChip m={m} onOpen={onThread} />
-        <Reactions m={m} me={me} />
+        <Reactions m={m} me={me} chId={chId} />
       </View>
     </Pressable>
     </UzunBas.Provider>
