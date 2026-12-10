@@ -124,6 +124,7 @@ export const socketId = () => socket?.id || null;
 export const afterAuth: (() => void)[] = [];
 export function setVoice(patch: Partial<State>) { set(patch); }
 const TOKEN = 'kanka-token';
+const TOKEN_ESKI = 'kanka-token-eski'; // bir önceki oturum anahtarı (yenisi ulaşmazsa yedek)
 
 // Bekleyen cevaplı istek: sunucu cevap vermezse 15 sn sonra hata döner
 export function ask<T = any>(ev: string, ...args: unknown[]): Promise<T> {
@@ -169,7 +170,7 @@ function aktFetch(list: User[]) {
     set(st => ({ users: aktFill({ ...st.users }) }));
   }).catch(() => {});
 }
-function applyLogin(r: LoginResult) {
+function applyLogin(r: LoginResult, eski: string | null = null) { // eski: bu girişte kullanılan anahtar (yenisi ulaşmazsa yedek)
   const users: Record<string, User> = {};
   for (const u of r.users || []) users[u.name] = u;
   aktFill(users);
@@ -183,7 +184,7 @@ function applyLogin(r: LoginResult) {
   aktFetch(r.users || []);
   setTimeout(emitSaved, 0); // kaydedilenler: (yeni) hesabınkini yükle
   ask<{ cfg?: PrivCfg }>('privCfgGet', {}).then(x => x?.cfg && set({ privCfg: x.cfg })).catch(() => {});
-  if (r.token) setItem(TOKEN, r.token);
+  if (r.token) { setItem(TOKEN, r.token); setItem(TOKEN_ESKI, eski); }
   if (r.user?.name) (r.token ? Promise.resolve(r.token) : getItem(TOKEN)).then(tk => { if (tk) rememberAcct(r.user!.name, tk, r.user!.displayName); });
   if (state.switching) set({ switching: null });
   // Sunucu bildirim göndermeden önce "kişi şu an uygulamaya bakıyor mu" diye bakar: ön planda mıyız söyle
@@ -193,16 +194,29 @@ function applyLogin(r: LoginResult) {
   for (const f of afterAuth) { try { f(); } catch (e) { console.warn(e); } }
 }
 
+// Kayıtlı anahtarla oturumu aç. Anahtar her girişte yenilenir; yenisi bir önceki giriş cevabıyla gelir.
+// Yeni anahtar bir şekilde işe yaramazsa (sunucu yazamadan kapandı vb.) bir önceki anahtarla bir kez daha denenir.
+// iPhone'da telefon kilitliyken arka planda açılan uygulama anahtarı okuyamayabilir: o zaman çıkış gösterme, öne gelince tekrar dene.
+let girisNo = 0;
+async function girisDene(s: Socket) {
+  const no = ++girisNo; // art arda bağlanınca eski denemenin cevabı yok sayılır (sunucu eski anahtarı yenisi kullanılana kadar tutar)
+  const t = await getItem(TOKEN);
+  if (no !== girisNo) return;
+  if (!t) { if (AppState.currentState === 'active' || Platform.OS !== 'ios') set({ phase: 'out' }); return; }
+  const dene = (tk: string) => new Promise<LoginResult>(res => { const z = setTimeout(() => res({ error: '' } as LoginResult), 20000); s.emit('auth', tk, (r: LoginResult) => { clearTimeout(z); res(r); }); });
+  let r = await dene(t), kul = t;
+  if (no !== girisNo) return;
+  if (r?.error && !r.banned && s.connected) { const eski = await getItem(TOKEN_ESKI); if (eski && eski !== t) { const r2 = await dene(eski); if (no !== girisNo) return; if (r2 && !r2.error) { r = r2; kul = eski; } } }
+  if (r?.error === '') return; // cevap gelmedi (bağlantı koptu): bir sonraki bağlantıda tekrar denenir, anahtar silinmez
+  if (r?.error) { setItem(TOKEN, null); setItem(TOKEN_ESKI, null); forgetToken(t); set({ phase: 'out', switching: null, notice: r.banned ? r.error : null }); return; }
+  applyLogin(r, kul); bootE2E(null);
+}
+
 function onEvents(s: Socket) {
   s.on('connect', async () => {
     set({ connected: true });
     s.emit('yeniIstemci'); // güncel istemciyiz: "sayfayı yenile" uyarıları gelmesin, durumlar fark olarak gelsin
-    const t = await getItem(TOKEN);
-    if (!t) return set({ phase: 'out' });
-    s.emit('auth', t, (r: LoginResult) => {
-      if (r?.error) { setItem(TOKEN, null); forgetToken(t); set({ phase: 'out', switching: null, notice: r.banned ? r.error : null }); return; }
-      applyLogin(r); bootE2E(null);
-    });
+    girisDene(s);
   });
   // Sunucu bağlantıyı kendisi kestiyse kütüphane yeniden denemez; biraz bekleyip biz bağlanalım
   s.on('disconnect', (reason: string) => { set({ connected: false }); if (reason === 'io server disconnect') setTimeout(() => { if (!s.connected) s.connect(); }, 3000); });
@@ -291,7 +305,7 @@ function onEvents(s: Socket) {
   s.on('siteWarn', (w: SiteWarn) => w?.id && set(st => ({ warns: [...st.warns.filter(x => x.id !== w.id), w] })));
   s.on('ageGate', () => { reauth(); }); // yetkili yaş kilidini kaldırdı: güncel durumu al
   for (const [ev, fn] of pendingHandlers) s.on(ev, fn);
-  s.on('forceLogout', (msg: string) => { getItem(TOKEN).then(forgetToken); setItem(TOKEN, null); set({ phase: 'out', notice: String(msg || 'Oturumun kapatıldı.'), cur: null, msgs: {} }); });
+  s.on('forceLogout', (msg: string) => { getItem(TOKEN).then(forgetToken); setItem(TOKEN, null); setItem(TOKEN_ESKI, null); set({ phase: 'out', notice: String(msg || 'Oturumun kapatıldı.'), cur: null, msgs: {} }); });
 }
 
 export async function start() {
@@ -314,6 +328,7 @@ export async function start() {
   s.io.on('ping', () => { beat = Date.now(); }); s.on('connect', () => { beat = Date.now(); });
   AppState.addEventListener('change', st => {
     if (st !== 'active') return;
+    if (s.connected && state.phase === 'out' && !state.switching) getItem(TOKEN).then(t => { if (t) girisDene(s); }); // arka planda anahtar okunamamıştı
     if (!s.connected) s.connect();
     else if (Date.now() - beat > 30000) s.io.engine?.close(); // bağlantı ölü olabilir: kapat, kütüphane yeniden bağlansın
   });
@@ -353,7 +368,7 @@ export async function logout() {
   try { (await import('./callkit')).stopVoip(); } catch {}
   fire('logout', t);
   if (t) await forgetToken(t);
-  await setItem(TOKEN, null);
+  await setItem(TOKEN, null); await setItem(TOKEN_ESKI, null);
   await e2e.wipe(); // çıkışta bu cihazdaki şifreleme anahtarı silinir (sonraki girişte şifreyle yedekten geri gelir)
   set({ phase: 'out', me: null, meUser: null, msgs: {}, dec: {}, cur: null, servers: [], dms: [] });
 }
@@ -378,7 +393,7 @@ async function leaveCurrent(next: string | null, label: string | null = null) {
   try { (await import('./voice')).leaveVoice(); } catch {}
   try { (await import('./push')).stopPush(); } catch {}
   try { (await import('./callkit')).stopVoip(); } catch {}
-  await setItem(TOKEN, next);
+  await setItem(TOKEN, next); await setItem(TOKEN_ESKI, null); // yedek anahtar önceki hesabındı
   set({ ...INIT, hesaplar: state.hesaplar, phase: next ? 'boot' : 'out', switching: label });
   socket?.disconnect(); socket?.connect();
 }
@@ -395,7 +410,7 @@ export function clearNotice() { set({ notice: null }); }
 // Oturumu yeniden doğrula ve tüm durumu sunucudan tekrar al (doğum tarihi girildikten sonra kilit kalkar)
 export async function reauth() {
   const t = await getItem(TOKEN); if (!t || !socket?.connected) return;
-  socket.emit('auth', t, (r: LoginResult) => { if (r && !r.error) applyLogin(r); });
+  socket.emit('auth', t, (r: LoginResult) => { if (r && !r.error) applyLogin(r, t); });
 }
 export async function setDob(iso: string): Promise<{ error?: string; locked?: boolean }> {
   const r = await ask<{ ok?: boolean; error?: string; locked?: boolean }>('setDob', iso);
