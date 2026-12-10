@@ -74,9 +74,9 @@ function bloklar(text: string): Blok[] | null {
   flush(); return out;
 }
 // renk: Kurucu rütbesinin isim rengi mesaj yazısında da görünür (webde geçişli, burada ilk renk)
-export function RichText({ text, me, chId, size = 15, renk }: { text: string; me: string | null; chId?: string; size?: number; renk?: string | null }) {
+export function RichText({ text, me, chId, size = 15, renk, rk }: { text: string; me: string | null; chId?: string; size?: number; renk?: string | null; rk?: 0 | 1 | 2 }) {
   const bl = bloklar(text);
-  if (!bl) return <RichInline text={text} me={me} chId={chId} size={size} renk={renk} />;
+  if (!bl) return <RichInline text={text} me={me} chId={chId} size={size} renk={renk} rk={rk} />;
   return (
     <View style={{ gap: 4 }}>
       {bl.map((b, i) => b.k === 'kod' ? (
@@ -86,16 +86,16 @@ export function RichText({ text, me, chId, size = 15, renk }: { text: string; me
       ) : b.k === 'q' ? (
         <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ width: 3, borderRadius: 2, backgroundColor: C.lineStrong }} />
-          <View style={{ flex: 1 }}><RichInline text={b.t} me={me} chId={chId} size={size} renk={renk} /></View>
+          <View style={{ flex: 1 }}><RichInline text={b.t} me={me} chId={chId} size={size} renk={renk} rk={rk} /></View>
         </View>
       ) : b.k === 'h' ? (
-        <RichInline key={i} text={b.t} me={me} chId={chId} size={size + (b.n === 1 ? 6 : b.n === 2 ? 3 : 1)} kalin renk={renk} />
+        <RichInline key={i} text={b.t} me={me} chId={chId} size={size + (b.n === 1 ? 6 : b.n === 2 ? 3 : 1)} kalin renk={renk} rk={rk} />
       ) : b.k === 'ul' || b.k === 'ol' ? (
         <View key={i} style={{ gap: 2 }}>
           {b.items!.map((it, j) => (
             <View key={j} style={{ flexDirection: 'row', gap: 8, paddingLeft: 4 }}>
               <T style={{ fontSize: size, lineHeight: Math.round(size * 1.4), color: C.muted, minWidth: b.k === 'ol' ? 18 : 10 }}>{b.k === 'ol' ? `${(b.n || 1) + j}.` : '•'}</T>
-              <View style={{ flex: 1 }}><RichInline text={it} me={me} chId={chId} size={size} renk={renk} /></View>
+              <View style={{ flex: 1 }}><RichInline text={it} me={me} chId={chId} size={size} renk={renk} rk={rk} /></View>
             </View>
           ))}
         </View>
@@ -103,7 +103,38 @@ export function RichText({ text, me, chId, size = 15, renk }: { text: string; me
     </View>
   );
 }
-function RichInline({ text, me, chId, size = 15, kalin, renk }: { text: string; me: string | null; chId?: string; size?: number; kalin?: boolean; renk?: string | null }) {
+// ---- Renkli yazı (webdekiyle aynı): [kırmızı]metin[/] ya da [red]metin[/red]. Gönderen Spark'lıysa ve özellik açıksa renkli, değilse etiketler gizlenir ----
+const RK: Record<string, string> = { kirmizi: '#ff5c6c', turuncu: '#ff9f43', sari: '#ffd23f', yesil: '#3ddc84', mavi: '#4aa8ff', mor: '#b07cff', pembe: '#ff6bb5', gri: '#9aa0aa', gokkusagi: 'rb', parla: 'gl' };
+const RK_EN: Record<string, string> = { red: 'kirmizi', orange: 'turuncu', yellow: 'sari', green: 'yesil', blue: 'mavi', purple: 'mor', pink: 'pembe', gray: 'gri', grey: 'gri', rainbow: 'gokkusagi', glow: 'parla' };
+const RB = ['#ff4d6d', '#ffb703', '#d4ff00', '#00f5d4', '#4cc9f0', '#a855f7'];
+const rkKey = (w: string) => { const k = w.toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c'); return RK[k] ? k : RK_EN[k] || null; };
+function rkParca(text: string): { v: string; k: string | null }[] | null {
+  if (text.indexOf('[/') < 0) return null;
+  const kod: [number, number][] = []; for (const m of text.matchAll(/`[^`]*`/g)) kod.push([m.index!, m.index! + m[0].length]);
+  const ts = [...text.matchAll(/\[(\/?)([A-Za-zÇĞİÖŞÜçğıöşü]*)\]/g)].filter(t => !kod.some(([a, b]) => t.index! >= a && t.index! < b));
+  const st: [RegExpMatchArray, string][] = [], pairs: [number, number, number, number, string][] = [];
+  for (const t of ts) { if (!t[1]) { const k = rkKey(t[2]); if (k) st.push([t, k]); } else if ((!t[2] || rkKey(t[2])) && st.length) { const [o, k] = st.pop()!; pairs.push([o.index!, o[0].length, t.index!, t[0].length, k]); } }
+  if (!pairs.length) return null;
+  pairs.sort((a, b) => a[0] - b[0]);
+  const out: { v: string; k: string | null }[] = []; let i = 0;
+  for (const [oi, ol, ci, clen, k] of pairs) { if (oi < i) continue; if (oi > i) out.push({ v: text.slice(i, oi), k: null }); out.push({ v: text.slice(oi + ol, ci).replace(/\[\/?[A-Za-zÇĞİÖŞÜçğıöşü]*\]/g, m => (rkKey(m.replace(/[[\]/]/g, '')) || m === '[/]' ? '' : m)), k }); i = ci + clen; }
+  if (i < text.length) out.push({ v: text.slice(i), k: null });
+  return out;
+}
+function RichInline(props: { text: string; me: string | null; chId?: string; size?: number; kalin?: boolean; renk?: string | null; rk?: 0 | 1 | 2 }) {
+  const seg = props.rk ? rkParca(props.text) : null;
+  if (!seg) return <RichInline0 {...props} />;
+  const size = props.size || 15;
+  return (
+    <T selectable style={{ fontSize: size, lineHeight: Math.round(size * 1.4), color: props.renk || (props.kalin ? C.ink : C.ink2) }}>
+      {seg.map((g, i) => !g.k || props.rk !== 2 ? <RichInline0 key={i} {...props} text={g.v} />
+        : RK[g.k] === 'rb' ? <T key={i} style={{ fontFamily: F.black }}>{[...g.v].map((ch, j) => <T key={j} style={{ color: RB[j % RB.length] }}>{ch}</T>)}</T>
+        : RK[g.k] === 'gl' ? <T key={i} style={{ color: '#fff', fontFamily: F.black, textShadowColor: C.accent, textShadowRadius: 8, textShadowOffset: { width: 0, height: 0 } }}>{g.v}</T>
+        : <RichInline0 key={i} {...props} text={g.v} renk={RK[g.k]} />)}
+    </T>
+  );
+}
+function RichInline0({ text, me, chId, size = 15, kalin, renk }: { text: string; me: string | null; chId?: string; size?: number; kalin?: boolean; renk?: string | null }) {
   const em = emojiMap(chId);
   const users = useKanka(s => s.users);
   const roller = useKanka(s => (chId && !/^(dm|g):/.test(chId) ? s.servers.find(x => x.channels.some(c => c.id === chId))?.customRoles : undefined));
