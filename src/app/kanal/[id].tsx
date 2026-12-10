@@ -118,6 +118,13 @@ export default function Kanal() {
     setUzakTaban(p => (u ? p ?? getState().msgs[id]?.length ?? 0 : null));
   }, [id]);
   const enAlta = () => { listRef.current?.scrollToOffset({ offset: 0, animated: true }); setUzakTaban(null); };
+  // Kendi mesajın (yazı, GIF, resim) gelince en alta in: yukarıdayken gönderilen GIF yarım görünüyordu
+  const sonId = msgs[msgs.length - 1]?.id, sonBen = msgs[msgs.length - 1]?.author === me;
+  const ilkSon = useRef(sonId);
+  useEffect(() => {
+    if (!sonId || ilkSon.current === sonId) return; ilkSon.current = sonId;
+    if (sonBen) listRef.current?.scrollToOffset({ offset: 0, animated: true }); // kaydırınca onScroll 'en alta in' tuşunu kendisi kapatır
+  }, [sonId, sonBen]);
   const jumpTries = useRef(0), jumped = useRef<string | null>(null);
   useEffect(() => {
     if (!jumpId || jumped.current === jumpId || !loaded) return;

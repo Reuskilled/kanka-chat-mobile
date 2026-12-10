@@ -17,8 +17,8 @@ export const Bulanik = createContext(false);
 // Mesajın içindeki resme uzun basınca da mesaj menüsü açılsın (Discord gibi: kaydet, paylaş, yanıtla…)
 export const UzunBas = createContext<(() => void) | null>(null);
 
-export function MsgImage({ uri, label, onPress }: { uri: string; label?: string; onPress: () => void }) {
-  const [r, setR] = useState(() => ratios.get(uri) || 0);
+export function MsgImage({ uri, label, onPress, ratio }: { uri: string; label?: string; onPress: () => void; ratio?: number }) {
+  const [r, setR] = useState(() => ratios.get(uri) || ratio || 0); // GIF'in boyutu mesajda geliyor: yüklenince yükseklik zıplamasın
   const bulanik = useContext(Bulanik), [ac, setAc] = useState(false), gizli = bulanik && !ac, uzun = useContext(UzunBas);
   let w = MAX_W, h = 180;
   if (r) { h = w / r; if (h > MAX_H) { h = MAX_H; w = h * r; } w = Math.max(MIN_SIDE, w); h = Math.max(MIN_SIDE, h); }

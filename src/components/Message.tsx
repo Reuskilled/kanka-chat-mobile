@@ -100,7 +100,7 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
       {m.kind !== 'bot' && !m.loading && <LinkKartlar text={m.text} preview={(m as { preview?: LinkOnizleme }).preview} />}
       <MsgKind m={m} me={me} />
       {!!m.audio && <VoiceNote id={m.id} src={m.audio} dur={m.duration || 0} />}
-      {img && <MsgImage uri={img} onPress={() => openImages(gallery, 0, korunan)} />}
+      {img && <MsgImage uri={img} ratio={!m.image && m.gif && typeof m.gif === 'object' && (m.gif as any).w && (m.gif as any).h ? (m.gif as any).w / (m.gif as any).h : undefined} onPress={() => openImages(gallery, 0, korunan)} />}
       {(m.files || []).map((f, i) => f.kind === 'image' ? (
         abs(f.url) ? <MsgImage key={i} uri={abs(f.url)!} label={f.name} onPress={() => openImages(gallery, gallery.indexOf(abs(f.url)!), korunan)} /> : null
       ) : (
