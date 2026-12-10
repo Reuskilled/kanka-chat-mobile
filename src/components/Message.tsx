@@ -18,7 +18,7 @@ import { MsgImage, openImages, UzunBas } from './ImageViewer';
 import { BotBadge, CompRows, EmbedCard, EphFooter } from './BotParts';
 import { FwdTag, MsgKind, RichText, ThreadChip, TicketActions } from './MsgExtras';
 import { LinkKartlar, type LinkOnizleme } from './LinkKart';
-import { StilliIsim, stilRenkleri } from '@/components/Kozmetik';
+import { StilliIsim } from '@/components/Kozmetik';
 
 // Mesaj metni: @bahsetmeler vurgulu, linkler tıklanır
 // Tepki ekle düğmesi sohbet ekranındaki emoji panelini açar (ekran kendi işlevini buraya verir)
@@ -56,7 +56,7 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
   const dec = useKanka(s => (m0.enc ? s.dec[m0.id] : undefined));
   const locked = useKanka(s => s.e2eLocked);
   const korunan = useKanka(s => !!m0.app || m0.kind === 'bot' || !!s.users[m0.author]?.bot); // bot kartı görselleri kaydedilmez
-  const kns = useKanka(s => s.users[m0.author]?.nameStyle), renk = kns ? (stilRenkleri(kns)?.[0] || kns.c1 || null) : null; // Kurucu: isim rengi yazıda da
+  const renk = null; // Kurucu mesaj rengi kapalı (10 Aralık 2026, kullanışsız bulundu)
   const rk = useKanka(s => (s.rkOn && s.users[m0.author]?.sp ? 2 : 1)) as 1 | 2; // renkli yazı Spark'a özel; değilse etiketler gizlenir
   if (m0.deleted) return <T style={{ fontSize: 14, color: C.faint, fontStyle: 'italic' }}>Bu mesaj silindi</T>;
   let m = m0;
