@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, Pressable, View, Platform } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -26,7 +26,7 @@ export default function Genel() {
     return !e;
   };
   const pick = async (kind: 'iconImg' | 'banner') => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'iconImg' ? [1, 1] : [16, 7], quality: 0.85 });
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: kind === 'iconImg' || Platform.OS === 'android', aspect: kind === 'iconImg' ? [1, 1] : [16, 9], quality: 0.85 }); // iPhone'un kırpıcısı hep kare keser, afişi kırpmasın
     if (r.canceled) return;
     const a = r.assets[0]; setBusy(kind);
     const u = await uploadImage(a.uri, a.mimeType || 'image/jpeg');

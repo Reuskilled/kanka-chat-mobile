@@ -1,6 +1,6 @@
 // Profili düzenle: avatar, afiş resmi, görünen ad, zamirler, hakkımda, özel durum
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, TextInput, View, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -28,7 +28,7 @@ export default function ProfilDuzenle() {
   const banner = abs(u.bannerImg);
 
   const pick = async (kind: 'avatar' | 'banner') => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, allowsEditing: true, aspect: kind === 'avatar' ? [1, 1] : [3, 1] });
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, allowsEditing: kind === 'avatar' || Platform.OS === 'android', aspect: kind === 'avatar' ? [1, 1] : [5, 2] }); // iPhone'un kırpıcısı hep kare keser, afişi kırpmasın
     if (r.canceled) return;
     const a = r.assets[0]; setUp(kind);
     const res = await uploadImage(a.uri, a.mimeType || 'image/jpeg');
