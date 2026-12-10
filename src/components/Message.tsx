@@ -18,7 +18,7 @@ import { MsgImage, openImages, UzunBas } from './ImageViewer';
 import { BotBadge, CompRows, EmbedCard, EphFooter } from './BotParts';
 import { FwdTag, MsgKind, RichText, ThreadChip, TicketActions } from './MsgExtras';
 import { LinkKartlar, type LinkOnizleme } from './LinkKart';
-import { StilliIsim } from '@/components/Kozmetik';
+import { StilliIsim, stilRenkleri } from '@/components/Kozmetik';
 
 // Mesaj metni: @bahsetmeler vurgulu, linkler tıklanır
 // Tepki ekle düğmesi sohbet ekranındaki emoji panelini açar (ekran kendi işlevini buraya verir)
@@ -56,6 +56,7 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
   const dec = useKanka(s => (m0.enc ? s.dec[m0.id] : undefined));
   const locked = useKanka(s => s.e2eLocked);
   const korunan = useKanka(s => !!m0.app || m0.kind === 'bot' || !!s.users[m0.author]?.bot); // bot kartı görselleri kaydedilmez
+  const kns = useKanka(s => s.users[m0.author]?.nameStyle), renk = kns ? (stilRenkleri(kns)?.[0] || kns.c1 || null) : null; // Kurucu: isim rengi yazıda da
   if (m0.deleted) return <T style={{ fontSize: 14, color: C.faint, fontStyle: 'italic' }}>Bu mesaj silindi</T>;
   let m = m0;
   if (m0.enc) {
@@ -70,7 +71,7 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
     m = { ...m0, text: typeof x.t === 'string' ? x.t.slice(0, 4000) : '', gif: (x.g as any)?.url || null, image: null, files: [] };
     if (ef.length || x.au) return (
       <View>
-        {!!m.text && <RichText text={m.text} me={me} chId={chId} />}
+        {!!m.text && <RichText text={m.text} me={me} chId={chId} renk={renk} />}
         {!!m.text && <LinkKartlar text={m.text} />}
         {ef.map(f => isImg(f.m) ? <EncImage key={f.i} f={f} /> : <EncFileCard key={f.i} f={f} />)}
         {!!x.au && (encFileOk(x.au) ? <VoiceNote id={m0.id} enc={x.au} dur={Math.min(Math.max(+(x.du || 0), 0), 600)} /> : <FileCard name="Ses mesajı" note="açılamadı" icon="speaker" />)}
@@ -96,7 +97,7 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
           <ActivityIndicator size="small" color={C.muted} /><T style={{ fontSize: 14, color: C.muted, fontStyle: 'italic' }}>düşünüyor…</T>
         </View>
-      ) : !!m.text && <RichText text={m.text} me={me} chId={chId} />}
+      ) : !!m.text && <RichText text={m.text} me={me} chId={chId} renk={renk} />}
       {m.kind !== 'bot' && !m.loading && <LinkKartlar text={m.text} preview={(m as { preview?: LinkOnizleme }).preview} />}
       <MsgKind m={m} me={me} />
       {!!m.audio && <VoiceNote id={m.id} src={m.audio} dur={m.duration || 0} />}

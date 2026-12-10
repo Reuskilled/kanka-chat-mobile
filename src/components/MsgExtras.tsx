@@ -73,9 +73,10 @@ function bloklar(text: string): Blok[] | null {
   }
   flush(); return out;
 }
-export function RichText({ text, me, chId, size = 15 }: { text: string; me: string | null; chId?: string; size?: number }) {
+// renk: Kurucu rütbesinin isim rengi mesaj yazısında da görünür (webde geçişli, burada ilk renk)
+export function RichText({ text, me, chId, size = 15, renk }: { text: string; me: string | null; chId?: string; size?: number; renk?: string | null }) {
   const bl = bloklar(text);
-  if (!bl) return <RichInline text={text} me={me} chId={chId} size={size} />;
+  if (!bl) return <RichInline text={text} me={me} chId={chId} size={size} renk={renk} />;
   return (
     <View style={{ gap: 4 }}>
       {bl.map((b, i) => b.k === 'kod' ? (
@@ -85,16 +86,16 @@ export function RichText({ text, me, chId, size = 15 }: { text: string; me: stri
       ) : b.k === 'q' ? (
         <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ width: 3, borderRadius: 2, backgroundColor: C.lineStrong }} />
-          <View style={{ flex: 1 }}><RichInline text={b.t} me={me} chId={chId} size={size} /></View>
+          <View style={{ flex: 1 }}><RichInline text={b.t} me={me} chId={chId} size={size} renk={renk} /></View>
         </View>
       ) : b.k === 'h' ? (
-        <RichInline key={i} text={b.t} me={me} chId={chId} size={size + (b.n === 1 ? 6 : b.n === 2 ? 3 : 1)} kalin />
+        <RichInline key={i} text={b.t} me={me} chId={chId} size={size + (b.n === 1 ? 6 : b.n === 2 ? 3 : 1)} kalin renk={renk} />
       ) : b.k === 'ul' || b.k === 'ol' ? (
         <View key={i} style={{ gap: 2 }}>
           {b.items!.map((it, j) => (
             <View key={j} style={{ flexDirection: 'row', gap: 8, paddingLeft: 4 }}>
               <T style={{ fontSize: size, lineHeight: Math.round(size * 1.4), color: C.muted, minWidth: b.k === 'ol' ? 18 : 10 }}>{b.k === 'ol' ? `${(b.n || 1) + j}.` : '•'}</T>
-              <View style={{ flex: 1 }}><RichInline text={it} me={me} chId={chId} size={size} /></View>
+              <View style={{ flex: 1 }}><RichInline text={it} me={me} chId={chId} size={size} renk={renk} /></View>
             </View>
           ))}
         </View>
@@ -102,7 +103,7 @@ export function RichText({ text, me, chId, size = 15 }: { text: string; me: stri
     </View>
   );
 }
-function RichInline({ text, me, chId, size = 15, kalin }: { text: string; me: string | null; chId?: string; size?: number; kalin?: boolean }) {
+function RichInline({ text, me, chId, size = 15, kalin, renk }: { text: string; me: string | null; chId?: string; size?: number; kalin?: boolean; renk?: string | null }) {
   const em = emojiMap(chId);
   const users = useKanka(s => s.users);
   const roller = useKanka(s => (chId && !/^(dm|g):/.test(chId) ? s.servers.find(x => x.channels.some(c => c.id === chId))?.customRoles : undefined));
@@ -110,7 +111,7 @@ function RichInline({ text, me, chId, size = 15, kalin }: { text: string; me: st
   const onlyEmo = parts.every(p => p.t === 'emo' || (p.t === 'txt' && !p.v.trim())) && parts.some(p => p.t === 'emo');
   const sz = onlyEmo ? 40 : Math.round(size * 1.4), lh = Math.round(size * 1.4);
   return (
-    <T selectable style={{ fontSize: size, lineHeight: onlyEmo ? 46 : lh, color: kalin ? C.ink : C.ink2, fontFamily: kalin ? F.black : undefined }}>
+    <T selectable style={{ fontSize: size, lineHeight: onlyEmo ? 46 : lh, color: renk || (kalin ? C.ink : C.ink2), fontFamily: kalin ? F.black : renk ? F.bold : undefined }}>
       {parts.map((p, i) => {
         switch (p.t) {
           case 'b': return <T key={i} style={{ fontSize: size, fontFamily: F.black, color: C.ink }}>{p.v}</T>;
