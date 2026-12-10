@@ -107,17 +107,23 @@ export function RichText({ text, me, chId, size = 15, renk, rk }: { text: string
 const RK: Record<string, string> = { kirmizi: '#ff5c6c', turuncu: '#ff9f43', sari: '#ffd23f', yesil: '#3ddc84', mavi: '#4aa8ff', mor: '#b07cff', pembe: '#ff6bb5', gri: '#9aa0aa', gokkusagi: 'rb', parla: 'gl' };
 const RK_EN: Record<string, string> = { red: 'kirmizi', orange: 'turuncu', yellow: 'sari', green: 'yesil', blue: 'mavi', purple: 'mor', pink: 'pembe', gray: 'gri', grey: 'gri', rainbow: 'gokkusagi', glow: 'parla' };
 const RB = ['#ff4d6d', '#ffb703', '#d4ff00', '#00f5d4', '#4cc9f0', '#a855f7'];
-const rkKey = (w: string) => { const k = w.toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c'); return RK[k] ? k : RK_EN[k] || null; };
+// [#ff5c6c]metin[/]: kendi rengi (webdeki gibi çok koyu / çok açık renk okunsun diye düzeltilir)
+function rkHex(w: string) { let h = w.slice(1); if (h.length === 3) h = [...h].map(c => c + c).join(''); const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let l = (mx + mn) / 2, sa = 0, hu = 0;
+  if (d) { sa = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); hu = (mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60; }
+  l = Math.min(0.86, Math.max(0.5, l)); return `hsl(${Math.round(hu)}, ${Math.round(sa * 100)}%, ${Math.round(l * 100)}%)`; }
+const rkRenk = (k: string) => (k.startsWith('#') ? rkHex(k) : RK[k]);
+const rkKey = (w: string) => { if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(w)) return w.toLowerCase(); const k = w.toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c'); return RK[k] ? k : RK_EN[k] || null; };
 function rkParca(text: string): { v: string; k: string | null }[] | null {
   if (text.indexOf('[/') < 0) return null;
   const kod: [number, number][] = []; for (const m of text.matchAll(/`[^`]*`/g)) kod.push([m.index!, m.index! + m[0].length]);
-  const ts = [...text.matchAll(/\[(\/?)([A-Za-zÇĞİÖŞÜçğıöşü]*)\]/g)].filter(t => !kod.some(([a, b]) => t.index! >= a && t.index! < b));
+  const ts = [...text.matchAll(/\[(\/?)(#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3}|[A-Za-zÇĞİÖŞÜçğıöşü]*)\]/g)].filter(t => !kod.some(([a, b]) => t.index! >= a && t.index! < b));
   const st: [RegExpMatchArray, string][] = [], pairs: [number, number, number, number, string][] = [];
   for (const t of ts) { if (!t[1]) { const k = rkKey(t[2]); if (k) st.push([t, k]); } else if ((!t[2] || rkKey(t[2])) && st.length) { const [o, k] = st.pop()!; pairs.push([o.index!, o[0].length, t.index!, t[0].length, k]); } }
   if (!pairs.length) return null;
   pairs.sort((a, b) => a[0] - b[0]);
   const out: { v: string; k: string | null }[] = []; let i = 0;
-  for (const [oi, ol, ci, clen, k] of pairs) { if (oi < i) continue; if (oi > i) out.push({ v: text.slice(i, oi), k: null }); out.push({ v: text.slice(oi + ol, ci).replace(/\[\/?[A-Za-zÇĞİÖŞÜçğıöşü]*\]/g, m => (rkKey(m.replace(/[[\]/]/g, '')) || m === '[/]' ? '' : m)), k }); i = ci + clen; }
+  for (const [oi, ol, ci, clen, k] of pairs) { if (oi < i) continue; if (oi > i) out.push({ v: text.slice(i, oi), k: null }); out.push({ v: text.slice(oi + ol, ci).replace(/\[\/?(?:#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3}|[A-Za-zÇĞİÖŞÜçğıöşü]*)\]/g, m => (rkKey(m.replace(/[[\]/]/g, '')) || m === '[/]' ? '' : m)), k }); i = ci + clen; }
   if (i < text.length) out.push({ v: text.slice(i), k: null });
   return out;
 }
@@ -128,9 +134,9 @@ function RichInline(props: { text: string; me: string | null; chId?: string; siz
   return (
     <T selectable style={{ fontSize: size, lineHeight: Math.round(size * 1.4), color: props.renk || (props.kalin ? C.ink : C.ink2) }}>
       {seg.map((g, i) => !g.k || props.rk !== 2 ? <RichInline0 key={i} {...props} text={g.v} />
-        : RK[g.k] === 'rb' ? <T key={i} style={{ fontFamily: F.black }}>{[...g.v].map((ch, j) => <T key={j} style={{ color: RB[j % RB.length] }}>{ch}</T>)}</T>
-        : RK[g.k] === 'gl' ? <T key={i} style={{ color: '#fff', fontFamily: F.black, textShadowColor: C.accent, textShadowRadius: 8, textShadowOffset: { width: 0, height: 0 } }}>{g.v}</T>
-        : <RichInline0 key={i} {...props} text={g.v} renk={RK[g.k]} />)}
+        : rkRenk(g.k) === 'rb' ? <T key={i} style={{ fontFamily: F.black }}>{[...g.v].map((ch, j) => <T key={j} style={{ color: RB[j % RB.length] }}>{ch}</T>)}</T>
+        : rkRenk(g.k) === 'gl' ? <T key={i} style={{ color: '#fff', fontFamily: F.black, textShadowColor: C.accent, textShadowRadius: 8, textShadowOffset: { width: 0, height: 0 } }}>{g.v}</T>
+        : <RichInline0 key={i} {...props} text={g.v} renk={rkRenk(g.k)} />)}
     </T>
   );
 }
