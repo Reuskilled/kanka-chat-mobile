@@ -38,7 +38,13 @@ export default function Partner() {
   const { camp: c, sum: s } = st, left = Math.max(0, Math.ceil((c.end - st.now) / 864e5));
   return (
     <Screen title="Partner paneli" sub={`${gun(c.start)} – ${gun(c.end)} · ${st.ended ? 'kampanya bitti' : `${left} gün kaldı`}`}>
-      <T style={{ color: C.muted, fontSize: 13.5, lineHeight: 19 }}>Sayılan üye: davetinle {c.onlyNew ? "Kanka'ya yeni katılan, " : ''}sunucunda kalan ve kampanya içinde en az {c.minDays} farklı gün mesaj atan ya da sese giren kişi. Aynı cihazdan açılan hesaplar sayılmaz.</T>
+      <T style={{ color: C.muted, fontSize: 13.5, lineHeight: 19 }}>Sayılan üye: davetinle {c.onlyNew ? "Kanka'ya yeni katılan, " : ''}sunucunda kalan ve kampanya içinde en az {c.minDays} farklı gün mesaj atan ya da sese giren kişi.</T>
+      {(s as { dupFrom?: number }).dupFrom && c.end > ((s as { dupFrom?: number }).dupFrom || 0) ? (
+        <View style={{ padding: 12, borderRadius: 14, backgroundColor: 'rgba(245,181,61,0.1)', borderWidth: 1, borderColor: 'rgba(245,181,61,0.45)', gap: 2 }}>
+          <T style={{ fontFamily: F.black, color: '#f5b53d', fontSize: 13.5 }}>⚠️ Kural güncellemesi</T>
+          <T style={{ fontSize: 13.5, lineHeight: 19 }}>{"12 Aralık 2026'dan itibaren aynı telefon ya da bilgisayardan açılan hesaplar kampanyaya sayılmaz. Bu tarihten önceki davetlerin aynen geçerli. Sayılar ödemeden önce Kanka ekibi tarafından kontrol edilir; gerçek kankalarını davet etmeye devam et 💚"}</T>
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Tile big n={tl(s.total)} label={`${s.paid} × ${tl(c.rate)}${s.bonus ? ` + ${tl(s.bonus)} bonus` : ''}`} />
         <Tile n={String(s.joined)} label="Davetle katılan" />
