@@ -22,6 +22,15 @@ ZIL = {
             [[523, 0, .1, 'square', None, .04], [784, .14, .16, 'square', None, .04]]),
   'klasik': ([[740, 0, .18], [880, .2, .18], [740, .5, .18], [880, .7, .18]], [[425, 0, 1, 'sine', None, .07]]),
 }
+# Mesaj/etiket bildirim sesi (web: BILDIRIM). Uygulama açıkken üstte bildirim kartı çıkınca çalar.
+BILDIRIM = {
+  'kanka': ([[1047, 0, .4, 'mar', None, .3], [1568, .08, .6, 'mar', None, .3]], [[1047, 0, .3, 'mar', None, .3], [1319, .08, .3, 'mar', None, .3], [1568, .16, .7, 'mar', None, .3]]),
+  'damla': ([[800, 0, .22, 'sine', 1700, .6], [1200, .14, .2, 'sine', 2300, .36]], [[700, 0, .2, 'sine', 1500, .6], [1000, .13, .22, 'sine', 2100, .6]]),
+  'pop': ([[1175, 0, .2, 'triangle', None, .42], [1568, .08, .32, 'triangle', None, .42]], [[988, 0, .18, 'triangle', None, .4], [1319, .08, .18, 'triangle', None, .4], [1760, .16, .34, 'triangle', None, .4]]),
+  'zil': ([[1760, 0, 1, 'mar', None, .3]], [[1760, 0, .6, 'mar', None, .28], [2093, .14, 1, 'mar', None, .28]]),
+  'retro': ([[1319, 0, .16, 'square', None, .24], [1976, .07, .26, 'square', None, .24]], [[1047, 0, .14, 'square', None, .22], [1568, .07, .14, 'square', None, .22], [2093, .14, .28, 'square', None, .22]]),
+  'sade': ([[880, 0, .08]], [[660, 0, .1], [990, .11, .14]]),
+}
 def wav(typ, ph):
   if typ == 'square': return np.sign(np.sin(ph))
   if typ == 'triangle': return 2 / np.pi * np.arcsin(np.sin(ph))
@@ -38,11 +47,15 @@ def render(notes):
       else: env = np.minimum(1, x / (.004 if typ == 'mar' else .01)) * np.exp(np.log(1e-4) * np.clip(x / dd, 0, 1))
       i = int(t * SR); seg = w * env * vol * a; out[i:i + N] += seg[:len(out) - i]
   return out
-def save(name, a):
-  a = np.clip(a * 4.5, -1, 1)  # telefonda yeterince duyulsun (web'deki ses düzeyinin üstünde)
+def save(name, a, g=4.5):
+  a = np.clip(a * g, -1, 1)  # telefonda yeterince duyulsun (web'deki ses düzeyinin üstünde)
   with wave.open(os.path.join(OUT, name + '.wav'), 'wb') as w:
     w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((a * 32767).astype('<i2').tobytes())
 os.makedirs(OUT, exist_ok=True)
 for k, v in SND.items(): save(k, render(v))
 for k, (ring, out) in ZIL.items(): save('zil-' + k, render(ring)); save('bekle-' + k, render(out))
+# bildirim sesleri: tepesi en fazla %90 olacak şekilde (seviye uygulamada ayarlanır), eski Sade sesi web'deki gibi kısık
+for k, (m, me) in BILDIRIM.items():
+  for t, n in (('msg', m), ('ment', me)):
+    a = render(n); save(f'bildirim-{k}-{t}', a, 4.5 if k == 'sade' else min(2.4, .9 / max(1e-6, np.max(np.abs(a)))))
 print('ok', len(os.listdir(OUT)))

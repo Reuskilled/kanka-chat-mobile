@@ -5,6 +5,7 @@ import { AppState, Platform } from 'react-native';
 import { io, Socket } from 'socket.io-client';
 import { SERVER, PROTOCOL, APP_VERSION } from './config';
 import { getItem, setItem, deviceId, donanimId } from './storage';
+import { playNotif } from './sounds';
 import type { SiteWarn, AppCmd, AppForm, Dm, Folder, LoginResult, Msg, Prefs, Server, User } from './types';
 import { createE2E, rnd, b64, type Inner } from './e2e';
 import { gcm } from '@noble/ciphers/aes.js';
@@ -262,12 +263,13 @@ function onEvents(s: Socket) {
   // Bildirim (özel mesaj, etiket, yanıt): sohbet listesindeki okunmamış işareti için
   s.on('notify', (n: { channelId?: string; dm?: boolean; from?: string; text?: string; friend?: boolean; where?: string; kind?: string; mid?: string }) => {
     if (n?.kind === 'hatirlat') { // kaydedilenlerden hatırlatma
-      set({ banner: { from: n.from || state.me || '', baslik: '⏰ Hatırlatma', text: String(n.text || '').replace(/^hatırlatma: /, ''), ch: n.channelId || null, mid: n.mid || null, where: n.where || '', n: Date.now() } });
+      if (AppState.currentState === 'active') playNotif('mention'); set({ banner: { from: n.from || state.me || '', baslik: '⏰ Hatırlatma', text: String(n.text || '').replace(/^hatırlatma: /, ''), ch: n.channelId || null, mid: n.mid || null, where: n.where || '', n: Date.now() } });
       emitSaved(); return;
     }
     // Uygulama açıkken: o sohbette değilsen üstte kısa bir kart (arkadaşlık isteği, DM, etiket)
-    if (n?.from && n.from !== state.me && AppState.currentState === 'active' && (n.friend || (n.channelId && state.cur !== n.channelId)))
-      set({ banner: { from: n.from, text: n.friend ? 'sana arkadaşlık isteği gönderdi' : String(n.text || 'Yeni mesaj'), ch: n.channelId || null, friend: !!n.friend, where: n.dm ? '' : n.where || '', n: Date.now() } });
+    if (n?.from && n.from !== state.me && AppState.currentState === 'active' && (n.friend || (n.channelId && state.cur !== n.channelId))) {
+      if (state.prefs?.notif !== false && state.presence[state.me || ''] !== 'dnd') playNotif('mention'); // kart çıkınca bildirim sesi (rahatsız etmeyin: sessiz)
+      set({ banner: { from: n.from, text: n.friend ? 'sana arkadaşlık isteği gönderdi' : String(n.text || 'Yeni mesaj'), ch: n.channelId || null, friend: !!n.friend, where: n.dm ? '' : n.where || '', n: Date.now() } }); }
     const ch = n?.channelId; if (!ch || n.from === state.me) return;
     set(st => ({ lastMsg: { ...st.lastMsg, [ch]: Date.now() }, ...(n.dm && st.cur !== ch ? { dmCnt: { ...st.dmCnt, [ch]: (st.dmCnt[ch] || 0) + 1 } } : {}) }));
     if (state.cur === ch) markReadSoon(ch);

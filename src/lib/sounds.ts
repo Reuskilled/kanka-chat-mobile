@@ -24,6 +24,28 @@ getItem('kanka-zil').then(v => { if (v && v in ZIL) zil = v as ZilId; });
 export const getZil = () => zil;
 export function setZil(z: ZilId) { zil = z; setItem('kanka-zil', z === 'kanka' ? null : z); }
 
+// Mesaj/etiket bildirim sesi (web: Ayarlar › Ses ve görüntü › Mesaj bildirim sesi). Uygulama açıkken üstte bildirim kartı çıkınca çalar;
+// uygulama kapalıyken telefonun kendi bildirim sesi çalar.
+const S = (k: string) => ({
+  kanka: [require('../../assets/sesler/bildirim-kanka-msg.wav'), require('../../assets/sesler/bildirim-kanka-ment.wav')],
+  damla: [require('../../assets/sesler/bildirim-damla-msg.wav'), require('../../assets/sesler/bildirim-damla-ment.wav')],
+  pop: [require('../../assets/sesler/bildirim-pop-msg.wav'), require('../../assets/sesler/bildirim-pop-ment.wav')],
+  zil: [require('../../assets/sesler/bildirim-zil-msg.wav'), require('../../assets/sesler/bildirim-zil-ment.wav')],
+  retro: [require('../../assets/sesler/bildirim-retro-msg.wav'), require('../../assets/sesler/bildirim-retro-ment.wav')],
+  sade: [require('../../assets/sesler/bildirim-sade-msg.wav'), require('../../assets/sesler/bildirim-sade-ment.wav')],
+} as Record<string, [number, number]>)[k];
+export const BILDIRIM = { kanka: 'Kanka', damla: 'Damla', pop: 'Pop', zil: 'Çan', retro: 'Retro', sade: 'Sade (eski)', kapali: 'Kapalı' } as const;
+export type BildirimId = keyof typeof BILDIRIM;
+export const BSES = { 45: 'Kısık', 70: 'Orta', 100: 'Yüksek' } as const;
+let bil: BildirimId = 'kanka', bses = 100;
+getItem('kanka-bildirim').then(v => { if (v && v in BILDIRIM) bil = v as BildirimId; });
+getItem('kanka-bses').then(v => { const n = parseInt(v || ''); if (n in BSES) bses = n; });
+export const getBildirim = () => bil;
+export const getBSes = () => bses;
+export function setBildirim(b: BildirimId) { bil = b; setItem('kanka-bildirim', b === 'kanka' ? null : b); }
+export function setBSes(v: number) { bses = v; setItem('kanka-bses', v === 100 ? null : String(v)); }
+export function playNotif(kind: 'msg' | 'mention' = 'mention', b: BildirimId = bil) { const f = S(b); if (f) play(f[kind === 'msg' ? 0 : 1], bses / 100); }
+
 function play(src: number, vol = 1) {
   try { const p = createAudioPlayer(src); p.volume = vol; p.play(); setTimeout(() => { try { p.remove(); } catch {} }, 4000); } catch {}
 }

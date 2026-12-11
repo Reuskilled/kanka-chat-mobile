@@ -9,7 +9,7 @@ import { abs } from '@/lib/config';
 import { Image } from 'expo-image';
 import { Screen, Section, Row, Sheet, ToggleRow, Chips } from '@/components/AdminUI';
 import { T, Button } from '@/components/ui';
-import { getZil, preview, setZil, ZIL, type ZilId } from '@/lib/sounds';
+import { getZil, preview, setZil, ZIL, type ZilId, BILDIRIM, BSES, getBildirim, getBSes, playNotif, setBildirim, setBSes, type BildirimId } from '@/lib/sounds';
 import { diagnosePush, type PushAdim } from '@/lib/push';
 
 type Lvl = 'all' | 'mentions' | 'none';
@@ -31,6 +31,7 @@ export default function BildirimAyarlari() {
   const prefs = useKanka(s => s.prefs), servers = useKanka(s => s.servers), botDmOff = useKanka(s => !!s.acct.botDmOff);
   const [open, setOpen] = useState<string | null>(sid || null);
   const [zil, setZilS] = useState<ZilId>(getZil());
+  const [bil, setBilS] = useState<BildirimId>(getBildirim()), [bses, setBSesS] = useState<number>(getBSes());
   const save = async (f: (p: Prefs) => Prefs) => { const e = await savePrefs(f); if (e) Alert.alert('Kaydedilemedi', e); };
   const on = prefs?.notif !== false;
   const list = servers;
@@ -42,6 +43,13 @@ export default function BildirimAyarlari() {
       </Section>
       <Section hint="Kapatırsan sunuculardaki botlar (Kanka Bot dahil) sana özel mesaj atamaz.">
         <ToggleRow title="Botlardan özel mesaj al" value={!botDmOff} onChange={async v => { if (!(await setBotDm(v))) Alert.alert('Kaydedilemedi', 'Bağlantını kontrol et.'); }} last />
+      </Section>
+      <Section title="Mesaj bildirim sesi" hint="Seçince çalar. Uygulama açıkken özel mesaj, etiket ya da arkadaşlık isteği gelince bu ses çalar. Uygulama kapalıyken telefonun kendi bildirim sesi çalar (seviyesi telefonun bildirim sesinden ayarlanır).">
+        <View style={{ padding: 12, gap: 10 }}>
+          <Chips value={bil} options={(Object.keys(BILDIRIM) as BildirimId[]).map(k => [k, BILDIRIM[k]] as [BildirimId, string])} onChange={b => { setBilS(b); setBildirim(b); playNotif('mention', b); }} />
+          {bil !== 'kapali' && <T style={{ fontSize: 12.5, color: C.muted, marginTop: 2 }}>Ses seviyesi</T>}
+          {bil !== 'kapali' && <Chips value={bses} options={(Object.keys(BSES).map(Number) as (keyof typeof BSES)[]).map(k => [k, BSES[k]] as [number, string])} onChange={v => { setBSesS(v); setBSes(v); playNotif('mention'); }} />}
+        </View>
       </Section>
       <Section title="Zil sesi" hint="Seçince çalar. Gelen aramada bu melodi çalar, ararken de karşı taraf açana kadar buna uygun bekleme sesi duyarsın. Rahatsız etmeyin modundayken sadece titrer.">
         <View style={{ padding: 12, gap: 10 }}>
