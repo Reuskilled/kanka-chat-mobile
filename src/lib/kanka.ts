@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import { io, Socket } from 'socket.io-client';
 import { SERVER, PROTOCOL, APP_VERSION } from './config';
-import { getItem, setItem, deviceId } from './storage';
+import { getItem, setItem, deviceId, donanimId } from './storage';
 import type { SiteWarn, AppCmd, AppForm, Dm, Folder, LoginResult, Msg, Prefs, Server, User } from './types';
 import { createE2E, rnd, b64, type Inner } from './e2e';
 import { gcm } from '@noble/ciphers/aes.js';
@@ -312,10 +312,10 @@ export async function start() {
   if (socket) return;
   loadHesaplar();
   AppState.addEventListener('change', st => { if (state.phase === 'in') fire('vis', st === 'active'); });
-  const d = await deviceId();
+  const d = await deviceId(), n = await donanimId();
   socket = io(SERVER, {
     transports: ['websocket'],
-    auth: { d, app: 'mobil', v: APP_VERSION, p: PROTOCOL },
+    auth: { d, ...(n ? { n } : {}), app: 'mobil', v: APP_VERSION, p: PROTOCOL },
     // React Native'de WebSocket başlıkları buradan gider; sunucu cihaz adını (Ayarlar > Cihazlar) bundan çıkarır
     extraHeaders: { 'user-agent': `KankaApp/${APP_VERSION} (${Platform.OS === 'ios' ? 'iPhone' : Platform.OS === 'android' ? 'Android' : 'Web'})` },
     reconnectionDelay: 800,

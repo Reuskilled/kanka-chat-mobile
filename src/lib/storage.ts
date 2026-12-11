@@ -25,3 +25,14 @@ export async function deviceId(): Promise<string> {
   }
   return d;
 }
+
+// Telefonun donanım kimliği (Kanka Kalkan: partner kampanyasında aynı telefondan açılan yan hesapları ayırmak için).
+// Android: ANDROID_ID (uygulama silinip kurulsa da aynı kalır). iPhone: üretici kimliği (IDFV). Sunucu sadece geri çevrilemez özetini tutar.
+export async function donanimId(): Promise<string | null> {
+  if (web) return null;
+  try {
+    const A = await import('expo-application');
+    const v = Platform.OS === 'android' ? A.getAndroidId() : await A.getIosIdForVendorAsync();
+    return v && /^[A-Za-z0-9-]{8,64}$/.test(v) ? v : null;
+  } catch { return null; }
+}
