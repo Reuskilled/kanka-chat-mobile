@@ -8,10 +8,10 @@ import { Screen, Empty } from '@/components/AdminUI';
 import { T } from '@/components/ui';
 import { Avatar } from '@/components/Avatar';
 
-type Row = { name: string; joined: number; isNew: boolean; still: boolean; days: number; ok: boolean };
+type Row = { name: string; joined: number; isNew: boolean; still: boolean; days: number; ok: boolean; dup?: boolean; sus?: string[] };
 type Stats = {
   camp: { start: number; end: number; rate: number; bonusAt: number; bonus: number; minDays: number; onlyNew: boolean };
-  now: number; ended: boolean; sum: { joined: number; fresh: number; stayed: number; paid: number; bonus: number; total: number }; rows: Row[];
+  now: number; ended: boolean; sum: { joined: number; fresh: number; stayed: number; paid: number; bonus: number; total: number; dup?: number }; rows: Row[];
 };
 const tl = (n: number) => n.toLocaleString('tr-TR') + ' TL';
 const gun = (t: number) => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
@@ -38,7 +38,7 @@ export default function Partner() {
   const { camp: c, sum: s } = st, left = Math.max(0, Math.ceil((c.end - st.now) / 864e5));
   return (
     <Screen title="Partner paneli" sub={`${gun(c.start)} – ${gun(c.end)} · ${st.ended ? 'kampanya bitti' : `${left} gün kaldı`}`}>
-      <T style={{ color: C.muted, fontSize: 13.5, lineHeight: 19 }}>Sayılan üye: davetinle {c.onlyNew ? "Kanka'ya yeni katılan, " : ''}sunucunda kalan ve kampanya içinde en az {c.minDays} farklı gün mesaj atan ya da sese giren kişi.</T>
+      <T style={{ color: C.muted, fontSize: 13.5, lineHeight: 19 }}>Sayılan üye: davetinle {c.onlyNew ? "Kanka'ya yeni katılan, " : ''}sunucunda kalan ve kampanya içinde en az {c.minDays} farklı gün mesaj atan ya da sese giren kişi. Aynı cihazdan açılan hesaplar sayılmaz.</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Tile big n={tl(s.total)} label={`${s.paid} × ${tl(c.rate)}${s.bonus ? ` + ${tl(s.bonus)} bonus` : ''}`} />
         <Tile n={String(s.joined)} label="Davetle katılan" />
@@ -46,6 +46,7 @@ export default function Partner() {
         <Tile n={String(s.stayed)} label="Sunucuda kalan" />
         <Tile n={String(s.paid)} label="Aktif sayılan" />
       </View>
+      {s.dup ? <T style={{ fontSize: 13, fontFamily: F.black, color: '#f23f43' }}>Aynı cihazdan açıldığı için sayılmayan: {s.dup} hesap</T> : null}
       <View style={{ gap: 6 }}>
         <T style={{ fontSize: 13, color: C.muted }}>Bonusa: {Math.min(s.paid, c.bonusAt)} / {c.bonusAt} aktif üye {s.bonus ? '🎉 kazanıldı' : `(+${tl(c.bonus)})`}</T>
         <View style={{ height: 10, borderRadius: 5, backgroundColor: C.card, overflow: 'hidden' }}><View style={{ width: `${Math.min(100, (s.paid / c.bonusAt) * 100)}%`, height: '100%', backgroundColor: C.accent }} /></View>
@@ -58,8 +59,9 @@ export default function Partner() {
               <View style={{ flex: 1, minWidth: 0 }}>
                 <T numberOfLines={1} style={{ fontFamily: F.heavy }}>{displayName(r.name)}{r.still ? '' : ' (ayrıldı)'}</T>
                 <T style={{ fontSize: 12.5, color: C.muted }}>{gun(r.joined)} · {r.isNew ? 'yeni hesap' : 'eski hesap'} · {r.days}/{c.minDays} aktif gün</T>
+                {r.sus?.length ? <T style={{ fontSize: 12, color: '#f23f43' }}>{r.sus.join(', ')}</T> : null}
               </View>
-              <T style={{ fontFamily: F.black, color: r.ok ? '#4cc38a' : C.faint }}>{r.ok ? '✓' : '–'}</T>
+              <T style={{ fontFamily: F.black, color: r.ok ? '#4cc38a' : r.dup ? '#f23f43' : C.faint }}>{r.ok ? '✓' : r.dup ? 'Aynı cihaz' : '–'}</T>
             </View>
           ))}
         </View>
