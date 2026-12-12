@@ -58,6 +58,7 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
   const korunan = useKanka(s => !!m0.app || m0.kind === 'bot' || !!s.users[m0.author]?.bot); // bot kartı görselleri kaydedilmez
   const renk = null; // Kurucu mesaj rengi kapalı (10 Aralık 2026, kullanışsız bulundu)
   const rk = useKanka(s => (s.rkOn && s.users[m0.author]?.sp ? 2 : 1)) as 1 | 2; // renkli yazı Spark'a özel; değilse etiketler gizlenir
+  const mf = useKanka(s => s.users[m0.author]?.mf || null); // yazarın kalıcı yazı tipi (Spark; sunucu Spark bitince göndermez)
   if (m0.deleted) return <T style={{ fontSize: 14, color: C.faint, fontStyle: 'italic' }}>Bu mesaj silindi</T>;
   let m = m0;
   if (m0.enc) {
@@ -72,7 +73,7 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
     m = { ...m0, text: typeof x.t === 'string' ? x.t.slice(0, 4000) : '', gif: (x.g as any)?.url || null, image: null, files: [] };
     if (ef.length || x.au) return (
       <View>
-        {!!m.text && <RichText text={m.text} me={me} chId={chId} renk={renk} rk={rk} />}
+        {!!m.text && <RichText text={m.text} me={me} chId={chId} renk={renk} rk={rk} mf={mf} />}
         {!!m.text && <LinkKartlar text={m.text} />}
         {ef.map(f => isImg(f.m) ? <EncImage key={f.i} f={f} /> : <EncFileCard key={f.i} f={f} />)}
         {!!x.au && (encFileOk(x.au) ? <VoiceNote id={m0.id} enc={x.au} dur={Math.min(Math.max(+(x.du || 0), 0), 600)} /> : <FileCard name="Ses mesajı" note="açılamadı" icon="speaker" />)}
@@ -98,7 +99,7 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
           <ActivityIndicator size="small" color={C.muted} /><T style={{ fontSize: 14, color: C.muted, fontStyle: 'italic' }}>düşünüyor…</T>
         </View>
-      ) : !!m.text && <RichText text={m.text} me={me} chId={chId} renk={renk} rk={rk} />}
+      ) : !!m.text && <RichText text={m.text} me={me} chId={chId} renk={renk} rk={rk} mf={mf} />}
       {m.kind !== 'bot' && !m.loading && <LinkKartlar text={m.text} preview={(m as { preview?: LinkOnizleme }).preview} />}
       <MsgKind m={m} me={me} />
       {!!m.audio && <VoiceNote id={m.id} src={m.audio} dur={m.duration || 0} />}

@@ -709,7 +709,7 @@ export async function groupUpdate(id: string, p: { name?: string; add?: string[]
 export async function openDM(other: string): Promise<{ id?: string; error?: string }> { const r = await ask<{ id?: string; error?: string }>('openDM', other); return r || { error: 'Açılamadı' }; }
 
 // ---- Profil ve hesap ----
-export async function updateProfile(p: Partial<{ avatar: string | null; bio: string; displayName: string; pronouns: string; bannerImg: string | null; color: string; theme: string[] }>) { const r = await ask<R>('updateProfile', p); return r?.error || null; }
+export async function updateProfile(p: Partial<{ msgFont: string | null; avatar: string | null; bio: string; displayName: string; pronouns: string; bannerImg: string | null; color: string; theme: string[] }>) { const r = await ask<R>('updateProfile', p); return r?.error || null; }
 export async function setCustomStatus(text: string, until?: number | null) { const r = await ask<R>('setCustomStatus', { text, until }); return r?.error || null; }
 export async function changePassword(old: string, next: string) {
   const r = await ask<R & { token?: string }>('changePassword', { old, next });

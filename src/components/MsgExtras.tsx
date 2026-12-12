@@ -88,9 +88,9 @@ function bloklar(text: string): Blok[] | null {
   flush(); return out;
 }
 // renk: Kurucu rütbesinin isim rengi mesaj yazısında da görünür (webde geçişli, burada ilk renk)
-export function RichText({ text, me, chId, size = 15, renk, rk }: { text: string; me: string | null; chId?: string; size?: number; renk?: string | null; rk?: 0 | 1 | 2 }) {
+export function RichText({ text, me, chId, size = 15, renk, rk, mf }: { text: string; me: string | null; chId?: string; size?: number; renk?: string | null; rk?: 0 | 1 | 2; mf?: string | null }) {
   const bl = bloklar(text);
-  if (!bl) return <RichInline text={text} me={me} chId={chId} size={size} renk={renk} rk={rk} />;
+  if (!bl) return <RichInline text={text} me={me} chId={chId} size={size} renk={renk} rk={rk} mf={mf} />;
   return (
     <View style={{ gap: 4 }}>
       {bl.map((b, i) => b.k === 'kod' ? (
@@ -100,20 +100,20 @@ export function RichText({ text, me, chId, size = 15, renk, rk }: { text: string
       ) : b.k === 'q' ? (
         <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ width: 3, borderRadius: 2, backgroundColor: C.lineStrong }} />
-          <View style={{ flex: 1 }}><RichInline text={b.t} me={me} chId={chId} size={size} renk={renk} rk={rk} /></View>
+          <View style={{ flex: 1 }}><RichInline text={b.t} me={me} chId={chId} size={size} renk={renk} rk={rk} mf={mf} /></View>
         </View>
       ) : b.k === 'h' ? (
-        <RichInline key={i} text={b.t} me={me} chId={chId} size={size + (b.n === 1 ? 6 : b.n === 2 ? 3 : 1)} kalin renk={renk} rk={rk} />
+        <RichInline key={i} text={b.t} me={me} chId={chId} size={size + (b.n === 1 ? 6 : b.n === 2 ? 3 : 1)} kalin renk={renk} rk={rk} mf={mf} />
       ) : b.k === 'ul' || b.k === 'ol' ? (
         <View key={i} style={{ gap: 2 }}>
           {b.items!.map((it, j) => (
             <View key={j} style={{ flexDirection: 'row', gap: 8, paddingLeft: 4 }}>
               <T style={{ fontSize: size, lineHeight: Math.round(size * 1.4), color: C.muted, minWidth: b.k === 'ol' ? 18 : 10 }}>{b.k === 'ol' ? `${(b.n || 1) + j}.` : '•'}</T>
-              <View style={{ flex: 1 }}><RichInline text={it} me={me} chId={chId} size={size} renk={renk} rk={rk} /></View>
+              <View style={{ flex: 1 }}><RichInline text={it} me={me} chId={chId} size={size} renk={renk} rk={rk} mf={mf} /></View>
             </View>
           ))}
         </View>
-      ) : <RichInline key={i} text={b.t} me={me} chId={chId} size={size} renk={renk} rk={rk} />)}
+      ) : <RichInline key={i} text={b.t} me={me} chId={chId} size={size} renk={renk} rk={rk} mf={mf} />)}
     </View>
   );
 }
@@ -156,22 +156,35 @@ function useRkFonts() {
   const [ok] = useFonts({ PlayfairDisplay_700Bold, PlayfairDisplay_700Bold_Italic, Cinzel_800ExtraBold, Fredoka_700Bold, Pacifico_400Regular, GreatVibes_400Regular, Caveat_600SemiBold, Lobster_400Regular, BebasNeue_400Regular, Bangers_400Regular, Silkscreen_700Bold, ChakraPetch_700Bold, JetBrainsMono_700Bold });
   return ok;
 }
-type RIProps = { text: string; me: string | null; chId?: string; size?: number; kalin?: boolean; renk?: string | null; rk?: 0 | 1 | 2 };
+type RIProps = { text: string; me: string | null; chId?: string; size?: number; kalin?: boolean; renk?: string | null; rk?: 0 | 1 | 2; mf?: string | null };
 function RichInline(props: RIProps) {
-  const seg = props.rk ? rkParca(props.text) : null;
-  if (!seg) return <RichInline0 {...props} />;
-  return props.rk === 2 && seg.some(g => g.f && RKF[g.f]) ? <RkSatirFont seg={seg} p={props} /> : <RkSatir seg={seg} p={props} fontOk={false} />;
+  const seg0 = props.rk ? rkParca(props.text) : null;
+  const mf = props.mf && MF_BOY[props.mf] !== undefined ? props.mf : null;
+  if (!seg0 && !mf) return <RichInline0 {...props} />;
+  const seg = seg0 || [{ v: props.text, c: null, f: null }];
+  return (props.rk === 2 && seg.some(g => g.f && RKF[g.f])) || (mf && RKF[mf]) ? <RkSatirFont seg={seg} p={props} mf={mf} /> : <RkSatir seg={seg} p={props} fontOk={false} mf={mf} />;
 }
-function RkSatirFont({ seg, p }: { seg: Seg[]; p: RIProps }) { const ok = useRkFonts(); return <RkSatir seg={seg} p={p} fontOk={ok} />; }
-function RkSatir({ seg, p, fontOk }: { seg: Seg[]; p: RIProps; fontOk: boolean }) {
+// kalıcı mesaj yazı tipi: boyutlar etiketle seçilenden ölçülü (her mesaj böyle olacak; webdeki .mft ile aynı)
+const MF_BOY: Record<string, number> = { klasik: 1, italik: 1, kraliyet: 1, yuvarlak: 1, elyazisi: 1, imza: 1.34, kalem: 1.24, retro: 1.04, poster: 1.2, cizgi: 1.1, piksel: 0.9, siber: 1, daktilo: 0.92, kucuk: 1 };
+export const MF_LIST: [string, string][] = [['klasik', 'Klasik'], ['italik', 'İtalik'], ['kraliyet', 'Kraliyet'], ['yuvarlak', 'Yuvarlak'], ['elyazisi', 'El yazısı'], ['imza', 'İmza'], ['kalem', 'Kalem'], ['retro', 'Retro'], ['poster', 'Poster'], ['cizgi', 'Çizgi roman'], ['piksel', 'Piksel'], ['siber', 'Siber'], ['daktilo', 'Daktilo'], ['kucuk', 'Küçük harf']];
+// Görünüm ekranındaki örnek: o yazı tipiyle kısa bir yazı
+export function MfOrnek({ f, text, size = 14 }: { f: string | null; text: string; size?: number }) {
+  const ok = useRkFonts();
+  const fam = f && ok ? RKF[f] || undefined : undefined;
+  return <T numberOfLines={2} style={{ fontSize: Math.round(size * (f ? MF_BOY[f] || 1 : 1) * (f === 'kucuk' ? 0.84 : 1)), lineHeight: Math.round(size * 1.45), color: C.ink2, textAlign: 'center', ...(fam ? { fontFamily: fam } : null), ...(f === 'kucuk' ? { textTransform: 'uppercase' as const } : null) }}>{text}</T>;
+}
+function RkSatirFont({ seg, p, mf }: { seg: Seg[]; p: RIProps; mf: string | null }) { const ok = useRkFonts(); return <RkSatir seg={seg} p={p} fontOk={ok} mf={mf} />; }
+function RkSatir({ seg, p, fontOk, mf }: { seg: Seg[]; p: RIProps; fontOk: boolean; mf: string | null }) {
   const size = p.size || 15;
   return (
     <T selectable style={{ fontSize: size, lineHeight: Math.round(size * 1.4), color: p.renk || (p.kalin ? C.ink : C.ink2) }}>
       {seg.map((g, i) => {
-        if (p.rk !== 2 || (!g.c && !g.f)) return <RichInline0 key={i} {...p} text={g.v} />;
-        const rv = g.c ? rkRenk(g.c) : null;
+        // etiketle seçilen yazı tipi yoksa yazarın kalıcı yazı tipi
+        const f = (p.rk === 2 ? g.f : null) || mf, fb = g.f && p.rk === 2 ? RKF_BOY[g.f] || 1 : f ? MF_BOY[f] || 1 : 1;
+        if ((p.rk !== 2 || !g.c) && !f) return <RichInline0 key={i} {...p} text={g.v} />;
+        const rv = p.rk === 2 && g.c ? rkRenk(g.c) : null;
         return <RichInline0 key={i} {...p} text={g.v} renk={rv && rv !== 'rb' && rv !== 'gl' ? rv : p.renk} rb={rv === 'rb'} gl={rv === 'gl'}
-          font={g.f && fontOk ? RKF[g.f] || null : null} olcek={g.f ? RKF_BOY[g.f] || 1 : 1} genis={g.f === 'genis'} kucuk={g.f === 'kucuk'} />;
+          font={f && fontOk ? RKF[f] || null : null} olcek={fb} genis={f === 'genis'} kucuk={f === 'kucuk'} />;
       })}
     </T>
   );

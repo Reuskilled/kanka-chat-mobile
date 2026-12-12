@@ -11,6 +11,7 @@ import { Screen, Chips, Section } from '@/components/AdminUI';
 import { T, Button } from '@/components/ui';
 import { Avatar } from '@/components/Avatar';
 import { Icon } from '@/components/Icon';
+import { MF_LIST, MfOrnek } from '@/components/MsgExtras';
 import { AFISLER, AfisArka, CERCEVELER, CerceveKatmani, EFEKTLER, ProfilEfekti, SAHIP_EFEKTLERI, StilliIsim } from '@/components/Kozmetik';
 
 function Card({ on, locked, note, onPress, children, title, wide }: { on: boolean; locked: boolean; note?: string; onPress: () => void; children: React.ReactNode; title: string; wide?: boolean }) {
@@ -32,11 +33,12 @@ const NS_MODES: [NonNullable<NameStyle['mode']>, string][] = [['none', 'Yok'], [
 const NS_ANIMS: [NonNullable<NameStyle['anim']>, string][] = [['none', 'Yok'], ['flow', 'Akış'], ['shimmer', 'Parıltı'], ['glow', 'Işıltı'], ['rainbow', 'Gökkuşağı']];
 const NS_PRESETS: [string, string, string][] = [['#d4ff00', '#00f5d4', 'Asit Neon'], ['#ff6b6b', '#ffd166', 'Gün Batımı'], ['#a855f7', '#22d3ee', 'Siber'], ['#fde047', '#f59e0b', 'Altın'], ['#f472b6', '#c084fc', 'Sakura'], ['#38bdf8', '#818cf8', 'Buzul']];
 
-type Tab = 'cerceve' | 'efekt' | 'afis' | 'stil';
+type Tab = 'cerceve' | 'efekt' | 'afis' | 'stil' | 'yazi';
 export default function Gorunum() {
   const me = useKanka(s => s.me)!;
   const u = useKanka(s => s.meUser) as any;
   const [tab, setTab] = useState<Tab>('cerceve');
+  const staff = useKanka(s => s.staff);
   const [ns, setNs] = useState<NameStyle | null>(null);
   if (!u) return null;
   const lvl = u.level || 1, pisago = me.toLowerCase() === 'pisago';
@@ -46,7 +48,8 @@ export default function Gorunum() {
   };
   const nsCur: NameStyle = ns || u.nameStyle || { font: 'default', mode: 'none', c1: '#d4ff00', c2: '#00f5d4', anim: 'none' };
   const nsSet = (p: Partial<NameStyle>) => setNs({ ...nsCur, ...p });
-  const tabs: [Tab, string][] = [['cerceve', 'Çerçeve'], ['efekt', 'Profil efekti'], ['afis', 'İsim afişi'], ...(pisago ? [['stil', 'İsim stili'] as [Tab, string]] : [])];
+  const tabs: [Tab, string][] = [['cerceve', 'Çerçeve'], ['efekt', 'Profil efekti'], ['afis', 'İsim afişi'], ['yazi', 'Yazı tipi'], ...(pisago ? [['stil', 'İsim stili'] as [Tab, string]] : [])];
+  const spark = !!u.sp || staff === 'owner';
   return (
     <Screen title="Market" sub="Profil görünümün · her yerde aynı görünür">
       {/* canlı önizleme: seçili efekt, çerçeve, afiş ve stil birlikte */}
@@ -68,6 +71,15 @@ export default function Gorunum() {
           return (
             <Card key={f.id} title={f.ad} on={on} locked={!open} note={note} onPress={() => set({ frame: f.id }, open, f.lvl === -1 ? 'Kurucu rozeti olanlara özel.' : `Seviye ${f.lvl} olunca açılır. Şu an seviye ${lvl}.`)}>
               <View style={{ width: 44, height: 44 }}><Avatar name={me} size={44} frame={false} /><CerceveKatmani id={f.id} size={44} /></View>
+            </Card>
+          );
+        })}
+        {tab === 'yazi' && [['none', 'Normal'] as [string, string], ...MF_LIST].map(([id, ad]) => {
+          // kalıcı mesaj yazı tipi (Spark): bir kez seçilir, bütün mesajlar bu yazı tipiyle görünür
+          const on = (u.mf || 'none') === id;
+          return (
+            <Card key={id} wide title={ad} on={on} locked={id !== 'none' && !spark} note={on ? 'Kullanılıyor' : id !== 'none' && !spark ? 'Spark' : ''} onPress={() => set({ msgFont: id }, id === 'none' || spark, 'Mesaj yazı tipi Kanka Spark abonelerine özel. Seçtiğin yazı tipi bütün mesajlarında görünür.')}>
+              <MfOrnek f={id === 'none' ? null : id} text="Selam kanka, bu gece sese gelen var mı?" />
             </Card>
           );
         })}

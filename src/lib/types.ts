@@ -18,6 +18,7 @@ export type User = {
   bannerImg?: string | null;
   activities?: { game?: { name?: string; detail?: string; start?: number; rich?: { phase?: string; mode?: string; rank?: string; state?: string; champ?: string; map?: string; extra?: string; img?: string; ranked?: boolean; kda?: [number, number, number]; start?: number } } | null; music?: { title?: string; artist?: string; album?: string | null; art?: string | null; start?: number; dur?: number; url?: string | null; src?: string } | null } | null; // masaüstünün algıladığı oyun / müzik
   sp?: number | null; // Spark
+  mf?: string | null; // kalıcı mesaj yazı tipi (Spark)
   bot?: boolean | { app?: string; dogrulandi?: boolean; sahip?: string | null }; // geliştirici botu: uygulama bilgisi
   gizli?: boolean;
   // görünüm (Market): avatar çerçevesi, profil efekti, isim afişi, isim stili (sadece Kurucu)
