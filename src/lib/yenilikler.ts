@@ -5,6 +5,11 @@ import { getItem, setItem } from './storage';
 export type Yenilik = { id: number; tarih: string; baslik: string; maddeler: string[] };
 
 export const YENILIKLER: Yenilik[] = [
+  { id: 18, tarih: '12 Aralık 2026', baslik: 'Yazı tipleri (Spark)', maddeler: [
+    '15 yazı tipi: [imza]yazı[/], [elyazısı], [poster], [çizgi], [retro], [kalem], [klasik] ve dahası',
+    'Renkle birlikte: [mor][elyazısı]yazı[/][/]',
+    'Kalın / italik renkli yazının içinde artık rengini koruyor',
+  ] },
   { id: 17, tarih: '12 Aralık 2026', baslik: 'Bildirim sesi', maddeler: [
     'Uygulama açıkken özel mesaj ya da etiket gelince artık ses çalıyor',
     'Sesi seç: Kanka, Damla, Pop, Çan, Retro; seviyesi Kısık / Orta / Yüksek (Sen → Bildirimler)',

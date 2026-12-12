@@ -1,5 +1,19 @@
 // Mesaj türleri: anket, plan, zar / yazı-tura / XOX, şarkı; iletildi etiketi, yanıt dizisi düğmesi; zengin metin (kalın, italik, spoiler, sunucu emojisi)
 import { useState } from 'react';
+import { useFonts } from 'expo-font';
+import { PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display/700Bold';
+import { PlayfairDisplay_700Bold_Italic } from '@expo-google-fonts/playfair-display/700Bold_Italic';
+import { Cinzel_800ExtraBold } from '@expo-google-fonts/cinzel/800ExtraBold';
+import { Fredoka_700Bold } from '@expo-google-fonts/fredoka/700Bold';
+import { Pacifico_400Regular } from '@expo-google-fonts/pacifico/400Regular';
+import { GreatVibes_400Regular } from '@expo-google-fonts/great-vibes/400Regular';
+import { Caveat_600SemiBold } from '@expo-google-fonts/caveat/600SemiBold';
+import { Lobster_400Regular } from '@expo-google-fonts/lobster/400Regular';
+import { BebasNeue_400Regular } from '@expo-google-fonts/bebas-neue/400Regular';
+import { Bangers_400Regular } from '@expo-google-fonts/bangers/400Regular';
+import { Silkscreen_700Bold } from '@expo-google-fonts/silkscreen/700Bold';
+import { ChakraPetch_700Bold } from '@expo-google-fonts/chakra-petch/700Bold';
+import { JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono/700Bold';
 import { Alert, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
@@ -99,13 +113,18 @@ export function RichText({ text, me, chId, size = 15, renk, rk }: { text: string
             </View>
           ))}
         </View>
-      ) : <RichInline key={i} text={b.t} me={me} chId={chId} size={size} />)}
+      ) : <RichInline key={i} text={b.t} me={me} chId={chId} size={size} renk={renk} rk={rk} />)}
     </View>
   );
 }
-// ---- Renkli yazı (webdekiyle aynı): [kırmızı]metin[/] ya da [red]metin[/red]. Gönderen Spark'lıysa ve özellik açıksa renkli, değilse etiketler gizlenir ----
+// ---- Renkli yazı ve yazı tipleri (webdekiyle aynı): [kırmızı]metin[/], [red]metin[/red], [imza]metin[/], iç içe [mor][elyazısı]metin[/][/].
+// Gönderen Spark'lıysa ve özellik açıksa (rk=2) stilli, değilse (rk=1) etiketler gizlenir.
 const RK: Record<string, string> = { kirmizi: '#ff5c6c', turuncu: '#ff9f43', sari: '#ffd23f', yesil: '#3ddc84', mavi: '#4aa8ff', mor: '#b07cff', pembe: '#ff6bb5', gri: '#9aa0aa', gokkusagi: 'rb', parla: 'gl' };
-const RK_EN: Record<string, string> = { red: 'kirmizi', orange: 'turuncu', yellow: 'sari', green: 'yesil', blue: 'mavi', purple: 'mor', pink: 'pembe', gray: 'gri', grey: 'gri', rainbow: 'gokkusagi', glow: 'parla' };
+const RK_EN: Record<string, string> = { red: 'kirmizi', orange: 'turuncu', yellow: 'sari', green: 'yesil', blue: 'mavi', purple: 'mor', pink: 'pembe', gray: 'gri', grey: 'gri', rainbow: 'gokkusagi', glow: 'parla', parlak: 'parla' };
+// yazı tipi → yüklenen yazı tipi adı (boş: sadece biçim). Boyut çarpanı webdeki .rkf-* ile aynı
+const RKF: Record<string, string> = { klasik: 'PlayfairDisplay_700Bold', italik: 'PlayfairDisplay_700Bold_Italic', kraliyet: 'Cinzel_800ExtraBold', yuvarlak: 'Fredoka_700Bold', elyazisi: 'Pacifico_400Regular', imza: 'GreatVibes_400Regular', kalem: 'Caveat_600SemiBold', retro: 'Lobster_400Regular', poster: 'BebasNeue_400Regular', cizgi: 'Bangers_400Regular', piksel: 'Silkscreen_700Bold', siber: 'ChakraPetch_700Bold', daktilo: 'JetBrainsMono_700Bold', genis: '', kucuk: '' };
+const RKF_EN: Record<string, string> = { serif: 'klasik', italic: 'italik', royal: 'kraliyet', rounded: 'yuvarlak', script: 'elyazisi', signature: 'imza', hand: 'kalem', comic: 'cizgi', pixel: 'piksel', cyber: 'siber', mono: 'daktilo', typewriter: 'daktilo', wide: 'genis', smallcaps: 'kucuk' };
+const RKF_BOY: Record<string, number> = { imza: 1.5, kalem: 1.32, poster: 1.3, cizgi: 1.2, retro: 1.1, piksel: 0.9, daktilo: 0.92 };
 const RB = ['#ff4d6d', '#ffb703', '#d4ff00', '#00f5d4', '#4cc9f0', '#a855f7'];
 // [#ff5c6c]metin[/]: kendi rengi (webdeki gibi çok koyu / çok açık renk okunsun diye düzeltilir)
 function rkHex(w: string) { let h = w.slice(1); if (h.length === 3) h = [...h].map(c => c + c).join(''); const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -113,62 +132,87 @@ function rkHex(w: string) { let h = w.slice(1); if (h.length === 3) h = [...h].m
   if (d) { sa = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); hu = (mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60; }
   l = Math.min(0.86, Math.max(0.5, l)); return `hsl(${Math.round(hu)}, ${Math.round(sa * 100)}%, ${Math.round(l * 100)}%)`; }
 const rkRenk = (k: string) => (k.startsWith('#') ? rkHex(k) : RK[k]);
-const rkKey = (w: string) => { if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(w)) return w.toLowerCase(); const k = w.toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c'); return RK[k] ? k : RK_EN[k] || null; };
-function rkParca(text: string): { v: string; k: string | null }[] | null {
+// renk anahtarı, '#hex', ya da yazı tipi için 'f:anahtar'
+const rkKey = (w: string) => { if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(w)) return w.toLowerCase(); const k = w.toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c');
+  if (RK[k]) return k; if (RK_EN[k]) return RK_EN[k]; if (k in RKF) return 'f:' + k; if (RKF_EN[k]) return 'f:' + RKF_EN[k]; return null; };
+type Seg = { v: string; c: string | null; f: string | null };
+// Metni parçalara böl: her parçada o an açık olan son renk ve son yazı tipi (iç içe etiketler çalışır, eşleşmeyen "[red] takım" yazı olarak kalır, kod içine dokunulmaz)
+function rkParca(text: string): Seg[] | null {
   if (text.indexOf('[/') < 0) return null;
-  const kod: [number, number][] = []; for (const m of text.matchAll(/`[^`]*`/g)) kod.push([m.index!, m.index! + m[0].length]);
+  text = text.replace(/(\*\*|~~|\|\||\*|_)((?:\[[^\]\s/][^\]\s]*\])+)([^\n]*?)((?:\[\/[^\]\s]*\])+)\1/g, '$2$1$3$1$4');
+  const kod: [number, number][] = []; for (const m of text.matchAll(/```[\s\S]*?```|`[^`\n]*`/g)) kod.push([m.index!, m.index! + m[0].length]);
   const ts = [...text.matchAll(/\[(\/?)(#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3}|[A-Za-zÇĞİÖŞÜçğıöşü]*)\]/g)].filter(t => !kod.some(([a, b]) => t.index! >= a && t.index! < b));
-  const st: [RegExpMatchArray, string][] = [], pairs: [number, number, number, number, string][] = [];
-  for (const t of ts) { if (!t[1]) { const k = rkKey(t[2]); if (k) st.push([t, k]); } else if ((!t[2] || rkKey(t[2])) && st.length) { const [o, k] = st.pop()!; pairs.push([o.index!, o[0].length, t.index!, t[0].length, k]); } }
-  if (!pairs.length) return null;
-  pairs.sort((a, b) => a[0] - b[0]);
-  const out: { v: string; k: string | null }[] = []; let i = 0;
-  for (const [oi, ol, ci, clen, k] of pairs) { if (oi < i) continue; if (oi > i) out.push({ v: text.slice(i, oi), k: null }); out.push({ v: text.slice(oi + ol, ci).replace(/\[\/?(?:#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3}|[A-Za-zÇĞİÖŞÜçğıöşü]*)\]/g, m => (rkKey(m.replace(/[[\]/]/g, '')) || m === '[/]' ? '' : m)), k }); i = ci + clen; }
-  if (i < text.length) out.push({ v: text.slice(i), k: null });
-  return out;
+  const st: [RegExpMatchArray, string, number][] = [], ev: { i: number; n: number; k: string | null; id: number }[] = []; let id = 0;
+  for (const t of ts) { if (!t[1]) { const k = rkKey(t[2]); if (k) st.push([t, k, id++]); } else if ((!t[2] || rkKey(t[2])) && st.length) { const [o, k, oid] = st.pop()!; ev.push({ i: o.index!, n: o[0].length, k, id: oid }, { i: t.index!, n: t[0].length, k: null, id: oid }); } }
+  if (!ev.length) return null;
+  ev.sort((a, b) => a.i - b.i);
+  const out: Seg[] = [], acik: { k: string; id: number }[] = []; let i = 0;
+  const durum = () => { let c: string | null = null, f: string | null = null; for (const a of acik) { if (a.k.startsWith('f:')) f = a.k.slice(2); else c = a.k; } return { c, f }; };
+  for (const e of ev) { if (e.i > i) out.push({ v: text.slice(i, e.i), ...durum() }); i = e.i + e.n; if (e.k) acik.push({ k: e.k, id: e.id }); else { const x = acik.findIndex(a => a.id === e.id); if (x >= 0) acik.splice(x, 1); } }
+  if (i < text.length) out.push({ v: text.slice(i), c: null, f: null });
+  return out.filter(g => g.v);
 }
-function RichInline(props: { text: string; me: string | null; chId?: string; size?: number; kalin?: boolean; renk?: string | null; rk?: 0 | 1 | 2 }) {
+function useRkFonts() {
+  const [ok] = useFonts({ PlayfairDisplay_700Bold, PlayfairDisplay_700Bold_Italic, Cinzel_800ExtraBold, Fredoka_700Bold, Pacifico_400Regular, GreatVibes_400Regular, Caveat_600SemiBold, Lobster_400Regular, BebasNeue_400Regular, Bangers_400Regular, Silkscreen_700Bold, ChakraPetch_700Bold, JetBrainsMono_700Bold });
+  return ok;
+}
+type RIProps = { text: string; me: string | null; chId?: string; size?: number; kalin?: boolean; renk?: string | null; rk?: 0 | 1 | 2 };
+function RichInline(props: RIProps) {
   const seg = props.rk ? rkParca(props.text) : null;
   if (!seg) return <RichInline0 {...props} />;
-  const size = props.size || 15;
+  return props.rk === 2 && seg.some(g => g.f && RKF[g.f]) ? <RkSatirFont seg={seg} p={props} /> : <RkSatir seg={seg} p={props} fontOk={false} />;
+}
+function RkSatirFont({ seg, p }: { seg: Seg[]; p: RIProps }) { const ok = useRkFonts(); return <RkSatir seg={seg} p={p} fontOk={ok} />; }
+function RkSatir({ seg, p, fontOk }: { seg: Seg[]; p: RIProps; fontOk: boolean }) {
+  const size = p.size || 15;
   return (
-    <T selectable style={{ fontSize: size, lineHeight: Math.round(size * 1.4), color: props.renk || (props.kalin ? C.ink : C.ink2) }}>
-      {seg.map((g, i) => !g.k || props.rk !== 2 ? <RichInline0 key={i} {...props} text={g.v} />
-        : rkRenk(g.k) === 'rb' ? <T key={i} style={{ fontFamily: F.black }}>{[...g.v].map((ch, j) => <T key={j} style={{ color: RB[j % RB.length] }}>{ch}</T>)}</T>
-        : rkRenk(g.k) === 'gl' ? <T key={i} style={{ color: '#fff', fontFamily: F.black, textShadowColor: C.accent, textShadowRadius: 8, textShadowOffset: { width: 0, height: 0 } }}>{g.v}</T>
-        : <RichInline0 key={i} {...props} text={g.v} renk={rkRenk(g.k)} />)}
+    <T selectable style={{ fontSize: size, lineHeight: Math.round(size * 1.4), color: p.renk || (p.kalin ? C.ink : C.ink2) }}>
+      {seg.map((g, i) => {
+        if (p.rk !== 2 || (!g.c && !g.f)) return <RichInline0 key={i} {...p} text={g.v} />;
+        const rv = g.c ? rkRenk(g.c) : null;
+        return <RichInline0 key={i} {...p} text={g.v} renk={rv && rv !== 'rb' && rv !== 'gl' ? rv : p.renk} rb={rv === 'rb'} gl={rv === 'gl'}
+          font={g.f && fontOk ? RKF[g.f] || null : null} olcek={g.f ? RKF_BOY[g.f] || 1 : 1} genis={g.f === 'genis'} kucuk={g.f === 'kucuk'} />;
+      })}
     </T>
   );
 }
-function RichInline0({ text, me, chId, size = 15, kalin, renk }: { text: string; me: string | null; chId?: string; size?: number; kalin?: boolean; renk?: string | null }) {
+function RichInline0({ text, me, chId, size = 15, kalin, renk, rb, gl, font, olcek = 1, genis, kucuk }: RIProps & { rb?: boolean; gl?: boolean; font?: string | null; olcek?: number; genis?: boolean; kucuk?: boolean }) {
   const em = emojiMap(chId);
   const users = useKanka(s => s.users);
   const roller = useKanka(s => (chId && !/^(dm|g):/.test(chId) ? s.servers.find(x => x.channels.some(c => c.id === chId))?.customRoles : undefined));
   const parts = toks(text, em, chanMap(chId));
   const onlyEmo = parts.every(p => p.t === 'emo' || (p.t === 'txt' && !p.v.trim())) && parts.some(p => p.t === 'emo');
-  const sz = onlyEmo ? 40 : Math.round(size * 1.4), lh = Math.round(size * 1.4);
+  const fs = Math.round(size * olcek * (kucuk ? 0.84 : 1));
+  const sz = onlyEmo ? 40 : Math.round(size * 1.4), lh = Math.round(fs * 1.4);
+  const stil = !!(rb || gl || font || genis || kucuk || olcek !== 1);
+  // gökkuşağı: harf harf renk (yazılar arası devam eder)
+  // (T her parçaya kendi varsayılan yazı tipini ve boyunu koyar: iç parçalara da açıkça verilir, yoksa yazı tipi kayboluyordu)
+  const ff = font || (kalin ? F.black : renk || rb || gl ? F.bold : F.regular);
+  let rbi = 0; const gokkusagi = (v: string, fam = ff) => [...v].map((ch, j) => <T key={j} style={{ color: RB[rbi++ % RB.length], fontFamily: fam, fontSize: fs }}>{ch}</T>);
   return (
-    <T selectable style={{ fontSize: size, lineHeight: onlyEmo ? 46 : lh, color: renk || (kalin ? C.ink : C.ink2), fontFamily: kalin ? F.black : renk ? F.bold : undefined }}>
+    <T selectable style={{ fontSize: fs, lineHeight: onlyEmo ? 46 : lh, color: gl ? '#fff' : renk || (kalin ? C.ink : C.ink2), fontFamily: font || (kalin ? F.black : renk || rb || gl ? F.bold : undefined),
+      ...(gl ? { textShadowColor: C.accent, textShadowRadius: 8, textShadowOffset: { width: 0, height: 0 } } : null), ...(genis ? { letterSpacing: Math.round(size * 0.3) } : null), ...(kucuk ? { textTransform: 'uppercase' as const, letterSpacing: 0.6 } : null) }}>
       {parts.map((p, i) => {
         switch (p.t) {
-          case 'b': return <T key={i} style={{ fontSize: size, fontFamily: F.black, color: C.ink }}>{p.v}</T>;
-          case 'i': return <T key={i} style={{ fontSize: size, fontStyle: 'italic', color: C.ink2 }}>{p.v}</T>;
-          case 's': return <T key={i} style={{ fontSize: size, textDecorationLine: 'line-through', color: C.muted }}>{p.v}</T>;
-          case 'code': return <T key={i} style={{ fontSize: size - 1, fontFamily: 'monospace', backgroundColor: C.field, color: C.ink }}>{p.v}</T>;
+          // kalın / italik / çizik renkli ya da yazı tipli yazının içinde kendi rengini ve yazı tipini korur (eskiden beyaza dönüyordu)
+          case 'b': return <T key={i} style={{ fontSize: fs, fontFamily: font || F.black, color: renk || (gl ? '#fff' : C.ink) }}>{rb ? gokkusagi(p.v, font || F.black) : p.v}</T>;
+          case 'i': return <T key={i} style={{ fontSize: fs, fontStyle: 'italic', fontFamily: font || F.regular, color: renk || (gl ? '#fff' : C.ink2) }}>{rb ? gokkusagi(p.v, font || F.regular) : p.v}</T>;
+          case 's': return <T key={i} style={{ fontSize: fs, textDecorationLine: 'line-through', fontFamily: font || F.regular, color: renk || C.muted }}>{rb ? gokkusagi(p.v, font || F.regular) : p.v}</T>;
+          case 'code': return <T key={i} style={{ fontSize: size - 1, fontFamily: 'monospace', backgroundColor: C.field, color: C.ink, letterSpacing: 0, textTransform: 'none' }}>{p.v}</T>;
           case 'sp': return <Spoiler key={i} v={p.v} size={size} />;
           case 'men': {
             const n = p.v.slice(1), mine = n.toLocaleLowerCase('tr') === (me || '').toLocaleLowerCase('tr') || /^(everyone|herkes)$/i.test(n);
             const kisi = (users as Record<string, unknown>)[n] !== undefined, rol = kisi ? undefined : roller?.find(r => r.name.toLocaleLowerCase('tr') === n.toLocaleLowerCase('tr'));
-            if (!kisi && !rol && !/^(everyone|herkes)$/i.test(n)) return p.v; // gerçek kişi değil (ör. e-posta adresi): düz yazı
-            if (rol) return <T key={i} style={{ fontSize: size, fontFamily: F.heavy, color: rol.color || '#e5ff66', backgroundColor: C.accentSoft, borderRadius: 5 }}>{p.v}</T>;
-            return <T key={i} onPress={() => openUser(n)} style={{ fontSize: size, fontFamily: F.heavy, color: '#e5ff66', backgroundColor: mine ? 'rgba(212,255,0,0.28)' : C.accentSoft, borderRadius: 5 }}>{p.v}</T>;
+            if (!kisi && !rol && !/^(everyone|herkes)$/i.test(n)) return rb ? gokkusagi(p.v) : p.v; // gerçek kişi değil (ör. e-posta adresi): düz yazı
+            if (rol) return <T key={i} style={{ fontSize: fs, fontFamily: font || F.heavy, color: rol.color || '#e5ff66', backgroundColor: C.accentSoft, borderRadius: 5 }}>{p.v}</T>;
+            return <T key={i} onPress={() => openUser(n)} style={{ fontSize: fs, fontFamily: font || F.heavy, color: '#e5ff66', backgroundColor: mine ? 'rgba(212,255,0,0.28)' : C.accentSoft, borderRadius: 5 }}>{p.v}</T>;
           }
-          case 'ch': return <T key={i} onPress={() => router.push({ pathname: '/kanal/[id]', params: { id: p.u! } })} style={{ fontSize: size, fontFamily: F.heavy, color: '#e5ff66', backgroundColor: C.accentSoft, borderRadius: 5 }}>{p.v}</T>;
+          case 'ch': return <T key={i} onPress={() => router.push({ pathname: '/kanal/[id]', params: { id: p.u! } })} style={{ fontSize: fs, fontFamily: font || F.heavy, color: '#e5ff66', backgroundColor: C.accentSoft, borderRadius: 5 }}>{p.v}</T>;
           case 'url': { const ml = msgLinkLabel(p.v);
             return ml ? <T key={i} onPress={() => openMsgLink(p.v)} style={{ fontSize: size - 1, color: C.accent, fontFamily: F.heavy, backgroundColor: C.accentSoft }}> {ml} </T>
               : <T key={i} onPress={() => openUrl(p.v)} style={{ fontSize: size, color: '#7dd3fc', textDecorationLine: 'underline' }}>{p.v}</T>; }
           case 'emo': return <Image key={i} source={{ uri: abs(p.u) || undefined }} accessibilityLabel={p.v} style={{ width: sz, height: sz, marginBottom: onlyEmo ? 0 : -4 }} contentFit="contain" />;
-          default: return p.v;
+          default: return rb && stil ? gokkusagi(p.v) : p.v;
         }
       })}
     </T>
