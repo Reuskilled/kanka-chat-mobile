@@ -760,7 +760,8 @@ export async function schedule(text: string, at: number) { const r = await ask<{
 export async function scheduledList(): Promise<Scheduled[]> { const r = await ask<Scheduled[]>('scheduledList'); return Array.isArray(r) ? r : []; }
 export async function unschedule(id: string): Promise<Scheduled[]> { const r = await ask<Scheduled[]>('unschedule', id); return Array.isArray(r) ? r : []; }
 export type Gif = { url: string; prev: string; w?: number; h?: number; title?: string };
-export async function gifs(q: string, page = 1): Promise<{ items: Gif[]; error?: string }> { const r = await ask<{ items?: Gif[]; error?: string }>('gifs', { q, page }); return { items: r?.items || [], error: r?.error }; }
+// src: GIF sağlayıcısı (klipy | giphy); seçicide sağlayıcının şartı olan "Powered by …" yazısı için
+export async function gifs(q: string, page = 1): Promise<{ items: Gif[]; error?: string; src?: string }> { const r = await ask<{ items?: Gif[]; error?: string; src?: string }>('gifs', { q, page }); return { items: r?.items || [], error: r?.error, src: r?.src }; }
 // Favori GIF ekle / çıkar; cevaptaki liste hemen yazılır (diğer cihazlara sunucu gönderir)
 export async function gifFavSet(g: Gif, on: boolean): Promise<string | null> {
   const r = await ask<{ error?: string; list?: Gif[] }>('gifFav', { g, on });

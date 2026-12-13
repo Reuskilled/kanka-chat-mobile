@@ -18,13 +18,13 @@ const input = { minHeight: 48, borderRadius: 12, backgroundColor: C.card, border
 // ---- GIF ----
 export function GifSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [q, setQ] = useState(''), [items, setItems] = useState<Gif[] | null>(null), [err, setErr] = useState('');
-  const [fav, setFav] = useState(false);
+  const [fav, setFav] = useState(false), [src, setSrc] = useState('klipy');
   const favs = useKanka(s => s.gifFav);
   const seq = useRef(0);
   useEffect(() => {
     if (!open || fav) return;
     const my = ++seq.current;
-    const t = setTimeout(async () => { const r = await gifs(q.trim()); if (my !== seq.current) return; setItems(r.items); setErr(r.error || ''); }, q ? 350 : 0);
+    const t = setTimeout(async () => { const r = await gifs(q.trim()); if (my !== seq.current) return; setItems(r.items); setErr(r.error || ''); if (r.src) setSrc(r.src); }, q ? 350 : 0);
     return () => clearTimeout(t);
   }, [q, open, fav]);
   const pick = async (g: Gif) => { onClose(); const e = await sendKind({ kind: 'text', text: '', gif: g }); if (e) Alert.alert('Gönderilemedi', e); };
@@ -39,6 +39,8 @@ export function GifSheet({ open, onClose }: { open: boolean; onClose: () => void
           <Icon name="starFill" size={15} color="#ffc93c" />
           <T style={{ fontFamily: F.heavy, fontSize: 13.5, color: fav ? '#ffc93c' : C.ink }}>Favoriler{favs.length ? ` · ${favs.length}` : ''}</T>
         </Pressable>
+        {/* Sağlayıcı şartı: GIF'ler gösterilirken kaynağı görünür olmalı */}
+        <T style={{ flex: 1, textAlign: 'right', alignSelf: 'center', fontFamily: F.black, fontSize: 12, color: C.muted, letterSpacing: 0.3 }}>{src === 'giphy' ? 'Powered By GIPHY' : 'Powered by KLIPY'}</T>
       </View>
       {!!err && !fav && <T style={{ color: C.danger }}>{err}</T>}
       {liste === null ? <ActivityIndicator color={C.accent} /> : fav && !liste.length ? (

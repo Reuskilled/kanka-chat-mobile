@@ -78,16 +78,20 @@ export function Pisti({ g, ps, me, move }: { g: G; ps: string[]; me: string; mov
 }
 
 // ---------- Kanka Kart ----------
-const KC: Record<string, [string, string]> = { r: ['#ef4444', 'kırmızı'], y: ['#eab308', 'sarı'], g: ['#22c55e', 'yeşil'], b: ['#3b82f6', 'mavi'] };
-const kLabel = (c: string) => (c === 'w' ? '🌈' : c === 'w4' ? '+4' : ({ s: '⊘', r: '⇄', d: '+2' } as Record<string, string>)[c.slice(1)] || c.slice(1));
+// Görünüm webdeki gibi: koyu kart, renkli iç çerçeve, köşede renk işareti (●▲◆■, renk körleri için de). Klasik dört renk, beyaz kenar ve eğik oval yok.
+const KC: Record<string, [string, string, string]> = { r: ['#ff5c7a', 'mercan', '●'], y: ['#d4ff00', 'asit', '▲'], g: ['#2ee6d6', 'turkuaz', '◆'], b: ['#a66bff', 'mor', '■'] };
+const kLabel = (c: string) => (c === 'w' ? '★' : c === 'w4' ? '+4' : ({ s: '⊘', r: '⇄', d: '+2' } as Record<string, string>)[c.slice(1)] || c.slice(1));
 const kName = (c: string) => (c === 'w' ? 'renk seçme kartı' : c === 'w4' ? 'artı dört renk seçme' : `${KC[c[0]]?.[1]} ${({ s: 'atla', r: 'yön değiştir', d: 'artı iki' } as Record<string, string>)[c.slice(1)] || c.slice(1)}`);
 function KartCard({ c, w = 54, onPress, dim }: { c: string; w?: number; onPress?: () => void; dim?: boolean }) {
-  const wild = c[0] === 'w', bg = wild ? '#111827' : KC[c[0]]?.[0];
+  const wild = c[0] === 'w', col = wild ? '#ffffff' : KC[c[0]]?.[0] || '#ffffff', pad = Math.round(w * 0.07);
   return (
     <Pressable accessibilityRole={onPress ? 'button' : 'image'} accessibilityLabel={kName(c)} onPress={onPress} disabled={!onPress}
-      style={({ pressed }) => ({ width: w, height: w * 1.45, borderRadius: 10, backgroundColor: bg, borderWidth: 3, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', opacity: dim ? 0.4 : 1, transform: [{ translateY: pressed ? -6 : 0 }] })}>
-      {wild && <View style={{ position: 'absolute', inset: 6, flexDirection: 'row', flexWrap: 'wrap', borderRadius: 6, overflow: 'hidden', opacity: 0.85 }}>{['r', 'y', 'g', 'b'].map(k => <View key={k} style={{ width: '50%', height: '50%', backgroundColor: KC[k][0] }} />)}</View>}
-      <T style={{ color: '#fff', fontFamily: F.black, fontSize: w * 0.42, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 3 }}>{kLabel(c)}</T>
+      style={({ pressed }) => ({ width: w, height: w * 1.45, borderRadius: w * 0.2, backgroundColor: '#121218', borderWidth: onPress ? 2 : 1, borderColor: onPress ? '#ffffff' : 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center', opacity: dim ? 0.4 : 1, transform: [{ translateY: pressed ? -6 : 0 }] })}>
+      <View pointerEvents="none" style={wild
+        ? { position: 'absolute', top: pad, left: pad, right: pad, bottom: pad, borderRadius: w * 0.13, borderWidth: 2, borderTopColor: KC.r[0], borderRightColor: KC.y[0], borderBottomColor: KC.g[0], borderLeftColor: KC.b[0] }
+        : { position: 'absolute', top: pad, left: pad, right: pad, bottom: pad, borderRadius: w * 0.13, borderWidth: 2, borderColor: col, opacity: 0.85 }} />
+      {!wild && <T style={{ position: 'absolute', top: w * 0.12, left: w * 0.15, fontSize: w * 0.17, lineHeight: w * 0.2, color: col }}>{KC[c[0]]?.[2]}</T>}
+      <T style={{ color: col, fontFamily: F.black, fontSize: w * 0.46, textShadowColor: wild ? 'rgba(0,0,0,0.5)' : col, textShadowRadius: wild ? 3 : w * 0.18 }}>{kLabel(c)}</T>
     </Pressable>
   );
 }
@@ -107,7 +111,7 @@ export function Kart({ g, ps, me, move }: { g: G; ps: string[]; me: string; move
           </Pressable>
           <KartCard c={g.top} w={64} />
           <View style={{ alignItems: 'center', gap: 4 }}>
-            <View accessibilityLabel={`Geçerli renk ${KC[g.color]?.[1]}`} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: KC[g.color]?.[0], borderWidth: 2, borderColor: '#fff' }} />
+            <View accessibilityLabel={`Geçerli renk ${KC[g.color]?.[1]}`} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: '#121218', borderWidth: 2, borderColor: KC[g.color]?.[0], alignItems: 'center', justifyContent: 'center' }}><T style={{ color: KC[g.color]?.[0], fontSize: 13 }}>{KC[g.color]?.[2]}</T></View>
             <T style={{ fontSize: 18 }}>{g.dir === 1 ? '↻' : '↺'}</T>
           </View>
         </View>
@@ -119,7 +123,7 @@ export function Kart({ g, ps, me, move }: { g: G; ps: string[]; me: string; move
         <View style={{ gap: 8 }}>
           <T style={{ textAlign: 'center', fontFamily: F.heavy }}>Bir renk seç</T>
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 12 }}>
-            {Object.entries(KC).map(([k, [col, ad]]) => <Pressable key={k} accessibilityRole="button" accessibilityLabel={ad} onPress={() => { move({ i: pick, color: k }); setPick(null); }} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: col, borderWidth: 3, borderColor: '#fff' }} />)}
+            {Object.entries(KC).map(([k, [col, ad, isr]]) => <Pressable key={k} accessibilityRole="button" accessibilityLabel={ad} onPress={() => { move({ i: pick, color: k }); setPick(null); }} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: '#121218', borderWidth: 3, borderColor: col, alignItems: 'center', justifyContent: 'center' }}><T style={{ color: col, fontSize: 20 }}>{isr}</T></Pressable>)}
           </View>
           <Button kind="ghost" title="Vazgeç" onPress={() => setPick(null)} />
         </View>
