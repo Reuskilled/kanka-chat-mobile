@@ -1,4 +1,4 @@
-// Kanka Wrapped: yıl özeti hikâye kartları (dokun: sonraki, sola dokun: önceki, basılı tut: durdur)
+// Kanka Yılı (eski adı Wrapped; Spotify markası olduğu için değişti): yıl özeti hikâye kartları (dokun: sonraki, sola dokun: önceki, basılı tut: durdur)
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Share, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -17,7 +17,7 @@ const hrs = (dk: number) => (dk >= 60 ? `${N(Math.round(dk / 60))} saat` : `${N(
 const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
 function slidesOf(d: any, dn: (n: string) => string): Slide[] {
-  const y = d.year, sl: Slide[] = [], pre = d.preview ? `${y} şimdiye kadar` : `Kanka Wrapped ${y}`;
+  const y = d.year, sl: Slide[] = [], pre = d.preview ? `${y} şimdiye kadar` : `Kanka Yılı ${y}`;
   if (d.server) {
     const s = d.server;
     sl.push({ bg: ['#1b1036', '#c8ff00'], kicker: pre, big: s.ad, sub: `${N(s.uye)} kankanın bir yılı`, icon: s.simge || '🏠' });
@@ -70,8 +70,8 @@ export default function Wrapped() {
   const go = (k: number) => { const x = Math.max(0, Math.min(slides.length - 1, k)); pos.current = { i: x, p: 0 }; setI(x); setP(0); };
   const share = () => {
     if (!d) return;
-    const msg = d.server ? `${d.server.ad} sunucumuzun ${d.year} yılı: ${N(d.msg)} mesaj, ${N(d.ses)} saat ses. Kanka Wrapped 👉 kankahq.com`
-      : `Kanka Wrapped ${d.year}: ${d.ses >= 1 ? N(Math.round(d.ses)) + ' saat' : N(d.sesDk) + ' dakika'} seste, ${N(d.msg)} mesaj. Yılın kişiliğim: ${d.kisilik[0]} ${d.kisilik[1]} 👉 kankahq.com`;
+    const msg = d.server ? `${d.server.ad} sunucumuzun ${d.year} yılı: ${N(d.msg)} mesaj, ${N(d.ses)} saat ses. Kanka Yılı 👉 kankahq.com`
+      : `Kanka Yılı ${d.year}: ${d.ses >= 1 ? N(Math.round(d.ses)) + ' saat' : N(d.sesDk) + ' dakika'} seste, ${N(d.msg)} mesaj. Yılın kişiliğim: ${d.kisilik[0]} ${d.kisilik[1]} 👉 kankahq.com`;
     paused.current = true; Share.share({ message: msg }).finally(() => { paused.current = false; });
   };
 
@@ -79,7 +79,7 @@ export default function Wrapped() {
     <View style={{ flex: 1, backgroundColor: '#0f0f14', alignItems: 'center', justifyContent: 'center', padding: 28, gap: 16, paddingTop: insets.top }}>
       {err ? <>
         <T style={{ fontSize: 56 }}>🎁</T>
-        <T style={{ fontFamily: F.black, fontSize: 22, textAlign: 'center' }}>Kanka Wrapped</T>
+        <T style={{ fontFamily: F.black, fontSize: 22, textAlign: 'center' }}>Kanka Yılı</T>
         <T style={{ color: C.muted, textAlign: 'center', lineHeight: 21 }}>{err}</T>
         <Button title="Tamam" kind="ghost" onPress={() => router.back()} style={{ alignSelf: 'stretch' }} />
       </> : <ActivityIndicator color={C.accent} />}
