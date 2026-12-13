@@ -87,12 +87,6 @@ export const CERCEVELER: Cerceve[] = [
   "img": "/effects/kitsune_frame.webp?v=1"
  },
  {
-  "id": "gecekedi",
-  "ad": "Gece Kedisi",
-  "lvl": -2,
-  "img": "/effects/cat_frame_midnight.webp?v=1"
- },
- {
   "id": "halka",
   "ad": "Halka",
   "lvl": 2,
@@ -341,15 +335,6 @@ export const SAHIP_EFEKTLERI: Efekt[] = [
   "sahip": true
  },
  {
-  "id": "cat_midnight",
-  "ad": "Gece Kedisi",
-  "ic": "🐾",
-  "bg": "#120c1c",
-  "renk": "#f48fb1",
-  "poster": "/effects/cat_profile_poster.webp",
-  "sahip": true
- },
- {
   "id": "dragon_crimson",
   "ad": "Kızıl Ejderha",
   "ic": "🐉",
@@ -581,18 +566,6 @@ export const AFISLER: Afis[] = [
    "#10203d",
    "#1d1a4a",
    "#0f4c6e"
-  ]
- },
- {
-  "id": "gecekedi",
-  "ad": "Gece Kedisi",
-  "soon": true,
-  "poster": "/effects/cat_nameplate_poster.webp?v=1",
-  "renk": [
-   "#120d1c",
-   "#241338",
-   "#3e194f",
-   "#6d2666"
   ]
  },
  {
