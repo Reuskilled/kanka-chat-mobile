@@ -188,6 +188,37 @@ export const CERCEVELER: Cerceve[] = [
   ]
  },
  {
+  "id": "kuzey",
+  "ad": "Kuzey Işığı",
+  "lvl": 60,
+  "ring": [
+   "#22d3ee",
+   "#a3e635",
+   "#c084fc"
+  ]
+ },
+ {
+  "id": "karadelik",
+  "ad": "Kara Delik",
+  "lvl": 75,
+  "ring": [
+   "#6d28d9",
+   "#0b0b14",
+   "#f97316"
+  ]
+ },
+ {
+  "id": "efsane",
+  "ad": "Efsane",
+  "lvl": 100,
+  "ring": [
+   "#D4FF00",
+   "#ff5c7a",
+   "#2ee6d6",
+   "#a66bff"
+  ]
+ },
+ {
   "id": "kurucu",
   "ad": "Kurucu",
   "lvl": -1,

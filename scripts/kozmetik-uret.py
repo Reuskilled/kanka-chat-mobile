@@ -28,7 +28,8 @@ cat_default = re.search(r"background: url\('(/effects/cat_frame_midnight\.webp[^
 RING = {'halka': ['#d4ff00'], 'gokkusagi': ['#ff5d5d', '#ffb347', '#f6e05e', '#4cc38a', '#4aa8ff', '#b07cff'], 'ates': ['#ff6b2b', '#ffb347'],
         'neon': ['#38bdf8', '#a78bfa'], 'altin': ['#f6c445', '#fff1a8'], 'kurucu': ['#ff8a4c', '#ffb347'],
         'okyanus': ['#0ea5e9', '#22d3ee', '#1e40af'], 'zumrut': ['#10b981', '#6ee7b7', '#065f46'], 'geceyarisi': ['#7c3aed', '#ec4899', '#312e81'],
-        'prizma': ['#ffc2d4', '#c1f0ff', '#e2d1ff', '#fff3b8', '#c4ffe3'], 'elmas': ['#e0fbff', '#7dd3fc', '#a5b4fc', '#67e8f9']}
+        'prizma': ['#ffc2d4', '#c1f0ff', '#e2d1ff', '#fff3b8', '#c4ffe3'], 'elmas': ['#e0fbff', '#7dd3fc', '#a5b4fc', '#67e8f9'],
+        'kuzey': ['#22d3ee', '#a3e635', '#c084fc'], 'karadelik': ['#6d28d9', '#0b0b14', '#f97316'], 'efsane': ['#D4FF00', '#ff5c7a', '#2ee6d6', '#a66bff']}
 for fid, ad, lvl in lit(js_array('FRAMES')):
     m = re.search(r"\.pav\.fr-" + fid + r"::after\s*\{\s*background-image:\s*url\('([^']+)'\)", src)
     img = m.group(1) if m else (cat_default.group(1) if fid == 'gecekedi' and cat_default else None)

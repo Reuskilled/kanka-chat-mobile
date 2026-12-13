@@ -297,6 +297,9 @@ function onEvents(s: Socket) {
   }));
   s.on('social', (x: { friends?: string[]; reqIn?: string[]; reqOut?: string[]; blocked?: string[] }) => set({ friends: x?.friends || [], reqIn: x?.reqIn || [], reqOut: x?.reqOut || [], ...(x?.blocked ? { blocked: x.blocked } : {}) }));
   s.on('voiceState', (voice: Record<string, string[]>) => set({ voice }));
+  // seviye: görev bitince ve seviye atlayınca kısa bildirim (ayrıntısı Seviye ekranında)
+  s.on('gorevBitti', (g: { ad?: string; xp?: number }) => { if (g?.ad) set(st => ({ toast: { t: `🎯 Görev tamamlandı: ${g.ad} · +${g.xp} XP`, n: (st.toast?.n || 0) + 1 } })); });
+  s.on('levelUp', (o: { level?: number }) => { if (o?.level) set(st => ({ toast: { t: `🎉 Seviye ${o.level} oldun! Ödüllerine Seviye ekranından bak.`, n: (st.toast?.n || 0) + 1 } })); });
   s.on('toast', (m: string) => { if (typeof m === 'string' && m && !(state.myVoice && /kamera|yayın|ekran|mikrofon|sesli|odada/i.test(m))) set(st => ({ toast: { t: m.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').slice(0, 200), n: (st.toast?.n || 0) + 1 } })); });
   s.on('watch', (x: { channelId: string; state: WatchSt | null }) => x?.channelId && set(st => ({ watch: { ...st.watch, [x.channelId]: x.state } })));
   s.on('voiceLive', (vLive: Record<string, string[]>) => set({ vLive: vLive || {} }));
