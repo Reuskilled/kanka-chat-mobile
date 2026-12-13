@@ -157,7 +157,7 @@ export function Etkinlik({ a, baslik = true }: { a: NonNullable<import('@/lib/ty
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 14, backgroundColor: C.card }}>
           <View style={{ width: 52, height: 52, borderRadius: 12, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
             <Icon name="game" size={24} color={C.accent} />
-            {!!g.rich?.img && <Image source={{ uri: g.rich.img }} style={{ position: 'absolute', width: 52, height: 52 }} contentFit="cover" accessibilityIgnoresInvertColors />}
+            {!!(g.rich?.img || g.cover) && <Image source={{ uri: g.rich?.img || g.cover }} style={{ position: 'absolute', width: 52, height: 52 }} contentFit="cover" accessibilityIgnoresInvertColors />}
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <T style={{ fontSize: 12, color: C.muted, fontFamily: F.heavy }}>Oynuyor</T>
