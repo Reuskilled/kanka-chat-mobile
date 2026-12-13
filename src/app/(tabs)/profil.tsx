@@ -126,7 +126,7 @@ export default function Profil() {
         <Sep />
         <Row icon="speaker" label="Giriş sesi" value={entry ? `${entry.emoji || ''} ${entry.name}`.trim() : 'Yok'} onPress={() => setEnOpen(true)} />
         <Sep />
-        <Row icon="sparkle" label={`Kanka Wrapped ${wrYear()}`} value={wrOpen() ? 'Hazır 🎁' : '31 Aralık’ta'} onPress={() => router.push({ pathname: '/wrapped', params: { year: String(wrYear()) } })} />
+        <Row icon="sparkle" label={`Kanka Yılı ${wrYear()}`} value={wrOpen() ? 'Hazır 🎁' : '31 Aralık’ta'} onPress={() => router.push({ pathname: '/wrapped', params: { year: String(wrYear()) } })} />
         <Sep />
         <Row icon="star" label="Sıralama ve rozetler" onPress={() => router.push('/siralama' as any)} />
         <Sep />
@@ -149,6 +149,8 @@ export default function Profil() {
         <Row icon="file" label="Kullanım şartları" onPress={() => web('/kosullar')} />
         <Sep />
         <Row icon="chat" label="Destek ve iletişim" onPress={() => web('/destek')} />
+        <Sep />
+        <Row icon="file" label="Açık kaynak lisansları" onPress={() => router.push('/lisanslar' as any)} />
       </View>
       <View style={{ marginHorizontal: 16, marginTop: 12, borderRadius: 16, backgroundColor: C.panel, overflow: 'hidden' }}>
         <Row icon="users" label="Hesap değiştir" value={hesapN > 1 ? `${hesapN} hesap` : undefined} onPress={() => setHsOpen(true)} />

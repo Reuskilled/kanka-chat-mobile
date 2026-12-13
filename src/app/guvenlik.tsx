@@ -106,7 +106,7 @@ export default function Guvenlik() {
       </Section>
       {(sess?.length || 0) > 1 && <Button title="Diğer tüm cihazlardan çık" kind="danger" onPress={killAll} />}
       <Section title="Verilerin ve gizlilik" hint="Yıl özeti için sadece sayılar tutulur (kaç dakika seste kaldın, en çok kimle konuştun gibi). Kapatırsan bundan sonra hiçbir şey sayılmaz.">
-        <ToggleRow title="Yıl özetim için say" sub="31 Aralık’ta Kanka Wrapped" value={!acct.wrapOff} onChange={v => runPref({ wrapOff: !v })} />
+        <ToggleRow title="Yıl özetim için say" sub="31 Aralık’ta Kanka Yılı" value={!acct.wrapOff} onChange={v => runPref({ wrapOff: !v })} />
         <ToggleRow title="Zevk eşleşmesi" sub="Müzik ve oyun zevkine göre kanka önerisi" value={!acct.matchOff} onChange={v => runPref({ matchOff: !v })} />
         <Row icon="trash" title="Bu yılın sayılarını sil" onPress={wipe} />
         <Row icon="file" title="Verilerimi indir" sub="Profilin, sunucuların ve mesajların (JSON)" onPress={download} />

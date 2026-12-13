@@ -64,7 +64,7 @@ export default function SunucuMenu() {
         {!!s.partnerCamp && <Row icon="star" title="Partner paneli" sub="Davetinle gelenler, aktif kalanlar ve kazancın" onPress={() => go('partner')} />}
         {!!s.picks && <Row icon="check" title="İlgi alanlarım" sub={s.myPicks?.length ? s.picks.options.filter(o => s.myPicks!.includes(o.id)).map(o => o.label).join(', ') : 'Neyle ilgilendiğini seç, odaların ona göre açılsın'} onPress={() => openPicks(s.id)} />}
         <Row icon="bell" title="Bildirimler" sub="Tüm mesajlar, sadece etiketler ya da sustur" onPress={() => router.push({ pathname: '/bildirim-ayarlari', params: { sid: s.id } })} last={!!s.public} />
-        {!s.public && <Row icon="sparkle" title="Sunucunun yılı" sub="Kanka Wrapped: bu yıl burada neler oldu" onPress={() => router.push({ pathname: '/wrapped', params: { server: s.id } })} last />}
+        {!s.public && <Row icon="sparkle" title="Sunucunun yılı" sub="Kanka Yılı: bu yıl burada neler oldu" onPress={() => router.push({ pathname: '/wrapped', params: { server: s.id } })} last />}
       </Section>
       {!s.public && !isOwner(s) && <Section><Row icon="logout" title="Sunucudan ayrıl" danger onPress={leave} last /></Section>}
       {isOwner(s) && !s.public && <Section><Row icon="crown" title="Sahiplik ve silme" sub="Sahipliği devret ya da sunucuyu sil" danger onPress={() => go('sahiplik')} last /></Section>}
