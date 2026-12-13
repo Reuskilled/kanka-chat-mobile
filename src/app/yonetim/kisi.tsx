@@ -116,8 +116,8 @@ export default function YonetimKisi() {
         </Kart>
         {['owner', 'admin'].includes(staff || '') && !u.banned && (
           <Kart>
-            <T style={{ fontFamily: F.heavy }}>Moderasyon ekibi rütbesi</T>
-            <Chips value={rank} options={[['', 'Ekipte değil'], ...(staff === 'owner' ? [['owner', 'Kurucu'], ['admin', 'Yönetici']] as [string, string][] : []), ['mod', 'Moderatör'], ['destek', 'Destek']]} onChange={setRank} />
+            <T style={{ fontFamily: F.heavy }}>Kanka ekibi rütbesi</T>
+            <Chips value={rank} options={[['', 'Ekipte değil'], ...(staff === 'owner' ? [['owner', 'Kurucu'], ['admin', 'Yönetici']] as [string, string][] : []), ['isbirligi', 'İş Birliği'], ['mod', 'Moderatör'], ['destek', 'Rehber']]} onChange={setRank} />
             <Dugme t="Kaydet" busy={busy === 'rank'} disabled={rank === (u.rank || '')} on={rutbeKaydet} />
           </Kart>
         )}

@@ -2,33 +2,32 @@
 import { Alert } from 'react-native';
 import { ask, getState, showToast } from './kanka';
 
-export const STAFF_TR: Record<string, string> = { owner: 'Kurucu', admin: 'Yönetici', mod: 'Moderatör', destek: 'Destek' };
-export const STAFF_CLR: Record<string, string> = { owner: '#ff9a4d', admin: '#ffc04d', mod: '#5aa9ff', destek: '#3ddc97' };
-const CAN: Record<string, string[]> = { warn: ['owner', 'admin', 'mod', 'destek'], suspend: ['owner', 'admin', 'mod'], ban: ['owner', 'admin'], del: ['owner', 'admin'], reset: ['owner', 'admin'] };
+// Rütbeler (yukarıdan aşağı): Kurucu, Yönetici, İş Birliği Sorumlusu (partner, sunucu rozeti, bot, bot geliştirici), Moderatör, Rehber ('destek' anahtarı)
+export const STAFF_TR: Record<string, string> = { owner: 'Kurucu', admin: 'Yönetici', isbirligi: 'İş Birliği Sorumlusu', mod: 'Moderatör', destek: 'Rehber' };
+export const STAFF_CLR: Record<string, string> = { owner: '#ff9a4d', admin: '#ffc04d', isbirligi: '#b07cff', mod: '#5aa9ff', destek: '#3ddc97' };
+const CAN: Record<string, string[]> = { isbirligi: ['owner', 'admin', 'isbirligi'], reports: ['owner', 'admin', 'mod', 'destek'], warn: ['owner', 'admin', 'mod', 'destek'], suspend: ['owner', 'admin', 'mod'], ban: ['owner', 'admin'], del: ['owner', 'admin'], reset: ['owner', 'admin'] };
 export const sCan = (a: string) => (CAN[a] || []).includes(getState().staff || '');
 export const isAdminRank = () => ['owner', 'admin'].includes(getState().staff || '');
 
 // Bölümler: web'deki 4 grup, her rütbe sadece işlem yapabildiklerini görür
 export type Bolum = { k: string; t: string; ic: string; sub: string };
 export function bolumler(staff: string | null): [string, Bolum[]][] {
-  const A = ['owner', 'admin'].includes(staff || '');
+  const A = ['owner', 'admin'].includes(staff || ''), I = ['owner', 'admin', 'isbirligi'].includes(staff || ''), M = ['owner', 'admin', 'mod', 'destek'].includes(staff || '');
   const g: [string, Bolum[]][] = [
     ['Operasyon', [
       { k: 'genel', t: 'Genel Bakış', ic: 'home', sub: 'Çevrimiçi, ses, yeni katılanlar' },
-      { k: 'sikayet', t: 'Şikayetler', ic: 'alert', sub: 'Kanka genelinde bildirilenler' },
+      ...(M ? [{ k: 'sikayet', t: 'Şikayetler', ic: 'alert', sub: 'Kanka genelinde bildirilenler' }] : []),
       { k: 'kullanici', t: 'Kullanıcılar', ic: 'users', sub: 'Bul, uyar, askıya al, kapat' },
       { k: 'kayit', t: 'Kayıtlar', ic: 'clock', sub: 'Ekibin yaptığı işlemler' },
     ]],
-    ['Büyüme ve ekonomi', A ? [
-      { k: 'mint', t: 'Spark ve Energy', ic: 'zap', sub: 'Kişiye Spark, sunucuya Energy' },
-      { k: 'partner', t: 'Partnerler', ic: 'star', sub: 'Kampanyalar ve analiz' },
-      { k: 'analiz', t: 'Analiz', ic: 'sparkle', sub: 'Kayıt, kalma oranı, kaynaklar' },
-      { k: 'beta', t: 'Beta ve davetler', ic: 'tag', sub: 'Kayıt sınırı, kodlar, bekleme listesi' },
-    ] : []],
+    ['Büyüme ve ekonomi', [
+      ...(A ? [{ k: 'mint', t: 'Spark ve Energy', ic: 'zap', sub: 'Kişiye Spark, sunucuya Energy' }] : []),
+      ...(I ? [{ k: 'partner', t: 'Partnerler', ic: 'star', sub: 'Kampanyalar ve analiz' }] : []),
+      ...(A ? [{ k: 'analiz', t: 'Analiz', ic: 'sparkle', sub: 'Kayıt, kalma oranı, kaynaklar' }, { k: 'beta', t: 'Beta ve davetler', ic: 'tag', sub: 'Kayıt sınırı, kodlar, bekleme listesi' }] : []),
+    ]],
     ['Topluluk ve botlar', [
-      ...(A ? [{ k: 'rozet', t: 'Sunucu rozetleri', ic: 'check', sub: 'Doğrulanmış ve partner başvuruları' }, { k: 'bot', t: 'Botlar', ic: 'shield', sub: 'Doğrula, içerik izni, durdur' }] : []),
-      { k: 'gelistirici', t: 'Bot geliştiriciler', ic: 'game', sub: 'Başvurular ve rozet' },
-      ...(A ? [{ k: 'ekip', t: 'Moderasyon ekibi', ic: 'shield', sub: 'Rütbeler, ekibe alma' }] : []),
+      ...(I ? [{ k: 'rozet', t: 'Sunucu rozetleri', ic: 'check', sub: 'Doğrulanmış, Yıldız ve Partner başvuruları' }, { k: 'bot', t: 'Botlar', ic: 'shield', sub: 'Doğrula, içerik izni, durdur' }, { k: 'gelistirici', t: 'Bot geliştiriciler', ic: 'game', sub: 'Başvurular ve rozet' }] : []),
+      ...(A ? [{ k: 'ekip', t: 'Kanka ekibi', ic: 'shield', sub: 'Rütbeler, ekibe alma' }] : []),
     ]],
     ['Sistem ve altyapı', A ? [
       { k: 'guvenlik', t: 'Güvenlik', ic: 'lock', sub: 'Engellenen saldırı denemeleri' },

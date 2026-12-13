@@ -39,7 +39,7 @@ export type State = {
   warns: SiteWarn[];
   gifFav: Gif[];
   sesCikis: string; // seste ses nereden çıkıyor: hoparlor | ahize | bt | kablolu | araba // favori GIF'ler (hesaba bağlı, bütün cihazlarda aynı)
-  staff: string | null; // Kanka ekibindeki rütbe (owner/admin/mod/destek): Yönetim paneli
+  staff: string | null; // Kanka ekibindeki rütbe (owner/admin/isbirligi/mod/destek=Rehber): Yönetim paneli
   rcSite: number; // Kanka genelinde açık şikayet (sadece ekip görür)
   welcomeFor: string | null;
   picksFor: string | null;
