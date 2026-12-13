@@ -434,12 +434,16 @@ export function declineCall() { const r = st().ringing; if (r) fire('callDecline
 
 // ---- Sunucu olayları ----
 let wired = false;
+const devirCikan = new Set<string>(); // sesi yeni sayfasına devreden kişinin eski bağlantısı
 export function wireVoice() {
   // Android bildirimindeki düğmeler
   setRotaHandler(k => { if (st().myVoice) { setVoice({ vToast: k ? '🎧 Ses kulaklığa geçti' : (st().speaker ? '🔊 Ses hoparlöre geçti' : 'Ses ahizeye geçti') }); setTimeout(cikisYenile, 800); } });
   setBgActionHandler(a => { if (!st().myVoice) return; if (a === 'leave') leaveVoice(); else { if (st().ptt) setVoice({ ptt: false }); toggleMute(); } });
   if (wired) return; wired = true;
-  onSocket('voiceJoined', ({ sid, name }: { sid: string; name: string }) => { peerNames[sid] = name;
+  // Kesintisiz güncelleme (masaüstü): aynı kişi yeni sayfasından bağlanır, eski bağlantısı sessizce çıkar; giriş/çıkış sesi çalmasın
+  onSocket('voiceDevir', ({ eski, sid, name }: { eski?: string; sid?: string; name?: string } = {}) => { if (eski) { devirCikan.add(eski); setTimeout(() => devirCikan.delete(eski), 30e3); } if (sid && name) peerNames[sid] = name; });
+  onSocket('voiceJoined', ({ sid, name, devir }: { sid: string; name: string; devir?: boolean }) => { peerNames[sid] = name;
+    if (devir) { syncPeers(); sendMedia(); return; }
     if (st().myVoice?.startsWith('call:')) { const first = loopOn('out'); loopStop('out'); playSound(first ? 'callOk' : 'join'); } else playSound('join');
     if (st().outgoing) setVoice({ outgoing: null }); syncPeers(); sendMedia(); });
   onSocket('media', ({ sid, name, cam, screen }: { sid: string; name: string; cam?: boolean; screen?: boolean }) => {
@@ -472,7 +476,7 @@ export function wireVoice() {
     peerNames[sid] = name;
   });
   onSocket('signal', ({ from, data }: { from: string; data: any }) => sinyalAl(from, data));
-  onSocket('voiceLeft', (sid: string) => { closePeer(sid); playSound(st().myVoice?.startsWith('call:') && !Object.keys(peers).length ? 'callEnd' : 'leave'); });
+  onSocket('voiceLeft', (sid: string) => { if (devirCikan.has(sid)) { devirCikan.delete(sid); closePeer(sid); return; } closePeer(sid); playSound(st().myVoice?.startsWith('call:') && !Object.keys(peers).length ? 'callEnd' : 'leave'); });
   onSocket('stage', ({ ch, speakers, hands }: { ch: string; speakers: string[]; hands: string[] }) => {
     if (st().myVoice !== ch) return;
     const me = st().me || '', was = !!st().vStage?.speakers.includes(me), now = speakers.includes(me);
