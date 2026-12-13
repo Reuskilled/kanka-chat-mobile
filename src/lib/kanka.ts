@@ -171,6 +171,13 @@ function aktFetch(list: User[]) {
     set(st => ({ users: aktFill({ ...st.users }) }));
   }).catch(() => {});
 }
+// Herkese açık sunucu bütün hesapları kapsar: sunucu üye listesini göndermez (uyeTum), kullanıcı listesinden kurulur.
+// Aynı kullanıcı listesi için aynı dizi döner (useMemo bağımlılıkları boşuna değişmesin).
+let uyeTumC: { u: Record<string, User>; l: string[] } | null = null;
+const uyeTumListe = (users: Record<string, User>) => (uyeTumC && uyeTumC.u === users ? uyeTumC.l : (uyeTumC = { u: users, l: Object.keys(users) }).l);
+function uyeTum(list: Server[], users: Record<string, User>): Server[] { return list.some(s => (s as any).uyeTum) ? list.map(s => ((s as any).uyeTum ? { ...s, members: uyeTumListe(users) } : s)) : list; }
+// Kişi eklendi/silindiyse açık sunucuların üye listesi de yenilenir (sadece o zaman: her profil değişikliğinde sunucu listesi değişmesin)
+const uyeTumGuncel = (servers: Server[], users: Record<string, User>) => (servers.some(s => (s as any).uyeTum) ? uyeTum(servers, users) : servers);
 function applyLogin(r: LoginResult, eski: string | null = null) { // eski: bu girişte kullanılan anahtar (yenisi ulaşmazsa yedek)
   const users: Record<string, User> = {};
   for (const u of r.users || []) users[u.name] = u;
@@ -178,7 +185,7 @@ function applyLogin(r: LoginResult, eski: string | null = null) { // eski: bu gi
   const presence: Record<string, string> = {}, onMobile: Record<string, boolean> = {};
   for (const [n, s, m] of (r.online || []) as [string, string, string?][]) { presence[n] = s; if (m === 'm') onMobile[n] = true; }
   set({
-    phase: 'in', me: r.user?.name ?? null, meUser: r.user ?? null, users, presence, onMobile, servers: r.servers || [], dms: r.dms || [],
+    phase: 'in', me: r.user?.name ?? null, meUser: r.user ?? null, users, presence, onMobile, servers: uyeTum(r.servers || [], users), dms: r.dms || [],
     voice: r.voice || {}, ice: (r as any).ice || [], lastMsg: r.lastMsg || {}, read: (r as any).prefs?.read || {}, dmCnt: {}, ageGate: r.ageGate ?? null, u15: r.u15 ?? null, needVeli: !!r.needVeli, warns: r.warns || [], staff: (r as any).staff || null, gifFav: Array.isArray((r as any).gifFav) ? (r as any).gifFav : [], rcSite: (r as any).reportCounts?.site || 0, minor: !!r.minor, magaza: (r as any).magaza || { play: false, apple: false }, rkOn: !!(r as any).rkOn, friends: r.social?.friends || [], reqIn: r.social?.reqIn || [], reqOut: r.social?.reqOut || [], blocked: r.social?.blocked || [], prefs: r.prefs || state.prefs, myEmail: (r as any).myEmail ?? state.myEmail,
     badgeInfo: (r as any).badgeInfo || {}, vLive: (r as any).live || {}, acct: { onb: (r as any).onb || null, entry: (r as any).entrySound || null, wrapOff: !!(r as any).wrapOff, matchOff: !!(r as any).matchOff, botDmOff: !!(r as any).botDmOff, tagDefs: (r as any).tagDefs || {}, tagCan: (r as any).tagCan || [] },
   });
@@ -256,7 +263,7 @@ function onEvents(s: Socket) {
   s.on('typing', ({ channelId, name }: { channelId: string; name: string }) => {
     set(st => ({ typing: { ...st.typing, [channelId]: { ...(st.typing[channelId] || {}), [name]: Date.now() } } }));
   });
-  s.on('servers', (servers: Server[]) => set({ servers }));
+  s.on('servers', (servers: Server[]) => set(st => ({ servers: uyeTum(servers, st.users) })));
   s.on('dms', (dms: Dm[]) => set({ dms }));
   s.on('activity', ({ name, activities }: { name: string; activities: User['activities'] }) => name && (aktCache[name] = activities, true) && set(st => (st.users[name] ? { users: { ...st.users, [name]: { ...st.users[name], activities } } } : {})));
   s.on('readSync', ({ id, t }: { id: string; t: number }) => id && set(st => ({ read: { ...st.read, [id]: t }, dmCnt: { ...st.dmCnt, [id]: 0 } })));
@@ -276,10 +283,10 @@ function onEvents(s: Socket) {
   });
   s.on('savedChanged', () => emitSaved());
   s.on('chanActivity', ({ channelId }: { channelId: string }) => { if (channelId) { set(st => ({ lastMsg: { ...st.lastMsg, [channelId]: Date.now() } })); if (state.cur === channelId) markReadSoon(channelId); } });
-  s.on('users', (list: User[]) => { const users: Record<string, User> = {}; for (const u of list) users[u.name] = u; aktFill(users); set(st => ({ users, meUser: st.me ? users[st.me] ?? st.meUser : st.meUser })); aktFetch(list); });
+  s.on('users', (list: User[]) => { const users: Record<string, User> = {}; for (const u of list) users[u.name] = u; aktFill(users); set(st => ({ users, meUser: st.me ? users[st.me] ?? st.meUser : st.meUser, servers: uyeTumGuncel(st.servers, users) })); aktFetch(list); });
   s.on('usersPatch', ({ upd = [], del = [] }: { upd?: User[]; del?: string[] }) => { set(st => {
-    const users = { ...st.users }; for (const u of upd) users[u.name] = (u as any).aktArk ? { ...u, activities: aktCache[u.name] ?? null } : u; for (const n of del) delete users[n];
-    return { users, meUser: st.me ? users[st.me] ?? st.meUser : st.meUser };
+    const users = { ...st.users }; let kisi = del.length > 0; for (const u of upd) { if (!(u.name in users)) kisi = true; users[u.name] = (u as any).aktArk ? { ...u, activities: aktCache[u.name] ?? null } : u; } for (const n of del) delete users[n];
+    return { users, meUser: st.me ? users[st.me] ?? st.meUser : st.meUser, ...(kisi ? { servers: uyeTumGuncel(st.servers, users) } : {}) };
   }); aktFetch(upd.filter(u => (u as any).aktArk && !(u.name in aktCache))); });
   s.on('presence', (list: [string, string, string?][]) => { const p: Record<string, string> = {}, mob: Record<string, boolean> = {}; for (const [n, v, m] of list) { p[n] = v; if (m === 'm') mob[n] = true; } set({ presence: p, onMobile: mob }); });
   s.on('presenceDiff', ({ set: add = [], del = [] }: { set?: [string, string, string?][]; del?: string[] }) => set(st => {
@@ -317,7 +324,7 @@ export async function start() {
   const d = await deviceId(), n = await donanimId();
   socket = io(SERVER, {
     transports: ['websocket'],
-    auth: { d, ...(n ? { n } : {}), app: 'mobil', v: APP_VERSION, p: PROTOCOL },
+    auth: { d, ...(n ? { n } : {}), app: 'mobil', v: APP_VERSION, p: PROTOCOL, uy: 1 }, // uy: açık sunucunun üye listesini kullanıcı listesinden kurarım
     // React Native'de WebSocket başlıkları buradan gider; sunucu cihaz adını (Ayarlar > Cihazlar) bundan çıkarır
     extraHeaders: { 'user-agent': `KankaApp/${APP_VERSION} (${Platform.OS === 'ios' ? 'iPhone' : Platform.OS === 'android' ? 'Android' : 'Web'})` },
     reconnectionDelay: 800,
@@ -691,7 +698,7 @@ export async function invitePeek(code: string): Promise<InvitePeek | null> { con
 export async function joinInvite(code: string): Promise<{ server?: Server; error?: string }> {
   const r = await ask<Server & { error?: string }>('joinInvite', code.startsWith('s:') ? code.slice(2) : code);
   if (!r || r.error) return { error: r?.error || 'Katılamadın' };
-  set(st => ({ servers: st.servers.some(x => x.id === r.id) ? st.servers.map(x => (x.id === r.id ? r : x)) : [...st.servers, r] }));
+  set(st => { const v = uyeTum([r], st.users)[0]; return { servers: st.servers.some(x => x.id === r.id) ? st.servers.map(x => (x.id === r.id ? v : x)) : [...st.servers, v] }; });
   return { server: r };
 }
 export async function createServer(o: { name: string; template?: string; discord?: string }): Promise<{ server?: Server; error?: string }> {
