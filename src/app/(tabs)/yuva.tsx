@@ -120,7 +120,7 @@ export default function YuvaScreen() {
           <T style={{ color: C.muted, fontSize: 13.5 }}>{sub}</T>
         </View>
       </View>
-      <View accessible accessibilityLabel={`Seviye ${lvl}, ${lvl + 1}. seviyeye yüzde ${pct}`} style={{ borderRadius: 14, backgroundColor: C.card, padding: 12, gap: 8 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Seviye ${lvl}, ${lvl + 1}. seviyeye yüzde ${pct}. Seviye panelini aç`} onPress={() => router.push('/seviye' as any)} style={({ pressed }) => ({ borderRadius: 14, backgroundColor: pressed ? C.hover : C.card, padding: 12, gap: 8 })}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <T style={{ fontFamily: F.black }}>Sv {lvl}</T><T style={{ color: C.muted, fontSize: 12.5 }}>{`Sv ${lvl + 1}'e %${pct}`}</T>
         </View>
@@ -130,7 +130,7 @@ export default function YuvaScreen() {
             <View key={c!} style={{ paddingHorizontal: 9, height: 26, borderRadius: 13, backgroundColor: C.field, justifyContent: 'center' }}><T style={{ fontSize: 12, fontFamily: F.heavy }}>{c}</T></View>
           ))}
         </View>
-      </View>
+      </Pressable>
 
       {/* seni bekleyenler */}
       <Card title="Seni bekleyenler" icon="bell" right={reqIn.length + unseen ? String(reqIn.length + unseen) : undefined}>

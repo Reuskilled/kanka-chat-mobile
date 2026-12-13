@@ -3,6 +3,7 @@ import { UserTag } from './TagChip';
 import { useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
+import { kademe } from '@/lib/seviye';
 import { LinearGradient } from 'expo-linear-gradient';
 import { abs } from '@/lib/config';
 import { router } from 'expo-router';
@@ -282,6 +283,8 @@ export function UserSheet() {
           {owner && <Icon name="crown" size={17} color="#facc15" />}
           {!!u?.sp && <View style={{ height: 22, paddingHorizontal: 8, borderRadius: 7, backgroundColor: 'rgba(212,255,0,0.15)', flexDirection: 'row', alignItems: 'center', gap: 3 }}><T style={{ fontSize: 11, fontFamily: F.black, color: C.accent }}>⚡ SPARK</T></View>}
           {bot && <BotBadge verified={!!bot.dogrulandi} />}
+          {!bot && !!u?.level && <Pressable accessibilityRole="button" accessibilityLabel={`Seviye ${u.level}, seviye panelini aç`} hitSlop={6} onPress={() => { close(); router.push({ pathname: '/seviye' as any, params: { ad: name } }); }}
+            style={{ height: 22, paddingHorizontal: 8, borderRadius: 7, backgroundColor: kademe(u.level)[2] + '26', justifyContent: 'center' }}><T style={{ fontSize: 11.5, fontFamily: F.black, color: kademe(u.level)[2] }}>Sv {u.level}</T></Pressable>}
           <UserTag name={name} big onPress={sid => { close(); router.push({ pathname: '/etiket', params: { sid } }); }} />
         </View>
         <T style={{ color: C.muted }}>@{name}{u?.pronouns ? ' · ' + u.pronouns : ''}{blocked ? ' · engelledin' : ''}</T>

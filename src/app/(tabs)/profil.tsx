@@ -35,12 +35,12 @@ const wrOpen = () => { const n = new Date(Date.now() + 3 * 3600e3); return n.get
 const wrYear = () => { const n = new Date(Date.now() + 3 * 3600e3); return n.getUTCFullYear() - (n.getUTCMonth() === 0 ? 1 : 0); };
 const Sep = () => <View style={{ height: 1, backgroundColor: C.line, marginLeft: 46 }} />;
 
-function Stat({ v, l, c }: { v: string; l: string; c?: string }) {
+function Stat({ v, l, c, onPress }: { v: string; l: string; c?: string; onPress?: () => void }) {
   return (
-    <View style={{ flex: 1, padding: 10, borderRadius: 12, backgroundColor: C.card, alignItems: 'center' }}>
+    <Pressable disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${l}: ${v}`} onPress={onPress} style={({ pressed }) => ({ flex: 1, padding: 10, borderRadius: 12, backgroundColor: pressed ? C.hover : C.card, alignItems: 'center' })}>
       <T style={{ fontFamily: F.black, fontSize: 19, color: c || C.ink }}>{v}</T>
       <T style={{ fontSize: 12, color: C.muted, fontFamily: F.bold }}>{l}</T>
-    </View>
+    </Pressable>
   );
 }
 
@@ -99,7 +99,7 @@ export default function Profil() {
         {!!benAkt && <Etkinlik a={benAkt} />}
         {!!u.bio && <View style={{ gap: 4 }}><T style={{ fontSize: 12, fontFamily: F.black, color: C.muted, letterSpacing: 0.5 }}>HAKKIMDA</T><T style={{ color: C.ink2, lineHeight: 21 }}>{u.bio.replace(/\*\*(.+?)\*\*/g, '$1')}</T></View>}
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Stat v={`Sv ${u.level ?? 1}`} l="Seviye" />
+          <Stat v={`Sv ${u.level ?? 1}`} l="Seviye" onPress={() => router.push('/seviye' as any)} />
           <Stat v={String(friends)} l="Arkadaş" />
           <Stat v={`${streak} gün`} l="Seri" c="#fb923c" />
         </View>
