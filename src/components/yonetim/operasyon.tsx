@@ -1,4 +1,4 @@
-// Yönetim › Operasyon: Genel bakış, Şikayetler, Kullanıcılar, Kayıtlar, Moderasyon ekibi
+// Yönetim › Operasyon: Genel bakış, Şikayetler, Kullanıcılar, Kayıtlar, Kanka ekibi
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -184,7 +184,7 @@ export function Kayitlar() {
 }
 
 // ---------- Moderasyon ekibi ----------
-const RUTBELER: [string, string, string][] = [['owner', 'Kurucu', 'Her şey, ekibi yönetir'], ['admin', 'Yönetici', 'Her şey: hesap kapatma, silme, ekip'], ['mod', 'Moderatör', 'Şikayetler, uyarı, askıya alma'], ['destek', 'Destek', 'Şikayetlere bakar, uyarır']];
+const RUTBELER: [string, string, string][] = [['owner', 'Kurucu', 'Her şey, ekibi yönetir'], ['admin', 'Yönetici', 'Her şey: hesap kapatma, silme, ekip'], ['isbirligi', 'İş Birliği Sorumlusu', 'Partnerler ve kampanyalar, sunucu rozetleri, botlar, bot geliştiriciler'], ['mod', 'Moderatör', 'Şikayetler, uyarı, askıya alma'], ['destek', 'Rehber', 'Şikayetlere bakar, uyarır, üyelere yol gösterir']];
 export function Ekip() {
   const me = useKanka(s => s.me);
   const [r, setR] = useState<any>(null), [err, setErr] = useState('');
