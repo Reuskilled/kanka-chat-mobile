@@ -39,6 +39,7 @@ const iceCfg = () => ({ iceServers: st().ice?.length ? st().ice : [{ urls: ['stu
 
 function makePeer(sid: string): PC {
   const pc: PC = new (RTCPeerConnection as any)(iceCfg());
+  pc._iceRef = st().ice;
   // _q: bu bağlantının sinyalleri sırayla işlenir; _cand: karşı tarafın açıklaması gelmeden gelen ağ adayları (kaybolmasın)
   Object.assign(pc, { _sid: sid, _polite: (socketId() || '') < sid, _making: false, _ignore: false, _q: Promise.resolve(), _cand: [] as any[], _bas: Date.now() });
   peers[sid] = pc;
@@ -119,11 +120,42 @@ async function micYenile() {
     applyMute();
   } catch (e) { console.warn('mikrofon yenilenemedi', e); } finally { micYeni = false; }
 }
+// Ses sağlık bekçisi (webdekiyle aynı, sunucuya 'sesSorun'): sunucu yeni ses sunucusu listesi gönderdiyse (yedek röle, yeni şifre)
+// açık bağlantılara da uygulanır (eskiden sadece yeni bağlantılar alıyordu); 20 sn bağlanamayan taze listeyle dener, 45 sn'de
+// kullanıcıya bir kez söylenir ve ekibe bildirilir; bağlıyken 12 sn hiç ses paketi gelmezse (susturulmuşken de sessizlik paketi gelir) tek yönlü ses.
+const SES_PLAT = Platform.OS === 'web' ? 'web' : Platform.OS;
+// Sayaç kişiye bağlı: odaya yeniden girince (fullRejoin) bağlantılar yenilense de 45 sn dolsun, uyarı kişi başına bir kez
+const sesIlk: Record<string, number> = {}, sesUyardi = new Set<string>();
+function sesKopuk(pc: PC, now: number) {
+  const ad = peerNames[pc._sid] || pc._sid, b = pc._bozuk || pc._bas || now; sesIlk[ad] ||= b;
+  if (now - b > 20000 && !pc._taze) { pc._taze = 1; ask<any[]>('iceIste').then(l => { if (Array.isArray(l) && l.length) setVoice({ ice: l }); }); }
+  if (now - sesIlk[ad] > 45000 && !pc._bil) { pc._bil = 1; sesBildir(pc, 'baglanamadi');
+    if (!sesUyardi.has(ad)) { sesUyardi.add(ad); setVoice({ vToast: `${displayName(peerNames[pc._sid] || '?')} ile ses bağlantısı kurulamıyor. Düzeltmeye çalışıyoruz, ekibe de bildirildi.` }); } }
+}
+function iceUygula(pc: PC) {
+  const l = st().ice; if (pc._iceRef === l) return; pc._iceRef = l;
+  try { pc.setConfiguration?.(iceCfg()); } catch {}
+  if (pc.connectionState !== 'connected') { pc._rs = 0; yolTazele(pc); }
+}
+async function sesBildir(pc: PC, tur: 'baglanamadi' | 'tek-yon') {
+  const y = new Set<string>(), u = new Set<string>();
+  try { (await pc.getStats()).forEach((r: any) => { if (r.type === 'local-candidate') y.add(r.candidateType); if (r.type === 'remote-candidate') u.add(r.candidateType); }); } catch {}
+  fire('sesSorun', { sid: pc._sid, tur, plat: SES_PLAT, yerel: [...y], uzak: [...u], turn: (st().ice || []).some((x: any) => [].concat(x.urls).some((v: string) => /^turns?:/.test(v))) });
+}
+async function tekYon(pc: PC, now: number) {
+  const ister = (pc.getTransceivers?.() || []).some((t: any) => t.receiver?.track?.kind === 'audio' && /recv/.test(t.currentDirection || ''));
+  let pk = 0; try { (await pc.getStats()).forEach((r: any) => { if (r.type === 'inbound-rtp' && r.kind === 'audio') pk += r.packetsReceived || 0; }); } catch { return; }
+  if (!ister || pk !== pc._pk) { pc._pk = pk; pc._pkAt = now; return; }
+  if (now - (pc._pkAt || now) > 12000 && now - (pc._tekAt || 0) > 60000) { pc._tekAt = now; pc._rs = 0; yolTazele(pc); if (!pc._tekBil) { pc._tekBil = 1; sesBildir(pc, 'tek-yon'); } }
+}
 function saglik() {
   const ch = st().myVoice; if (!ch || joining) return;
   if (localStream && !micCanli()) micYenile();
   const now = Date.now(), list = Object.values(peers).filter((pc: PC) => !pc._sid.startsWith('~'));
   for (const pc of list) {
+    iceUygula(pc);
+    if (pc.connectionState === 'connected') { delete sesIlk[peerNames[pc._sid] || pc._sid]; pc._taze = 0; pc._bil = 0; tekYon(pc, now); }
+    else sesKopuk(pc, now);
     // Gönderdiğimiz teklif cevapsız kaldı (karşı taraf o sırada yeniden bağlanıyordu): geri al. Yoksa bu bağlantıda
     // bir daha hiçbir görüşme (kamera, yayın, kopunca yeni yol) yapılamaz. Bağlantı kopuksa hemen yeniden teklif et.
     if (pc.signalingState === 'have-local-offer' && pc._teklif && now - pc._teklif > 8000 && !pc._making) {
@@ -137,7 +169,7 @@ function saglik() {
   }
   // Kimseye bağlanamıyoruz (bizim ağımız değişti / takıldı): odaya sessizce yeniden gir
   const hepsi = list.length > 0 && list.every((pc: PC) => pc._bozuk && now - pc._bozuk > 25000 && now - pc._bas > 25000);
-  if (hepsi && agirDeneme < 3 && now - sonAgir > 45000) { agirDeneme++; sonAgir = now; setVoice({ vToast: 'Ses bağlantısı tazeleniyor…' }); fullRejoin(ch); }
+  if (hepsi && agirDeneme < 3 && now - sonAgir > 45000) { for (const pc of list) if (!pc._bil) { pc._bil = 1; sesBildir(pc, 'baglanamadi'); } agirDeneme++; sonAgir = now; setVoice({ vToast: 'Ses bağlantısı tazeleniyor…' }); fullRejoin(ch); }
 }
 function saglikBaslat() { if (!saglikT) saglikT = setInterval(saglik, 4000); }
 function saglikDur() { if (saglikT) clearInterval(saglikT); saglikT = null; }
