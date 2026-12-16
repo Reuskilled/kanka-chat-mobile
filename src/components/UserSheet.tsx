@@ -343,6 +343,11 @@ export function UserSheet() {
           <T style={{ fontSize: 12.5, color: C.faint }}>Botların komutlarını mesaj kutusuna / yazarak görebilirsin.</T>
         </View>
       )}
+      {!!m?.tkOy && (
+        <View accessibilityLabel={`${m.tkOy} kişi iyi takım arkadaşı dedi`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 12, backgroundColor: 'rgba(61,220,132,0.1)' }}>
+          <T style={{ fontSize: 16 }}>👍</T><T style={{ fontSize: 13, color: C.ink2 }}><T style={{ fontFamily: F.black }}>{m.tkOy}</T>{" kişi Takım Bul'da iyi takım arkadaşı dedi"}</T>
+        </View>
+      )}
       {!!m && (m.servers.length > 0 || m.friends.length > 0) && (
         <View style={{ padding: 12, borderRadius: 12, backgroundColor: C.card, gap: 8 }}>
           {m.servers.length > 0 && <>

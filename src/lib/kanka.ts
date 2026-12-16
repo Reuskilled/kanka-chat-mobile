@@ -678,7 +678,7 @@ export async function friendSuggest(): Promise<Suggest[]> {
   return [...(r?.sohbet || []).map(x => ({ name: x.name, sunucular: [], sunucuSayisi: 0, ortakArkadas: 0, sohbet: true })), ...(r?.oneriler || [])];
 }
 export const friendSuggestHide = (name: string) => ask('friendSuggestHide', name);
-export type Mutuals = { servers: { id: string; name: string; icon?: string; iconImg?: string | null }[]; friends: string[] };
+export type Mutuals = { servers: { id: string; name: string; icon?: string; iconImg?: string | null }[]; friends: string[]; tkOy?: number };
 export async function mutuals(name: string): Promise<Mutuals> { const r = await ask<Mutuals>('mutuals', name); return { servers: r?.servers || [], friends: r?.friends || [] }; }
 export function friendState(name: string): 'me' | 'friend' | 'in' | 'out' | 'none' {
   if (name === state.me) return 'me';

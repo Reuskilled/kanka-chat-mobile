@@ -59,6 +59,7 @@ export type Ov = Record<string, Record<string, boolean>>;
 export type Category = { id: string; name: string; perms?: Ov };
 
 export type Server = {
+  takimOn?: boolean; // sunucu içi Takım Bul açık
   perks?: Record<string, boolean>; // Energy avantajları (chColor, chFont, chGrad, chIcon…)
   id: string;
   name: string;
@@ -125,7 +126,7 @@ export type Comp = {
 export type AppFormField = { id: string; etiket: string; tur: 'kisa' | 'uzun' | 'dosya' | 'kisi' | 'rol' | 'oda'; kabul?: string; zorunlu?: boolean; yerTutucu?: string; deger?: string; min?: number; max?: number };
 export type AppForm = { iid: string; app: string; bot: string; baslik: string; alanlar: AppFormField[] };
 
-export type Dm = { id: string; req?: boolean; bekliyor?: boolean; with?: string; name?: string; members?: string[]; owner?: string | null; last?: number; prev?: { a: string | null; t: string | null; e?: number; em?: { id: string; author: string; enc: { ep: string; iv: string; ct: string }; fc?: string } } | null };
+export type Dm = { id: string; req?: boolean; bekliyor?: boolean; with?: string; name?: string; members?: string[]; owner?: string | null; last?: number; ekip?: { emoji: string; oyun?: string | null; skor?: { w: number; l: number; d: number } | null }; takim?: string; prev?: { a: string | null; t: string | null; e?: number; em?: { id: string; author: string; enc: { ep: string; iv: string; ct: string }; fc?: string } } | null };
 
 export type Msg = {
   id: string;

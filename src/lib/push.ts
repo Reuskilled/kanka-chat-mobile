@@ -72,6 +72,12 @@ function openFrom(data: Record<string, unknown> | undefined) {
     const t = setInterval(() => { if (getState().phase === 'in') { clearInterval(t); openFrom(data); } }, 300); setTimeout(() => clearInterval(t), 20000); return;
   }
   if (acct && acct !== getState().me) { switchAccount(acct).then(() => { if (ch) openFrom({ ...data, acct: undefined }); }); return; }
+  const tk = typeof data?.tk === 'string' ? data.tk : null;
+  if (!ch && tk) { // takım alarmı: Takım Bul'da ilanı aç
+    const git = () => router.push({ pathname: '/takim', params: { odak: tk } });
+    if (getState().phase === 'in') git(); else { const t = setInterval(() => { if (getState().phase === 'in') { clearInterval(t); setTimeout(git, 300); } }, 300); setTimeout(() => clearInterval(t), 20000); }
+    return;
+  }
   if (!ch) return;
   const call = data?.call === '1' || data?.call === true;
   const go = async () => {
