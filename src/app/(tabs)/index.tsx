@@ -21,6 +21,7 @@ import { act, can, canAdmin, inviteUrl } from '@/lib/admin';
 import { Sheet, Row } from '@/components/AdminUI';
 import { maybeWelcome } from '@/components/WelcomeSheet';
 import { OnbCard } from '@/components/OnbCard';
+import { useTakim } from '@/lib/takim';
 import { AddSheet, CatSheet, ChannelSheet, moveCat, moveIn } from '@/components/ChannelAdmin';
 
 const fCol = (f: Folder) => (f.color != null ? FOLDER_COLORS[f.color] : C.accent);
@@ -129,6 +130,22 @@ function LivePeek({ name, ch, onClose }: { name: string; ch: Channel; onClose: (
       <T style={{ color: C.muted }}>🔊 {ch.name}{info?.viewers ? ` · ${info.viewers} izleyici` : ''}{info?.q ? ` · ${info.q}` : ''}{info?.since ? ` · ${minsSince(info.since)} dk` : ''}</T>
       {!info?.locked && <Button title="Katıl ve izle" onPress={join} />}
     </Sheet>
+  );
+}
+
+// Takım Bul şeridi: Kanka HQ'da herkese açık ilanlar, Takım Bul'u açan sunucuda o sunucunun ilanları
+function TakimSerit({ srv }: { srv: string | null }) {
+  const n = useTakim(st => (srv ? st.list.filter(t => t.srv === srv && t.acik).length : st.ozet.toplam || 0));
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Takım Bul${n ? `, ${n} açık ilan` : ''}`} onPress={() => router.push(srv ? { pathname: '/takim', params: { srv } } : '/takim')}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 4, marginTop: 6, marginBottom: 2, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,92,122,0.4)', backgroundColor: pressed ? C.hover : 'rgba(255,92,122,0.1)' })}>
+      <T style={{ fontSize: 20 }}>🎯</T>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T style={{ fontFamily: F.black, fontSize: 14 }}>Takım Bul</T>
+        <T numberOfLines={1} style={{ fontSize: 12, color: C.muted }}>{n ? `${n} ilan açık${srv ? ' · bu sunucuda' : ''}` : srv ? 'Sunucunun üyeleriyle takım kur' : 'Oyun arkadaşı bul, sesli takım kur'}</T>
+      </View>
+      {n > 0 && <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: '#ff5c7a', alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 12, fontFamily: F.black, color: '#fff' }}>{n}</T></View>}
+    </Pressable>
   );
 }
 
@@ -289,6 +306,7 @@ export default function Sunucular() {
             </View>
             <ScrollView contentContainerStyle={{ padding: 8, paddingBottom: 24 }}>
               <OnbCard serverId={server.id} />
+              {(server.id === 's1' || server.takimOn) && <TakimSerit srv={server.id === 's1' ? null : server.id} />}
               {groups.map(g => (
                 <View key={g.id}>
                   {!!g.name && (

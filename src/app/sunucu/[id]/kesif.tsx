@@ -4,6 +4,7 @@ import { Alert, TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useKanka } from '@/lib/kanka';
 import { act } from '@/lib/admin';
+import { srvTakim } from '@/lib/takim';
 import { C, F } from '@/lib/theme';
 import { Screen, Section, ToggleRow, Chips, Empty } from '@/components/AdminUI';
 import { T, Button } from '@/components/ui';
@@ -33,6 +34,11 @@ export default function Kesif() {
       <T style={{ fontSize: 13, fontFamily: F.heavy, color: C.muted }}>Kategori</T>
       <Chips value={cat} options={[['', 'Yok'], ...CATS.map(c => [c, c] as [string, string])]} onChange={setCat} />
       <Button title="Kaydet" busy={busy} onPress={save} />
+      {!s.public && (
+        <Section hint="Üyeler sunucunun içinden takım ilanı açar; ilanları sadece bu sunucunun üyeleri görür, odaların üstünde Takım Bul şeridi çıkar. Kapatınca açık ilanlar kapanır.">
+          <ToggleRow title="🎯 Sunucuda Takım Bul" value={!!s.takimOn} onChange={async v => { const r = await srvTakim(s.id, v).catch(() => ({ error: 'Bağlantı yok' })); if ((r as any)?.error) Alert.alert('Değiştirilemedi', (r as any).error); }} last />
+        </Section>
+      )}
     </Screen>
   );
 }

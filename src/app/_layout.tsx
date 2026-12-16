@@ -14,10 +14,12 @@ import { start, useKanka } from '@/lib/kanka';
 import { listenPush, setupPush } from '@/lib/push';
 import { wireCallKit } from '@/lib/callkit';
 import { wireVoice } from '@/lib/voice';
+import { wireTakim } from '@/lib/takim';
 import { wireSpark } from '@/lib/sparkSync';
 import { CountOverlay, IncomingCall } from '@/components/VoiceUI';
 import { InstrHost } from '@/components/InstrHost';
 import { UserSheet } from '@/components/UserSheet';
+import { TakimHazir } from '@/components/TakimHazir';
 import { AppFormSheet } from '@/components/BotParts';
 import { LockScreen } from '@/components/LockScreen';
 import { AccountGates } from '@/components/AccountGates';
@@ -39,7 +41,7 @@ export default function RootLayout() {
   const gq = useGlobalSearchParams();
   const afterLogin = useRef<string | null>(null);
 
-  useEffect(() => { wireLock(); wireWidget(); wireVoice(); wireCallKit(); wireSpark(); start(); return listenPush(); }, []);
+  useEffect(() => { wireLock(); wireWidget(); wireVoice(); wireTakim(); wireCallKit(); wireSpark(); start(); return listenPush(); }, []);
   // Giriş yapılınca telefon bildirimlerini aç (ilk seferde izin sorulur)
   useEffect(() => { if (phase === 'in') { const t = setTimeout(() => setupPush(true), 1500); return () => clearTimeout(t); } }, [phase]);
   useEffect(() => { if (fontsOk && phase !== 'boot') SplashScreen.hideAsync().catch(() => {}); }, [fontsOk, phase]);
@@ -76,6 +78,7 @@ export default function RootLayout() {
         <Stack.Screen name="ses" options={{ animation: 'slide_from_bottom' }} />
       </Stack>
       {phase === 'in' && <IncomingCall />}
+      {phase === 'in' && <TakimHazir />}
       {phase === 'in' && <UserSheet />}
       {phase === 'in' && <AppFormSheet />}
       {phase === 'in' && <WelcomeSheet />}

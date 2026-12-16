@@ -1,5 +1,5 @@
 // Uygulama bir linkle açılınca: davet linkleri sunucu önizlemesine, site linkleri ilgili ekrana gider
-// kankahq.com/kod/KOD (kayıt davet kodu) · kankahq.com/davet/KOD · kankahq.com/app?davet=KOD · kankahq.com/s/isim · kanka://davet/KOD
+// kankahq.com/kod/KOD (kayıt davet kodu) · kankahq.com/takim/ID (Takım Bul ilanı) · kankahq.com/davet/KOD · kankahq.com/app?davet=KOD · kankahq.com/s/isim · kanka://davet/KOD
 const SITE = /^https?:\/\/(?:www\.)?kankahq\.com/i;
 
 export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
@@ -12,6 +12,8 @@ export function redirectSystemPath({ path }: { path: string; initial: boolean })
     if (ml) { try { return `/kanal/${encodeURIComponent(decodeURIComponent(ml[2]))}?m=${encodeURIComponent(decodeURIComponent(ml[3]))}`; } catch { return '/'; } }
     const kn = /^\/?kanal\/([^/?#]{1,60})\/([^/?#]{1,120})\/?$/i.exec(p);
     if (kn) { try { return `/kanal/${encodeURIComponent(decodeURIComponent(kn[2]))}`; } catch { return '/'; } }
+    const tk = /^\/?(?:takim\/|app\?(?:.*&)?takim=)([a-z0-9]{6,24})/i.exec(p);
+    if (tk) return `/takim?odak=${encodeURIComponent(tk[1])}`;
     const be = /^\/?(?:bot-ekle\/([A-Za-z0-9_-]{3,40})|app\?(?:.*&)?botekle=([A-Za-z0-9_-]{3,40}))(?:[?&].*?izin=([A-Za-z,]{0,400}))?/i.exec(p);
     if (be) return `/bot-ekle?id=${encodeURIComponent(be[1] || be[2])}${be[3] ? '&izin=' + encodeURIComponent(be[3]) : ''}`;
     const rst = /^\/?login\?(?:.*&)?sifirla=([A-Za-z0-9_-]{10,100})/i.exec(p);

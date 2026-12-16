@@ -5,6 +5,12 @@ import { getItem, setItem } from './storage';
 export type Yenilik = { id: number; tarih: string; baslik: string; maddeler: string[] };
 
 export const YENILIKLER: Yenilik[] = [
+  { id: 20, tarih: '16 Aralık 2026', baslik: 'Takım Bul telefonda', maddeler: [
+    'Mesajlar sekmesinin en üstünde Takım Bul: ilan ver, tek dokunuşla takıma katıl',
+    'Takım dolunca herkese "Hazır mısın?" sorulur; herkes hazırsa takımın araması kendiliğinden başlar',
+    'Takım alarmı: seçtiğin oyunda (istersen rank ile) ilan açılınca bildirim gelir',
+    'Birlikte oynadıklarına 👍 "iyi takım arkadaşı" oyu; 3 kez birlikte oynayan grup ekip olur (ad ve logo)',
+  ] },
   { id: 19, tarih: '13 Aralık 2026', baslik: 'Kanka Kart yenilendi', maddeler: [
     'Kartların yeni görünümü: koyu kart, neon çerçeve',
     'Renkler artık Mercan ●, Asit ▲, Turkuaz ◆ ve Mor ■; köşedeki işaret sayesinde renkleri ayırt etmesi zor olanlar da rahat oynar',

@@ -13,6 +13,7 @@ import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
 import { AfisArka, Isim } from '@/components/Kozmetik';
 import { when } from '@/lib/time';
+import { takimYukle, useTakim } from '@/lib/takim';
 
 function DmRow({ d }: { d: Dm }) {
   const me = useKanka(s => s.me)!;
@@ -41,7 +42,8 @@ function DmRow({ d }: { d: Dm }) {
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: pressed ? C.hover : 'transparent', opacity: off ? 0.6 : 1 })}>
       {!group && <AfisArka id={u?.nameBanner} radius={0} />}
       {group ? (
-        <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#475569', alignItems: 'center', justifyContent: 'center' }}><Icon name="users" size={22} /></View>
+        d.ekip ? <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 23 }}>{d.ekip.emoji || '🎯'}</T></View>
+        : <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#475569', alignItems: 'center', justifyContent: 'center' }}><Icon name="users" size={22} /></View>
       ) : <Avatar name={other} size={48} status />}
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -75,6 +77,10 @@ export default function Mesajlar() {
   const me = useKanka(s => s.me);
   const reqIn = useKanka(s => s.reqIn.length);
   const istek = useMemo(() => dms.filter(d => d.req), [dms]);
+  const tkOzet = useTakim(s => s.ozet), tkSay = tkOzet.toplam || 0;
+  const tkTop = useMemo(() => Object.entries(tkOzet.oyunlar || {}).sort((a, b) => b[1] - a[1])[0], [tkOzet]);
+  const hazirMi = useKanka(s => s.connected && s.phase === 'in');
+  useEffect(() => { if (hazirMi) takimYukle(); }, [hazirMi]);
   const [q, setQ] = useState('');
 
   const list = useMemo(() => {
@@ -117,7 +123,16 @@ export default function Mesajlar() {
         data={list}
         keyExtractor={d => d.id}
         renderItem={({ item }) => <DmRow d={item} />}
-        ListHeaderComponent={!q.trim() ? (
+        ListHeaderComponent={!q.trim() ? (<View>
+          <Pressable accessibilityRole="button" accessibilityLabel={tkSay ? `Takım Bul, ${tkSay} açık ilan` : 'Takım Bul'} onPress={() => router.push('/takim' as any)}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: pressed ? C.hover : 'transparent' })}>
+            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#ff5c7a', alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 22 }}>🎯</T></View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T style={{ fontFamily: F.black, fontSize: 15.5 }}>Takım Bul</T>
+              <T numberOfLines={1} style={{ fontSize: 13, color: C.muted }}>{tkSay ? `${tkSay} ilan açık${tkTop ? ` · ${tkTop[0]} ${tkTop[1]}` : ''}` : 'Oyun arkadaşı bul, sesli takım kur'}</T>
+            </View>
+            {tkSay > 0 && <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: '#ff5c7a', alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 12, fontFamily: F.black, color: '#fff' }}>{tkSay}</T></View>}
+          </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={istek.length ? `Mesaj istekleri, ${istek.length} istek` : 'Mesaj istekleri'} onPress={() => router.push('/istekler' as any)}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: pressed ? C.hover : 'transparent' })}>
             <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: istek.length ? C.accent : C.field, alignItems: 'center', justifyContent: 'center' }}>
@@ -129,7 +144,7 @@ export default function Mesajlar() {
             </View>
             {istek.length > 0 && <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 12, fontFamily: F.black, color: C.onAccent }}>{istek.length}</T></View>}
           </Pressable>
-        ) : undefined}
+        </View>) : undefined}
         contentContainerStyle={{ paddingTop: 4, paddingBottom: 16 }}
         ListEmptyComponent={<T style={{ color: C.muted, textAlign: 'center', padding: 32 }}>Henüz bir sohbetin yok.</T>}
       />
