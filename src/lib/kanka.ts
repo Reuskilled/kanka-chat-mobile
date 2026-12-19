@@ -690,11 +690,11 @@ export function friendState(name: string): 'me' | 'friend' | 'in' | 'out' | 'non
 
 // ---- Sunucuya katılma / kurma / keşfet ----
 export type InvitePeek = { id: string; name: string; icon?: string; iconImg?: string | null; banner?: string | null; bannerColor?: string | null; description?: string; invite: string; members: number; online: number; joined: boolean };
-// Davet kodu: "abc123", "kankahq.com/davet/abc123", "https://kankahq.com/app?davet=abc123" ya da özel link "kankahq.com/isim"
+// Davet kodu: "abc123", "kankahq.com/Abc123" (kısa link), "kankahq.com/davet/abc123", "https://kankahq.com/app?davet=abc123" ya da özel link "kankahq.com/isim"
 export function inviteCode(text: string): string | null {
   const t = text.trim(); if (!t) return null;
   const m = /(?:davet|invite|d)[=/]([A-Za-z0-9_-]{3,40})/i.exec(t); if (m) return m[1];
-  const v = /kankahq\.com\/([a-z0-9-]{2,40})\/?$/i.exec(t); if (v && !['app', 'davet', 'indir'].includes(v[1].toLowerCase())) return 's:' + v[1].toLowerCase();
+  const v = /kankahq\.com\/([a-z0-9-]{2,40})\/?$/i.exec(t); if (v && !['app', 'davet', 'indir'].includes(v[1].toLowerCase())) return /^(?=[a-z]*[0-9A-Z])[A-Za-z0-9]{6,16}$/.test(v[1]) ? v[1] : 's:' + v[1].toLowerCase(); // kısa davet linki (sunucu koda, yoksa özel linke bakar)
   return /^[A-Za-z0-9_-]{3,40}$/.test(t) ? t : null;
 }
 export async function invitePeek(code: string): Promise<InvitePeek | null> { const r = await ask<Record<string, InvitePeek | null>>('invitePeek', [code]); return r?.[code] || null; }

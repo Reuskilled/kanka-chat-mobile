@@ -13,7 +13,7 @@ import { Icon } from '@/components/Icon';
 type Inv = { code: string; by: string; at: number; exp: number | null; max: number; uses: number; temp: boolean; ok: boolean };
 const EXP: [number, string][] = [[1800, '30 dk'], [3600, '1 saat'], [21600, '6 saat'], [86400, '1 gün'], [604800, '7 gün'], [0, 'Süresiz']];
 const MAX: [number, string][] = [[0, 'Sınırsız'], [1, '1'], [5, '5'], [10, '10'], [25, '25'], [100, '100']];
-const link = (c: string) => `${SERVER}/davet/${c}`;
+const link = (c: string) => `${SERVER}/${c}`;
 const leftTxt = (t: number) => { const m = Math.round((t - Date.now()) / 60e3); return m <= 0 ? 'süresi doldu' : m < 60 ? `${m} dk kaldı` : m < 1440 ? `${Math.round(m / 60)} saat kaldı` : `${Math.round(m / 1440)} gün kaldı`; };
 
 export default function Davetler() {

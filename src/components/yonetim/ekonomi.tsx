@@ -197,7 +197,7 @@ export function Partnerler() {
     <Kart>
       <T style={{ fontFamily: F.heavy }}>Yeni kampanya</T>
       <Ipucu>Partnerin sunucu davet linkini yapıştır. Kampanyayı sadece Kanka yönetimi başlatır ve bitirir; sunucu sahibi sadece analizi görür.</Ipucu>
-      <View style={{ flexDirection: 'row', gap: 8 }}><Kutu value={q} onChangeText={setQ} placeholder="kankahq.com/davet/… ya da davet kodu" autoCapitalize="none" autoCorrect={false} style={{ flex: 1 }} onSubmitEditing={bul} /><Dugme t="Bul" tur="primary" on={bul} /></View>
+      <View style={{ flexDirection: 'row', gap: 8 }}><Kutu value={q} onChangeText={setQ} placeholder="kankahq.com/… ya da davet kodu" autoCapitalize="none" autoCorrect={false} style={{ flex: 1 }} onSubmitEditing={bul} /><Dugme t="Bul" tur="primary" on={bul} /></View>
       {!!bulHata && <T style={{ color: '#f87171', fontSize: 13 }}>{bulHata}</T>}
       {bulunan && <View style={{ gap: 8 }}>
         <T style={{ fontFamily: F.bold }}>{bulunan.name} · sahibi {bulunan.owner} · {bulunan.members} üye{bulunan.partner ? ' · Partner' : ''}</T>

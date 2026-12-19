@@ -12,8 +12,9 @@ import { Icon } from './Icon';
 
 export type LinkOnizleme = { url: string; title: string; desc?: string; image?: string | null; site?: string };
 
-const INV_RE = /(?:https?:\/\/[^\s/]+)?\/davet\/([A-Za-z0-9]{6,16})\b|[?&]davet=([A-Za-z0-9]{6,16})\b/g;
-export const davetKodlari = (t?: string | null) => [...new Set([...String(t || '').matchAll(INV_RE)].map(x => x[1] || x[2]))].slice(0, 2);
+// kankahq.com/KOD (kısa biçim; kodda en az bir rakam ya da büyük harf, site sayfaları küçük harf), eski kankahq.com/davet/KOD, ?davet=KOD
+const INV_RE = /(?:https?:\/\/[^\s/]+)?\/davet\/([A-Za-z0-9]{6,16})\b|[?&]davet=([A-Za-z0-9]{6,16})\b|(?:https?:\/\/)?(?:www\.)?kankahq\.com\/((?=[a-z]*[0-9A-Z])[A-Za-z0-9]{6,16})(?![\w./?#-])/g;
+export const davetKodlari = (t?: string | null) => [...new Set([...String(t || '').matchAll(INV_RE)].map(x => x[1] || x[2] || x[3]))].slice(0, 2);
 const YT_RE = /(?:youtube\.com\/(?:watch\?(?:[^\s#]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{11})/;
 export const ytId = (t?: string | null) => YT_RE.exec(String(t || ''))?.[1] || null;
 

@@ -1,5 +1,5 @@
 // Uygulama bir linkle açılınca: davet linkleri sunucu önizlemesine, site linkleri ilgili ekrana gider
-// kankahq.com/kod/KOD (kayıt davet kodu) · kankahq.com/takim/ID (Takım Bul ilanı) · kankahq.com/davet/KOD · kankahq.com/app?davet=KOD · kankahq.com/s/isim · kanka://davet/KOD
+// kankahq.com/KOD (kısa davet linki) · kankahq.com/kod/KOD (kayıt davet kodu) · kankahq.com/takim/ID (Takım Bul ilanı) · kankahq.com/davet/KOD · kankahq.com/app?davet=KOD · kankahq.com/s/isim · kanka://davet/KOD
 const SITE = /^https?:\/\/(?:www\.)?kankahq\.com/i;
 
 export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
@@ -25,7 +25,7 @@ export function redirectSystemPath({ path }: { path: string; initial: boolean })
     if (SITE.test(path)) {
       // kankahq.com/isim özel davet linki olabilir
       const v = /^\/([a-z0-9-]{2,40})\/?$/i.exec(p);
-      if (v && !['app', 'davet', 'indir', 'giris', 'kayit', 'yardim', 'blog', 'bot-ekle', 'gelistirici'].includes(v[1].toLowerCase())) return `/sunucu-ekle?kod=${encodeURIComponent('kankahq.com/' + v[1].toLowerCase())}`;
+      if (v && !['app', 'davet', 'indir', 'giris', 'kayit', 'yardim', 'blog', 'bot-ekle', 'gelistirici'].includes(v[1].toLowerCase())) return `/sunucu-ekle?kod=${encodeURIComponent('kankahq.com/' + (/^(?=[a-z]*[0-9A-Z])[A-Za-z0-9]{6,16}$/.test(v[1]) ? v[1] : v[1].toLowerCase()))}`;
       return '/';
     }
     return path;
