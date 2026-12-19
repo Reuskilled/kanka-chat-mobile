@@ -255,14 +255,14 @@ const MessageBody = memo(function MessageBody({ m, head, onLong, chId, onThread 
   const blocked = useKanka(s => !!m.author && s.blocked.includes(m.author));
   const [showB, setShowB] = useState(false);
   const uzun = useCallback(() => onLong(m), [onLong, m]);
-  // Beni ilgilendiren mesaj (webdeki gibi sarı vurgu): @adım, @herkes/@everyone, rollerimden biri ya da bana yanıt
+  // Beni ilgilendiren mesaj (webdeki gibi sarı vurgu): @adım, @herkes/@everyone, @burada/@here, rollerimden biri ya da bana yanıt
   const bana = useKanka(s => {
     const ben = s.me; if (!ben || !m.author || m.author === ben || m.kind === 'bot') return false;
     if (m.replyTo?.author === ben) return true;
     const d = m.enc ? s.dec[m.id] : undefined, t = m.enc ? (d && 'inner' in d ? String(d.inner.t || '') : '') : m.text || '';
     if (!t.includes('@')) return false;
     const n = t.toLocaleLowerCase('tr').replace(/https?:\/\/\S+/g, ' ');
-    if (/@(everyone|herkes)(?![\p{L}\p{N}_.-])/u.test(n)) return true;
+    if (/@(everyone|herkes|here|burada)(?![\p{L}\p{N}_.-])/u.test(n)) return true;
     const kac = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     if (new RegExp('@' + kac(ben.toLocaleLowerCase('tr')) + '(?![\\p{L}\\p{N}_.-])', 'u').test(n)) return true;
     const cid = chId || m.channelId; if (!cid || /^(dm|g):/.test(cid)) return false;

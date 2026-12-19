@@ -214,9 +214,9 @@ function RichInline0({ text, me, chId, size = 15, kalin, renk, rb, gl, font, olc
           case 'code': return <T key={i} style={{ fontSize: size - 1, fontFamily: 'monospace', backgroundColor: C.field, color: C.ink, letterSpacing: 0, textTransform: 'none' }}>{p.v}</T>;
           case 'sp': return <Spoiler key={i} v={p.v} size={size} />;
           case 'men': {
-            const n = p.v.slice(1), mine = n.toLocaleLowerCase('tr') === (me || '').toLocaleLowerCase('tr') || /^(everyone|herkes)$/i.test(n);
+            const n = p.v.slice(1), mine = n.toLocaleLowerCase('tr') === (me || '').toLocaleLowerCase('tr') || /^(everyone|herkes|here|burada)$/i.test(n);
             const kisi = (users as Record<string, unknown>)[n] !== undefined, rol = kisi ? undefined : roller?.find(r => r.name.toLocaleLowerCase('tr') === n.toLocaleLowerCase('tr'));
-            if (!kisi && !rol && !/^(everyone|herkes)$/i.test(n)) return rb ? gokkusagi(p.v) : p.v; // gerçek kişi değil (ör. e-posta adresi): düz yazı
+            if (!kisi && !rol && !/^(everyone|herkes|here|burada)$/i.test(n)) return rb ? gokkusagi(p.v) : p.v; // gerçek kişi değil (ör. e-posta adresi): düz yazı
             if (rol) return <T key={i} style={{ fontSize: fs, fontFamily: font || F.heavy, color: rol.color || '#e5ff66', backgroundColor: C.accentSoft, borderRadius: 5 }}>{p.v}</T>;
             return <T key={i} onPress={() => openUser(n)} style={{ fontSize: fs, fontFamily: font || F.heavy, color: '#e5ff66', backgroundColor: mine ? 'rgba(212,255,0,0.28)' : C.accentSoft, borderRadius: 5 }}>{p.v}</T>;
           }

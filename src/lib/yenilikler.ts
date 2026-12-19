@@ -5,6 +5,10 @@ import { getItem, setItem } from './storage';
 export type Yenilik = { id: number; tarih: string; baslik: string; maddeler: string[] };
 
 export const YENILIKLER: Yenilik[] = [
+  { id: 21, tarih: '20 Aralık 2026', baslik: '@burada etiketi', maddeler: [
+    '@burada (ya da @here): sadece o an çevrimiçi olanlara bildirim gider; @herkes ise herkese',
+    'Kullanmak için @herkes izni gerekir; yazarken @ deyince öneride çıkar',
+  ] },
   { id: 20, tarih: '16 Aralık 2026', baslik: 'Takım Bul telefonda', maddeler: [
     'Mesajlar sekmesinin en üstünde Takım Bul: ilan ver, tek dokunuşla takıma katıl',
     'Takım dolunca herkese "Hazır mısın?" sorulur; herkes hazırsa takımın araması kendiliğinden başlar',

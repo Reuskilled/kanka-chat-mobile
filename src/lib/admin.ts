@@ -14,7 +14,7 @@ export const PERMS: [string, string, string][] = [
   ['manageMessages', 'Mesajları yönet', 'Başkalarının mesajını siler, sabitler, salt okunur odalara yazar'],
   ['pinMessages', 'Mesaj sabitle', 'Mesaj silme yetkisi olmadan her odada mesaj sabitleyip kaldırır'],
   ['slowBypass', 'Yavaş moddan etkilenme', 'Yavaş mod açık odalarda beklemeden yazar'],
-  ['mentionEveryone', '@herkes ve tüm rolleri etiketle', '@herkes kullanır, etiketlenemez rolleri de etiketler'],
+  ['mentionEveryone', '@herkes, @burada ve tüm rolleri etiketle', '@herkes ve @burada kullanır, etiketlenemez rolleri de etiketler'],
   ['kick', 'Üye at', 'Üyeleri sunucudan çıkarır (geri gelebilirler)'],
   ['ban', 'Üye yasakla', 'Üyeleri kalıcı olarak yasaklar'],
   ['timeout', 'Sustur (yazı)', 'Üyeleri bir süre yazamaz ve seslere giremez yapar, uyarı verir'],
