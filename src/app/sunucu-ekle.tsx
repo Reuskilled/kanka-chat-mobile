@@ -87,7 +87,7 @@ export default function SunucuEkle() {
       <Chips value={tab} options={[['katil', 'Davetle katıl'], ['kur', 'Sunucu kur']]} onChange={setTab} />
       {tab === 'katil' ? (
         <>
-          <Field label="Davet linki ya da kodu" value={link} onChangeText={setLink} placeholder="kankahq.com/davet/abc123" autoCapitalize="none" autoCorrect={false} returnKeyType="go" onSubmitEditing={join} />
+          <Field label="Davet linki ya da kodu" value={link} onChangeText={setLink} placeholder="kankahq.com/abc123" autoCapitalize="none" autoCorrect={false} returnKeyType="go" onSubmitEditing={join} />
           {shown ? <ServerPreview p={shown} /> : shown === null ? <T style={{ color: C.danger, paddingHorizontal: 4 }}>Bu davet geçersiz ya da süresi dolmuş.</T> : null}
           <Button title={shown?.joined ? 'Sunucuya git' : 'Katıl'} busy={busy} disabled={!inviteCode(link) || shown === null} onPress={join} />
           <Section title="Ya da">
