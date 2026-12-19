@@ -31,7 +31,8 @@ function Row({ icon, label, value, onPress, danger }: { icon: string; label: str
     </Pressable>
   );
 }
-const wrOpen = () => { const n = new Date(Date.now() + 3 * 3600e3); return n.getUTCMonth() === 11 && n.getUTCDate() >= 31 || n.getUTCMonth() === 0; };
+const WR_AC = 19; // Kanka Yılı her yıl bu Aralık gününde açılır (sunucudaki WR_AC_GUN ile aynı)
+const wrOpen = () => { const n = new Date(Date.now() + 3 * 3600e3); return n.getUTCMonth() === 11 && n.getUTCDate() >= WR_AC || n.getUTCMonth() === 0; };
 const wrYear = () => { const n = new Date(Date.now() + 3 * 3600e3); return n.getUTCFullYear() - (n.getUTCMonth() === 0 ? 1 : 0); };
 const Sep = () => <View style={{ height: 1, backgroundColor: C.line, marginLeft: 46 }} />;
 
@@ -126,7 +127,7 @@ export default function Profil() {
         <Sep />
         <Row icon="speaker" label="Giriş sesi" value={entry ? `${entry.emoji || ''} ${entry.name}`.trim() : 'Yok'} onPress={() => setEnOpen(true)} />
         <Sep />
-        <Row icon="sparkle" label={`Kanka Yılı ${wrYear()}`} value={wrOpen() ? 'Hazır 🎁' : '31 Aralık’ta'} onPress={() => router.push({ pathname: '/wrapped', params: { year: String(wrYear()) } })} />
+        <Row icon="sparkle" label={`Kanka Yılı ${wrYear()}`} value={wrOpen() ? 'Hazır 🎁' : `${WR_AC} Aralık’ta`} onPress={() => router.push({ pathname: '/wrapped', params: { year: String(wrYear()) } })} />
         <Sep />
         <Row icon="star" label="Sıralama ve rozetler" onPress={() => router.push('/siralama' as any)} />
         <Sep />
