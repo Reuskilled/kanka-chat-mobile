@@ -121,7 +121,7 @@ export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secur
   // "/" yazınca botların komutları listelenir
   const slash = /^\/[\p{L}\p{N}_-]*$/u.test(text) && !!cmds?.length && !!onCmd ? text.slice(1).toLocaleLowerCase('tr') : null;
   const cmdList = slash === null ? [] : cmds!.filter(c => c.ad.startsWith(slash) || c.ad.includes(slash)).slice(0, 25);
-  // ---- @etiket: yazarken kişi / rol / @herkes önerisi; seçince @kullanıcıadı yazılır (sunucu bildirimi buna göre gönderir) ----
+  // ---- @etiket: yazarken kişi / rol / @herkes / @burada önerisi; seçince @kullanıcıadı yazılır (sunucu bildirimi buna göre gönderir) ----
   const users = useKanka(s => s.users), me = useKanka(s => s.me), presence = useKanka(s => s.presence);
   const pos = caret < 0 ? text.length : Math.min(caret, text.length);
   const mm = /(^|\s)@([\p{L}\p{N}_.-]{0,32})$/u.exec(text.slice(0, pos));
@@ -138,7 +138,8 @@ export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secur
     if (server) {
       const yetki = server.owner === me || (server.myPerms || []).some(x => x === 'administrator' || x === 'mentionEveryone');
       for (const r of server.customRoles || []) if (!r.managed && ((r as { mentionable?: boolean }).mentionable !== false || yetki) && puan(r.name, '') < 2) out.push({ k: 'r:' + r.id, ins: r.name, ad: '@' + r.name, alt: 'Rol · bu roldeki herkese bildirim gider', rol: r });
-      if (yetki && 'herkes'.startsWith(mq)) out.push({ k: 'herkes', ins: 'herkes', ad: '@herkes', alt: 'Sunucudaki herkese bildirim gider', herkes: true });
+      if (yetki && ('herkes'.startsWith(mq) || (mq && 'everyone'.startsWith(mq)))) out.push({ k: 'herkes', ins: 'herkes', ad: '@herkes', alt: 'Sunucudaki herkese bildirim gider', herkes: true });
+      if (yetki && ('burada'.startsWith(mq) || (mq && 'here'.startsWith(mq)))) out.push({ k: 'burada', ins: 'burada', ad: '@burada', alt: 'Sadece şu an çevrimiçi olanlara bildirim gider', herkes: true });
     }
     return out.slice(0, 12);
   }, [mq, server, people, users, me, presence]);
