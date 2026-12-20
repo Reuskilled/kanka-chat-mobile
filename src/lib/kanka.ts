@@ -1,5 +1,6 @@
 // Kanka sunucusuyla tüm konuşma burada: bağlantı, oturum, gelen olaylar ve uygulamanın ortak durumu.
 // Ekranlar durumu useKanka() ile okur; değişiklikler set() ile yayılır.
+import { powCoz } from './pow';
 import { useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import { io, Socket } from 'socket.io-client';
@@ -362,7 +363,10 @@ export async function resetPassword(token: string, password: string): Promise<Lo
 }
 
 export async function register(p: { name: string; password: string; email: string; dob: string; terms: boolean; veli?: boolean; code?: string }): Promise<LoginResult & { field?: string }> {
-  const r = await ask<LoginResult & { field?: string }>('register', { ...p, src: 'mobil' });
+  const denetim = await ask<{ pow?: { t: string; z: number }; error?: string }>('kayitDenetim').catch(() => null);
+  const pow = denetim?.pow ? await powCoz(denetim.pow) : undefined; // eski sunucuda bilmece yok: kanıtsız gider
+  let r = await ask<LoginResult & { field?: string; pow?: boolean }>('register', { ...p, src: 'mobil', pow });
+  if (r?.pow) { const d2 = await ask<{ pow?: { t: string; z: number } }>('kayitDenetim').catch(() => null); if (d2?.pow) r = await ask('register', { ...p, src: 'mobil', pow: await powCoz(d2.pow) }); } // bilmecenin süresi dolmuşsa bir kez daha
   if (r && !r.error && r.token) { applyLogin(r); bootE2E(p.password); }
   return r;
 }
