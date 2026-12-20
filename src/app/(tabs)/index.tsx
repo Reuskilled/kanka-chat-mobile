@@ -17,7 +17,7 @@ import { T, Button } from '@/components/ui';
 import { joinVoice } from '@/lib/voice';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
-import { act, can, canAdmin, inviteUrl } from '@/lib/admin';
+import { act, can, canAdmin, inviteUrl, kisiselDavet } from '@/lib/admin';
 import { Sheet, Row } from '@/components/AdminUI';
 import { maybeWelcome } from '@/components/WelcomeSheet';
 import { OnbCard } from '@/components/OnbCard';
@@ -358,7 +358,7 @@ function ServerMenu({ s, index, count, folder, onClose, onMove, onFolder }: { s:
         <Row icon="bell" title="Bildirimler" onPress={() => { onClose(); router.push({ pathname: '/bildirim-ayarlari', params: { sid: s.id } }); }} />
         {!!s.picks && <Row icon="check" title="İlgi alanlarım" onPress={() => { onClose(); openPicks(s.id); }} />}
         <Row icon={canAdmin(s) ? 'settings' : 'userAdd'} title={canAdmin(s) ? 'Sunucu ayarları' : 'Davet et ve bilgiler'} onPress={() => { onClose(); router.push(`/sunucu/${s.id}` as any); }} />
-        {!!(s.invite || s.vanity) && <Row icon="userAdd" title="Davet linkini kopyala" onPress={() => { Clipboard.setStringAsync(inviteUrl(s)); onClose(); }} />}
+        {!!(s.invite || s.vanity) && <Row icon="userAdd" title="Davet linkini kopyala" onPress={async () => { Clipboard.setStringAsync(await kisiselDavet(s)); onClose(); }} />}
         {!s.public && s.owner !== getMe() && <Row icon="logout" title="Sunucudan ayrıl" danger onPress={leave} last />}
       </View>
     </Sheet>

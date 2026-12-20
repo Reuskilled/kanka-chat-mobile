@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, Share, View } from 'react-native';
 import { router } from 'expo-router';
 import { onbClaim, onbMarkInvite, onbSet, useKanka } from '@/lib/kanka';
-import { inviteUrl } from '@/lib/admin';
+import { kisiselDavet } from '@/lib/admin';
 import { C, F } from '@/lib/theme';
 import { getItem, setItem } from '@/lib/storage';
 import { T } from './ui';
@@ -41,7 +41,7 @@ export function OnbCard({ serverId }: { serverId?: string }) {
     else if (k === 'profile') router.push('/profil-duzenle' as any);
     else if (k === 'invite') {
       if (!srv || srv.public) return router.push('/davet-kodlari' as any);
-      try { const r = await Share.share({ message: `${srv.name} sunucusuna gel: ${inviteUrl(srv)}` }); if (r.action !== Share.dismissedAction) onbMarkInvite(srv.id); } catch {}
+      try { const r = await Share.share({ message: `${srv.name} sunucusuna gel: ${await kisiselDavet(srv)}` }); if (r.action !== Share.dismissedAction) onbMarkInvite(srv.id); } catch {}
     } else if (k === 'msg') Alert.alert('İlk mesajın', 'Soldan bir yazı odası seç ve selam yaz 👋');
     else Alert.alert('Sesli oda', 'Listeden 🔊 simgeli bir odaya dokun, hemen bağlanırsın.');
   };
