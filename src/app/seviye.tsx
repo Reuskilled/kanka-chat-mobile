@@ -26,7 +26,7 @@ const XP_YOL: [string, string, string, string][] = [
   ['🎯', 'Görevleri bitir', '10-60 XP', 'Her gün 3 günlük, her hafta 2 haftalık görev. Bitince XP kendiliğinden gelir.'],
   ['🔥', 'Her gün gel', '7-25 XP', 'Günün ilk mesajında seri bonusu. Seri uzadıkça artar (10 günde en yükseğe çıkar).'],
   ['🎮', 'Arena oyunları', '10-30 XP', 'Oyun bitince herkese 10, kazanana 30.'],
-  ['🤝', 'Arkadaşını davet et', '50 XP', 'Davet kodunla katılan her yeni kanka için.'],
+  ['🤝', 'Arkadaşını davet et', '50 XP', 'Sunucunun davet linkinle Kanka\'ya katılan her yeni kanka Seviye 5 olunca. Aynı cihazdan açılan hesaplar sayılmaz; günde en çok 10.'],
 ];
 type Odul = { L: number; ad: string; alt: string; fr?: string; renk?: string };
 const ODULLER: Odul[] = [

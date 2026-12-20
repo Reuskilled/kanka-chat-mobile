@@ -2,7 +2,7 @@ import { Alert, Share } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useKanka, useSparkSatis, openPicks } from '@/lib/kanka';
-import { can, canAdmin, isMod, isOwner, inviteUrl, act } from '@/lib/admin';
+import { can, canAdmin, isMod, isOwner, inviteUrl, kisiselDavet, act } from '@/lib/admin';
 import { Screen, Section, Row, Empty } from '@/components/AdminUI';
 import { C } from '@/lib/theme';
 
@@ -14,7 +14,7 @@ export default function SunucuMenu() {
   const benSpark = useKanka(st => !!st.users[st.me || '']?.sp);
   if (!s) return <Screen title="Sunucu"><Empty text="Bu sunucu artık listende değil." /></Screen>;
   const go = (p: string) => router.push(`/sunucu/${s.id}/${p}` as any);
-  const share = async () => { const url = inviteUrl(s); try { await Share.share({ message: `${s.name} sunucusuna gel: ${url}` }); } catch { await Clipboard.setStringAsync(url); Alert.alert('Kopyalandı', url); } };
+  const share = async () => { const url = await kisiselDavet(s); try { await Share.share({ message: `${s.name} sunucusuna gel: ${url}` }); } catch { await Clipboard.setStringAsync(url); Alert.alert('Kopyalandı', url); } };
   const leave = () => Alert.alert('Sunucudan ayrıl', `${s.name} sunucusundan ayrılmak istiyor musun?`, [
     { text: 'Vazgeç', style: 'cancel' },
     { text: 'Ayrıl', style: 'destructive', onPress: async () => { const e = await act('leaveServer', s.id); if (e) Alert.alert('Ayrılamadın', e); else router.dismissAll(); } },

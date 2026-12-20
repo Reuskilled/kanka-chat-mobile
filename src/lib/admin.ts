@@ -36,6 +36,14 @@ export const canAdmin = (s?: Server | null) => !!s && (isOwner(s) || ['manageSer
 export const isMod = (s?: Server | null) => !!s && (isOwner(s) || s.roles?.[getState().me || ''] === 'mod' || can(s, 'administrator') || can(s, 'kick') || can(s, 'ban') || can(s, 'manageMessages'));
 
 export const inviteUrl = (s: Server) => s.vanity ? `${SERVER}/${s.vanity}` : `${SERVER}/${s.invite}`;
+/** Paylaşılacak link: kişisel davet kodu (davetinle gelen yeni kanka Sv 5 olunca +50 XP); alınamazsa genel link */
+export async function kisiselDavet(s: Server): Promise<string> {
+  try {
+    const r = await Promise.race([ask<{ code?: string }>('invKisi', s.id), new Promise<null>(res => setTimeout(() => res(null), 1500))]);
+    if (r?.code) return `${SERVER}/${r.code}`;
+  } catch {}
+  return inviteUrl(s);
+}
 export const useServer = (id: string) => getState().servers.find(x => x.id === id) || null;
 
 // Cevaplı istek: hata varsa metnini döndürür
