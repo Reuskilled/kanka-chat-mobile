@@ -2,6 +2,9 @@
 // kankahq.com/KOD (kısa davet linki) · kankahq.com/kod/KOD (kayıt davet kodu) · kankahq.com/takim/ID (Takım Bul ilanı) · kankahq.com/davet/KOD · kankahq.com/app?davet=KOD · kankahq.com/s/isim · kanka://davet/KOD
 const SITE = /^https?:\/\/(?:www\.)?kankahq\.com/i;
 
+// Sitenin kendi sayfaları: davet linki sanılmasın, tarayıcıda açılsın ("Bu davet geçersiz" hatası veriyordu)
+export const SITE_SAYFA = /^\/?(?:android-test|gizlilik|kosullar|kvkk|sesli-sohbet|destek|hesap-sil(?:me)?|yayinci|partner(?:lik)?|beta|guvenli|gelistirici|app|login|register|indir|giris|yardim|blog)(?:[/?#].*)?$/i;
+
 export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
   try {
     const p = path.replace(SITE, '').replace(/^kanka:\/\//i, '/');
@@ -24,6 +27,7 @@ export function redirectSystemPath({ path }: { path: string; initial: boolean })
     if (vanity) return `/sunucu-ekle?kod=${encodeURIComponent('kankahq.com/' + vanity[1].toLowerCase())}`;
     if (SITE.test(path)) {
       // kankahq.com/isim özel davet linki olabilir
+      if (SITE_SAYFA.test(p)) return '/';
       const v = /^\/([a-z0-9-]{2,40})\/?$/i.exec(p);
       if (v && !['app', 'davet', 'indir', 'giris', 'kayit', 'yardim', 'blog', 'bot-ekle', 'gelistirici'].includes(v[1].toLowerCase())) return `/sunucu-ekle?kod=${encodeURIComponent('kankahq.com/' + (/^(?=[a-z]*[0-9A-Z])[A-Za-z0-9]{6,16}$/.test(v[1]) ? v[1] : v[1].toLowerCase()))}`;
       return '/';

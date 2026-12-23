@@ -9,6 +9,7 @@ import { abs } from '@/lib/config';
 import { C, F } from '@/lib/theme';
 import { T } from './ui';
 import { Icon } from './Icon';
+import { KankaLinkKartlari } from './OzelKart';
 
 export type LinkOnizleme = { url: string; title: string; desc?: string; image?: string | null; site?: string };
 
@@ -90,6 +91,7 @@ export function LinkKartlar({ text, preview }: { text?: string | null; preview?:
   const inv = davetKodlari(text), yt = ytId(text), ytUrl = yt ? (/(https?:\/\/\S*(?:youtube\.com|youtu\.be)\S*)/.exec(text)?.[1] || `https://www.youtube.com/watch?v=${yt}`) : '';
   return (
     <>
+      <KankaLinkKartlari text={text} />
       {inv.map(c => <DavetKart key={c} code={c} />)}
       {!!yt && <YtKart id={yt} url={ytUrl} />}
       {!inv.length && !yt && !!preview?.title && !!preview.url && <OnizlemeKart p={preview} />}

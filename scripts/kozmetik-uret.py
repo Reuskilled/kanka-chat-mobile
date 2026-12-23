@@ -34,6 +34,8 @@ for fid, ad, lvl in lit(js_array('FRAMES')):
     m = re.search(r"\.pav\.fr-" + fid + r"::after\s*\{\s*background-image:\s*url\('([^']+)'\)", src)
     img = m.group(1) if m else (cat_default.group(1) if fid == 'gecekedi' and cat_default else None)
     ring = RING.get(fid)
+    # Webde liste çerçeveleri artık durağan PNG (üzerine gelince WebP); telefonda hareketli WebP kalsın
+    if img: img = img.replace('_frame.png', '_frame.webp')
     if not ring and not img and fid != 'none':
         h = first_hex(css_rule(f'.av.fr-{fid} > .av-fr') + css_rule(f'.fr-{fid}::before'))[0]; ring = [h] if h else ['#d4ff00']
     frames.append({'id': fid, 'ad': ad, 'lvl': lvl, **({'img': img} if img else {}), **({'ring': ring} if ring else {})})

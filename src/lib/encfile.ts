@@ -9,6 +9,7 @@ import { saveTemp, openLocal } from './files';
 export type EncFile = { n?: string; m?: string; s?: number; k: string; iv: string; i: string };
 export const encFileOk = (f: any): f is EncFile => !!f && /^[a-f0-9]{24}$/.test(f.i || '') && typeof f.k === 'string' && typeof f.iv === 'string';
 export const isImg = (m?: string) => /^image\/(png|jpeg|gif|webp)$/.test(m || '');
+export const isVid = (m?: string, n?: string) => /^video\/(mp4|webm|quicktime)$/.test(m || '') || /\.(mp4|m4v|mov|webm)$/i.test(n || '');
 
 const cache = new Map<string, string>(), pending = new Map<string, Promise<string | null>>();
 // Şifreli hâli indirip bu cihazda çözer (anahtar yanlışsa ya da dosya bozuksa hata fırlatır)
@@ -28,6 +29,11 @@ const audExt = (m?: string) => (/webm/.test(m || '') ? 'webm' : /ogg/.test(m || 
 export async function encAudioUri(f: EncFile): Promise<string | null> {
   const got = local.get(f.i); if (got) return got;
   try { const u = await saveTemp(`ses-${f.i}.${audExt(f.m)}`, await encBytes(f), f.m || 'audio/mp4'); local.set(f.i, u); return u; } catch { return null; }
+}
+// Şifreli video: cihazda çözülür, yerel dosyadan oynatılır
+export async function encVideoUri(f: EncFile): Promise<string | null> {
+  const got = local.get(f.i); if (got) return got;
+  try { const u = await saveTemp(/\.\w{2,4}$/.test(f.n || '') ? f.n! : 'video.mp4', await encBytes(f), f.m || 'video/mp4'); local.set(f.i, u); return u; } catch { return null; }
 }
 async function load(f: EncFile): Promise<string | null> {
   try {
