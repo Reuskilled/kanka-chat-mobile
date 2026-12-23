@@ -25,6 +25,7 @@ const P: Record<string, (c: string) => React.ReactNode> = {
   users: () => (<><Circle cx={9} cy={8} r={4} /><Path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-1.5-5-4-5.7" /></>),
   userAdd: () => (<><Circle cx={9} cy={8} r={4} /><Path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6" /></>),
   lock: () => (<><Rect x={5} y={11} width={14} height={10} rx={2} /><Path d="M8 11V8a4 4 0 0 1 8 0v3" /></>),
+  play: c => <Path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8A.8.8 0 0 0 8 5.2z" fill={c} />,
   speaker: () => <Path d="M11 5 6 9H3v6h3l5 4V5zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12" />,
   reply: () => <Path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 5 5v6" />,
   pen: () => <Path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />,

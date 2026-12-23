@@ -7,8 +7,9 @@ import { useKanka, react, openUser, displayName, send, emojiMap } from '@/lib/ka
 import { Image } from 'expo-image';
 import { RoleIcon } from './RoleIcon';
 import { clock } from '@/lib/time';
-import { encFileOk, isImg, useEncFile, openEncFile, type EncFile } from '@/lib/encfile';
+import { encFileOk, isImg, isVid, useEncFile, openEncFile, type EncFile } from '@/lib/encfile';
 import { VoiceNote } from './VoiceNote';
+import { VideoKart } from './VideoKart';
 import type { Msg } from '@/lib/types';
 import { T } from './ui';
 import { Avatar } from './Avatar';
@@ -75,7 +76,7 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
       <View>
         {!!m.text && <RichText text={m.text} me={me} chId={chId} renk={renk} rk={rk} mf={mf} />}
         {!!m.text && <LinkKartlar text={m.text} />}
-        {ef.map(f => isImg(f.m) ? <EncImage key={f.i} f={f} /> : <EncFileCard key={f.i} f={f} />)}
+        {ef.map(f => isImg(f.m) ? <EncImage key={f.i} f={f} /> : isVid(f.m, f.n) ? <VideoKart key={f.i} enc={f} ad={f.n || 'video'} boyut={f.s ? fmtSize(f.s) : undefined} yedek={<EncFileCard f={f} />} /> : <EncFileCard key={f.i} f={f} />)}
         {!!x.au && (encFileOk(x.au) ? <VoiceNote id={m0.id} enc={x.au} dur={Math.min(Math.max(+(x.du || 0), 0), 600)} /> : <FileCard name="Ses mesajı" note="açılamadı" icon="speaker" />)}
       </View>
     );
@@ -107,7 +108,7 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
       {(m.files || []).map((f, i) => f.kind === 'image' ? (
         abs(f.url) ? <MsgImage key={i} uri={abs(f.url)!} label={f.name} onPress={() => openImages(gallery, gallery.indexOf(abs(f.url)!), korunan)} /> : null
       ) : (
-        <FileCard key={i} name={f.name || 'dosya'} note={f.size ? fmtSize(f.size) : undefined} onPress={() => { const u = abs(f.url); if (u) Linking.openURL(u); }} />
+        <DosyaEki key={i} f={f} />
       ))}
       {(m.embeds || []).map((e, i) => <EmbedCard key={'e' + i} e={e} chId={chId || m.channelId} />)}
       {!!m.comps?.length && <CompRows m={m} chId={chId || m.channelId || ''} />}
@@ -129,6 +130,10 @@ function FileCard({ name, note, onPress, icon = 'file', busy }: { name: string; 
       </View>
     </Pressable>
   );
+}
+function DosyaEki({ f }: { f: NonNullable<Msg['files']>[number] }) {
+  const u = abs(f.url), kart = <FileCard name={f.name || 'dosya'} note={f.size ? fmtSize(f.size) : undefined} onPress={() => { if (u) Linking.openURL(u); }} />;
+  return u && (f.kind === 'video' || (!f.kind && isVid('', f.name))) ? <VideoKart url={u} ad={f.name || 'video'} boyut={f.size ? fmtSize(f.size) : undefined} yedek={kart} /> : kart;
 }
 // Şifreli dosya: dokununca cihazda çözülür ve telefonun uygun uygulamasıyla açılır
 function EncFileCard({ f }: { f: EncFile }) {
