@@ -135,7 +135,7 @@ function FileCard({ name, note, onPress, icon = 'file', busy }: { name: string; 
 }
 function DosyaEki({ f }: { f: NonNullable<Msg['files']>[number] }) {
   const u = abs(f.url), kart = <FileCard name={f.name || 'dosya'} note={f.size ? fmtSize(f.size) : undefined} onPress={() => { if (u) Linking.openURL(u); }} />;
-  return u && (f.kind === 'video' || (!f.kind && isVid('', f.name))) ? <VideoKart url={u} ad={f.name || 'video'} boyut={f.size ? fmtSize(f.size) : undefined} yedek={kart} /> : kart;
+  return u && (f.kind === 'video' || (!f.kind && isVid('', f.name))) ? <VideoKart url={u} poster={abs(f.poster)} ad={f.name || 'video'} boyut={f.size ? fmtSize(f.size) : undefined} yedek={kart} /> : kart;
 }
 // Şifreli dosya: dokununca cihazda çözülür ve telefonun uygun uygulamasıyla açılır
 function EncFileCard({ f }: { f: EncFile }) {

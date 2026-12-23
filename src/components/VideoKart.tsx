@@ -72,13 +72,14 @@ function Oynatici({ uri, w, h, onHata, onOran }: { uri: string; w: number; h: nu
   );
 }
 
-export function VideoKart({ url, enc, ad, boyut, yedek }: { url?: string; enc?: EncFile; ad: string; boyut?: string; yedek: React.ReactNode }) {
+export function VideoKart({ url, poster, enc, ad, boyut, yedek }: { url?: string; poster?: string | null; // poster: sunucunun hazır kapağı (Kanka Bot videoları)
+  enc?: EncFile; ad: string; boyut?: string; yedek: React.ReactNode }) {
   const [kapak, setKapak] = useState<Kapak | null>(() => (url ? kapaklar.get(url) || null : null));
   const [ac, setAc] = useState<string | null>(null); // oynatılan adres
   const [mesgul, setMesgul] = useState(false), [hata, setHata] = useState(false), [oran, setOran] = useState(0);
   const uzun = useContext(UzunBas), bulanik = useContext(Bulanik);
   useEffect(() => {
-    if (!url || kapak || Platform.OS === 'web') return;
+    if (!url || poster || kapak || Platform.OS === 'web') return;
     let bitti = false;
     kapakAl(url, () => bitti).then(k => { if (!bitti && k) setKapak(k); });
     return () => { bitti = true; };
@@ -100,7 +101,7 @@ export function VideoKart({ url, enc, ad, boyut, yedek }: { url?: string; enc?: 
       {ac ? <Oynatici uri={ac} w={w - 2} h={h} onHata={() => setHata(true)} onOran={setOran} /> : (
         <Pressable accessibilityRole="button" accessibilityLabel={`Video: ${ad}, oynatmak için dokun`} onPress={oynat} onLongPress={uzun || undefined} delayLongPress={350}
           style={{ height: h, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0b0b0f' }}>
-          {!!kapak?.g && <Image source={kapak.g} style={{ position: 'absolute', inset: 0 }} contentFit="cover" blurRadius={bulanik ? 40 : 0} transition={150} />}
+          {(!!poster || !!kapak?.g) && <Image source={poster ? { uri: poster } : kapak!.g} style={{ position: 'absolute', inset: 0 }} contentFit="cover" blurRadius={bulanik ? 40 : 0} transition={150} />}
           <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
             {mesgul ? <ActivityIndicator color={C.onAccent} /> : <Icon name="play" size={26} color={C.onAccent} />}
           </View>

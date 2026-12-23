@@ -146,7 +146,7 @@ export type Msg = {
   edited?: number | boolean;
   deleted?: boolean;
   pinned?: boolean;
-  files?: { id?: string; url: string; name?: string; size?: number; kind?: string }[];
+  files?: { id?: string; url: string; name?: string; size?: number; kind?: string; poster?: string }[];
   image?: string | null;
   audio?: string | null;
   duration?: number;
