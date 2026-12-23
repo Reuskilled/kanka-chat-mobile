@@ -9,6 +9,7 @@ art = {}
 for line in m.group(1).split('\n'):
     mm = re.match(r"\s*(\w+):\s*'(.*)',?\s*$", line)
     if mm: art[mm.group(1)] = mm.group(2).replace("\\'", "'")
+for k, o in re.findall(r'^KB_ART\.(\w+) = KB_ART\.(\w+);', src, re.M): art[k] = art[o]  # başka rozetin çizimini kullananlar (Android Öncüsü)
 rare = json.loads(re.search(r"const RARE_B = (\[.*?\]);", src).group(1).replace("'", '"'))
 defs = re.search(r'const BADGE_DEF = \{\n(.*?)\n\};', src, re.S).group(1)
 rank = {k: int(r) for k, r in re.findall(r"^\s*(\w+): \{[^\n]*?\br: (\d)", defs, re.M)}

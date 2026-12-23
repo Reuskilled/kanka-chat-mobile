@@ -26,7 +26,7 @@ export type User = {
   effect?: string | null;
   nameBanner?: string | null;
   nameStyle?: NameStyle | null;
-  kurucu?: boolean;
+  bhCer?: boolean; kurucu?: boolean;
   badges?: string[]; // profilde gösterdiği rozetler
   createdAt?: number;
   socials?: Record<string, string>;
@@ -128,7 +128,11 @@ export type AppForm = { iid: string; app: string; bot: string; baslik: string; a
 
 export type Dm = { id: string; req?: boolean; bekliyor?: boolean; with?: string; name?: string; members?: string[]; owner?: string | null; last?: number; ekip?: { emoji: string; oyun?: string | null; skor?: { w: number; l: number; d: number } | null }; takim?: string; prev?: { a: string | null; t: string | null; e?: number; em?: { id: string; author: string; enc: { ep: string; iv: string; ct: string }; fc?: string } } | null };
 
+export type MatchCard = { game: string; result: 'win' | 'loss' | 'draw'; mode?: string | null; map?: string | null; dur?: number | null; score?: [number, number] | null; ranked?: boolean; bg?: string | null;
+  players: { n: string; champ?: string | null; img?: string | null; kda?: [number, number, number] | null; extra?: string[]; rank?: { after?: string; delta?: number; dir?: string } | null }[] };
+export type CallLog = { by?: string | null; state?: 'start' | 'end' | 'missed'; ms?: number; members?: string[] };
 export type Msg = {
+  match?: MatchCard; call?: CallLog; wh?: { id?: string; name: string; avatar?: string | null };
   id: string;
   sj?: { n?: string; t?: string; app?: boolean; list?: string[]; more?: number }; // sunucu sistem satırı (katıldı / uygulama eklendi)
   author: string;
@@ -156,7 +160,7 @@ export type Msg = {
   ticketPanel?: boolean;
   ticket?: { no?: number; by?: string; claimedBy?: string | null; closed?: boolean | number };
   xfrom?: { server?: string; channel?: string };
-  bot?: { title?: string; text?: string; tone?: string; fields?: [string, string][]; plain?: boolean };
+  bot?: { title?: string; text?: string; tone?: string; fields?: [string, string][]; plain?: boolean; color?: string | null };
   app?: string; // geliştirici botunun mesajı
   appInfo?: { id: string; ad: string; gorunenAd?: string; dogrulandi?: boolean };
   embeds?: Embed[];

@@ -8,6 +8,8 @@ export const YENILIKLER: Yenilik[] = [
   { id: 23, tarih: '24 Aralık 2026', baslik: 'Videolar sohbetin içinde', maddeler: [
     'Gönderilen videolar artık dosya olarak değil, kapak resmiyle görünüyor; dokun, sohbetin içinde oynasın',
     'Tam ekran yapabilirsin; sesli odadayken açsan da konuşman kesilmez',
+    'Maç kartları, doğum günü kutlaması ve arama kayıtları (süre, cevapsız, geri ara) artık telefonda da tam görünüyor',
+    'Takım ilanı ve sesli oda linkleri sohbette kart olarak çıkıyor',
   ] },
   { id: 22, tarih: '20 Aralık 2026', baslik: 'Davet et, XP kazan', maddeler: [
     'Sunucunun davet linki artık sana özel.',

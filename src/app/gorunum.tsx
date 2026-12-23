@@ -64,8 +64,8 @@ export default function Gorunum() {
       </View>
       <Chips value={tab} onChange={setTab} options={tabs} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {tab === 'cerceve' && CERCEVELER.filter(f => f.lvl !== -2 || pisago).map(f => { // henüz çıkmamış ("yakında") öğeler gösterilmez: mağazalar yarım özelliği kabul etmiyor
-          const open = f.id === 'none' || (f.lvl === -2 ? pisago : f.lvl === -1 ? !!u.kurucu : lvl >= f.lvl);
+        {tab === 'cerceve' && CERCEVELER.filter(f => (f.lvl !== -2 || pisago) && (f.lvl !== -3 || !!u.bhCer)).map(f => { // henüz çıkmamış ("yakında") öğeler gösterilmez: mağazalar yarım özelliği kabul etmiyor
+          const open = f.id === 'none' || (f.lvl === -2 ? pisago : f.lvl === -3 ? !!u.bhCer : f.lvl === -1 ? !!u.kurucu : lvl >= f.lvl);
           const on = (u.frame || 'none') === f.id;
           const note = on ? 'Kullanılıyor' : f.lvl === -2 ? '' : f.lvl === -1 ? 'Kurucu' : f.lvl > 0 && !open ? `Sv ${f.lvl}` : '';
           return (

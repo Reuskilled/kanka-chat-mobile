@@ -10,6 +10,7 @@ import { clock } from '@/lib/time';
 import { encFileOk, isImg, isVid, useEncFile, openEncFile, type EncFile } from '@/lib/encfile';
 import { VoiceNote } from './VoiceNote';
 import { VideoKart } from './VideoKart';
+import { tekKart, AramaKaydi, DogumGunu, GununSorusu, MacKart, macHizli } from './OzelKart';
 import type { Msg } from '@/lib/types';
 import { T } from './ui';
 import { Avatar } from './Avatar';
@@ -26,7 +27,7 @@ import { StilliIsim } from '@/components/Kozmetik';
 let reactAdd: ((m: Msg) => void) | null = null;
 export const setReactAdd = (f: ((m: Msg) => void) | null) => { reactAdd = f; };
 function Reactions({ m, me, chId }: { m: Msg; me: string | null; chId?: string }) {
-  const list = Object.entries(m.reactions || {}).filter(([, who]) => who?.length);
+  const list = Object.entries(m.reactions || {}).filter(([e, who]) => who?.length && !(m.kind === 'match' && macHizli(e)));
   if (!list.length) return null;
   const em = emojiMap(chId || m.channelId);
   const kim = (e: string, who: string[]) => Alert.alert(`${e.startsWith(':') ? e : e} · ${who.length} kişi`, who.map(n => (n === me ? 'Sen' : displayName(n))).slice(0, 40).join('\n') + (who.length > 40 ? `\n… ve ${who.length - 40} kişi daha` : ''));
@@ -81,13 +82,14 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
       </View>
     );
   }
+  if (m.kind === 'match' && m.match) return <MacKart m={m} me={me} />;
   if (m.kind === 'arena' && (m as any).arena) return <ArenaCard a={(m as any).arena} ch={(m as any).channelId} />;
   const img = abs(m.image || (typeof m.gif === 'string' ? m.gif : (m.gif as any)?.url));
   const gallery = [img, ...(m.files || []).filter(f => f.kind === 'image').map(f => abs(f.url))].filter((u): u is string => !!u);
   return (
     <View>
       {m.kind === 'bot' && m.bot ? (m.bot.plain ? (!!m.bot.text && <RichText text={m.bot.text} me={me} chId={chId} />) : (
-        <View style={{ marginTop: 2, padding: 12, borderRadius: 12, backgroundColor: C.card, borderLeftWidth: 3, borderLeftColor: m.bot.tone === 'good' ? C.online : m.bot.tone === 'warn' ? C.idle : m.bot.tone === 'bad' || m.bot.tone === 'danger' ? C.danger : C.accent, gap: 4 }}>
+        <View style={{ marginTop: 2, padding: 12, borderRadius: 12, backgroundColor: C.card, borderLeftWidth: 3, borderLeftColor: /^#[0-9a-f]{6}$/i.test(m.bot.color || '') ? m.bot.color! : m.bot.tone === 'good' || m.bot.tone === 'ok' ? C.online : m.bot.tone === 'info' ? '#5aa9ff' : m.bot.tone === 'warn' ? C.idle : m.bot.tone === 'bad' || m.bot.tone === 'danger' ? C.danger : C.accent, gap: 4 }}>
           {!!m.bot.title && <T style={{ fontFamily: F.black, fontSize: 15 }}>{m.bot.title}</T>}
           {!!m.bot.text && <RichText text={m.bot.text} me={me} chId={chId || m.channelId} size={14} />}
           {!!m.bot.fields?.length && (
@@ -100,7 +102,7 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
           <ActivityIndicator size="small" color={C.muted} /><T style={{ fontSize: 14, color: C.muted, fontStyle: 'italic' }}>düşünüyor…</T>
         </View>
-      ) : !!m.text && <RichText text={m.text} me={me} chId={chId} renk={renk} rk={rk} mf={mf} />}
+      ) : !!m.text && !tekKart(m.text) && <RichText text={m.text} me={me} chId={chId} renk={renk} rk={rk} mf={mf} />}
       {m.kind !== 'bot' && !m.loading && <LinkKartlar text={m.text} preview={(m as { preview?: LinkOnizleme }).preview} />}
       <MsgKind m={m} me={me} />
       {!!m.audio && <VoiceNote id={m.id} src={m.audio} dur={m.duration || 0} />}
@@ -198,8 +200,11 @@ function SysJoin({ m, chId }: { m: Msg; chId?: string }) {
 }
 function SysRow({ m, chId }: { m: Msg; chId?: string }) {
   if (m.kind === 'system' && m.sj) return <SysJoin m={m} chId={chId} />;
-  const text = m.kind === 'daily' ? `Günün sorusu: ${m.text}` : m.kind === 'call' ? 'Sesli arama' : m.text || '';
+  if (m.kind === 'call') return <AramaKaydi m={m} chId={chId} />;
+  const text = m.text || '';
   if (!text) return null;
+  if (m.kind === 'daily') return <GununSorusu text={text} />;
+  if (m.kind === 'birthday') return <DogumGunu ad={text} />;
   return (
     <View style={{ paddingVertical: 6, paddingHorizontal: 14, alignItems: 'center' }}>
       <T style={{ fontSize: 13, color: C.muted, textAlign: 'center', fontFamily: F.bold }}>{text}</T>
@@ -232,6 +237,14 @@ function SwipeReply({ onReply, children }: { onReply?: () => void; children: Rea
         <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: C.field, alignItems: 'center', justifyContent: 'center' }}><Icon name="reply" size={17} color={C.accent} /></View>
       </Animated.View>
       <Animated.View style={{ transform: [{ translateX: x }] }} {...pr.panHandlers}>{children}</Animated.View>
+    </View>
+  );
+}
+
+function WhResim({ ad, url }: { ad: string; url: string | null }) {
+  return (
+    <View style={{ width: 40, height: 40, borderRadius: 20, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: C.field }}>
+      {url ? <Image source={{ uri: url }} style={{ width: 40, height: 40 }} contentFit="cover" /> : <T style={{ fontFamily: F.black, fontSize: 17 }}>{(ad || '?').slice(0, 1).toLocaleUpperCase('tr')}</T>}
     </View>
   );
 }
@@ -278,7 +291,8 @@ const MessageBody = memo(function MessageBody({ m, head, onLong, chId, onThread 
   if (!m.author && m.kind !== 'bot') return <SysRow m={m} chId={chId} />;
   if (m.kind === 'system' || m.kind === 'daily' || m.kind === 'call') return <SysRow m={m} chId={chId} />;
   const author = m.author || 'Kanka Bot';
-  const name = u?.displayName || author;
+  const wh = m.kind === 'bot' ? m.wh : undefined; // webhook: kendi adı ve resmi (Kanka Bot değil)
+  const name = wh?.name || u?.displayName || author;
   const person = !!m.author && m.kind !== 'bot'; // kendi profilin de açılır; geliştirici botlarının da (bot bilgisi)
   if (blocked && !showB) return (
     <Pressable accessibilityRole="button" accessibilityLabel="Engellediğin kişinin mesajı, göstermek için dokun" onPress={() => setShowB(true)} style={{ paddingHorizontal: 64, paddingVertical: 4 }}>
@@ -289,7 +303,7 @@ const MessageBody = memo(function MessageBody({ m, head, onLong, chId, onThread 
     <UzunBas.Provider value={uzun}>
     <Pressable onLongPress={uzun} delayLongPress={300} accessibilityHint="Seçenekler için basılı tut"
       style={({ pressed }) => ({ flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingTop: head ? 12 : 2, paddingBottom: 2, backgroundColor: pressed ? 'rgba(255,255,255,0.03)' : bana ? 'rgba(255,179,71,0.08)' : 'transparent', borderLeftWidth: bana ? 3 : 0, borderLeftColor: '#e5ff66' })}>
-      <View style={{ width: 40 }}>{head && (person ? <Pressable accessibilityRole="button" accessibilityLabel={`${name} profilini aç`} onPress={() => openUser(author)}><Avatar name={author} size={40} /></Pressable> : <Avatar name={author} size={40} />)}</View>
+      <View style={{ width: 40 }}>{head && (person ? <Pressable accessibilityRole="button" accessibilityLabel={`${name} profilini aç`} onPress={() => openUser(author)}><Avatar name={author} size={40} /></Pressable> : wh ? <WhResim ad={wh.name} url={abs(wh.avatar)} /> : <Avatar name={author} size={40} />)}</View>
       <View style={{ flex: 1, minWidth: 0 }}>
         {m.inter && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
@@ -312,7 +326,7 @@ const MessageBody = memo(function MessageBody({ m, head, onLong, chId, onThread 
               : <T numberOfLines={1} onPress={person ? () => openUser(author) : undefined} style={{ flexShrink: 1, fontFamily: F.black, fontSize: 15, color: m.color || u?.color || C.ink }}>{name}</T>}
             {!!rIcon && <RoleIcon icon={rIcon} chId={chId || m.channelId} size={14} />}
             {!!m.author && <UserTag name={m.author} onPress={sid => router.push({ pathname: '/etiket', params: { sid } })} />}
-            {(m.app || u?.bot || m.kind === 'bot') && <BotBadge verified={m.kind === 'bot' || !!m.appInfo?.dogrulandi || (typeof u?.bot === 'object' && !!u.bot.dogrulandi)} />}
+            {(m.app || u?.bot || m.kind === 'bot') && <BotBadge verified={(m.kind === 'bot' && !wh) || !!m.appInfo?.dogrulandi || (typeof u?.bot === 'object' && !!u.bot.dogrulandi)} />}
             <T style={{ fontSize: 11.5, color: C.faint }}>{clock(m.time)}</T>
             {!!m.edited && <T style={{ fontSize: 11, color: C.faint }}>(düzenlendi)</T>}
           </View>

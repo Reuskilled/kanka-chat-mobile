@@ -67,7 +67,8 @@ export default function Kanal() {
   const isDm = id.startsWith('dm:') || id.startsWith('g:');
   const f = useMemo(() => (isDm ? null : findChannel(id)), [id, isDm, servers]);
   const other = id.startsWith('dm:') ? dmPeers(id).find(n => n !== me) || '' : '';
-  const title = isDm ? users[other]?.displayName || other || 'Grup sohbeti' : f?.channel.name || 'kanal';
+  const grupAd = useKanka(s => (id.startsWith('g:') ? s.dms.find(d => d.id === id)?.name || null : null)); // takım / ekip adı da buradan
+  const title = isDm ? users[other]?.displayName || other || grupAd || 'Grup sohbeti' : f?.channel.name || 'kanal';
   const secure = isDm && e2e.live(id);
   const needUnlock = isDm && e2eLocked && msgs.some(m => !!m.enc);
   // Botların / komutları: sunucuda sunucudaki botlarınki, bot DM'inde o botunki
@@ -220,7 +221,7 @@ export default function Kanal() {
     for (const x of msgs) if ((x as any).pinned) out.set(x.id, x);
     return [...out.values()].sort((a, b) => b.time - a.time);
   }, [msgs, srvPins]);
-  const pinText = (pm: Msg) => pm.enc ? (dec[pm.id] && 'inner' in dec[pm.id] ? String((dec[pm.id] as any).inner.t || 'Dosya') : 'Şifreli mesaj') : pm.text || (pm as any).plan?.title || (pm as any).poll?.question || (pm.image || pm.files?.length ? 'Görsel / dosya' : 'Mesaj');
+  const pinText = (pm: Msg) => pm.enc ? (dec[pm.id] && 'inner' in dec[pm.id] ? String((dec[pm.id] as any).inner.t || 'Dosya') : 'Şifreli mesaj') : pm.text || (pm as any).plan?.title || (pm as any).poll?.question || pm.bot?.title || pm.bot?.text || pm.embeds?.[0]?.baslik || (pm.match ? `${pm.match.game} maçı` : pm.gif ? 'GIF' : pm.audio ? 'Sesli mesaj' : pm.files?.some(x => x.kind === 'video') ? 'Video' : pm.image || pm.files?.length ? 'Görsel / dosya' : 'Mesaj');
   const jumpToMsg = (mid: string) => {
     const idx = rows.findIndex(r => r.k === 'm' && r.m.id === mid);
     if (idx < 0) { router.setParams({ m: mid }); return; } // eski mesaj: yüklenene kadar geriye gidilir
@@ -357,7 +358,7 @@ export default function Kanal() {
       )}
       {bekliyor && <IstekNotu other={other} />}
       {istek ? <IstekKart chId={id} other={other} bottom={Math.max(insets.bottom, 10) + 4} /> : (
-      <Composer draftKey={id} people={kisiler} server={f?.server || null} onGif={() => setPanel('gif')} initial={shared} placeholder={isDm ? `${title} kişisine yaz` : `#${title} kanalına yaz`} onSend={onSend} onVoice={onVoice} onTyping={typing} bottom={Math.max(insets.bottom, 10) + 4} secure={secure} cmds={cmds} onCmd={setCmd} extras={secure ? watchX : [
+      <Composer draftKey={id} people={kisiler} server={f?.server || null} onGif={() => setPanel('gif')} initial={shared} placeholder={isDm ? (other ? `${title} kişisine yaz` : 'Gruba yaz') : `#${title} kanalına yaz`} onSend={onSend} onVoice={onVoice} onTyping={typing} bottom={Math.max(insets.bottom, 10) + 4} secure={secure} cmds={cmds} onCmd={setCmd} extras={secure ? watchX : [
         { t: 'GIF', ic: '🎞️', on: () => setPanel('gif') },
         { t: 'Anket', ic: '📊', on: () => setPanel('anket') },
         { t: 'Plan', ic: '🗓️', on: () => setPanel('plan') },

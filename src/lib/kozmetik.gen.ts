@@ -219,6 +219,14 @@ export const CERCEVELER: Cerceve[] = [
   ]
  },
  {
+  "id": "filiz",
+  "ad": "Yeni Kanka",
+  "lvl": -3,
+  "ring": [
+   "#d4ff00"
+  ]
+ },
+ {
   "id": "kurucu",
   "ad": "Kurucu",
   "lvl": -1,
