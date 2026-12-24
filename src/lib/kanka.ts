@@ -2,6 +2,7 @@
 // Ekranlar durumu useKanka() ile okur; değişiklikler set() ile yayılır.
 import { powCoz } from './pow';
 import { useSyncExternalStore } from 'react';
+import { ybMesaj } from './yilbasi';
 import { AppState, Platform } from 'react-native';
 import { io, Socket } from 'socket.io-client';
 import { SERVER, PROTOCOL, APP_VERSION } from './config';
@@ -235,7 +236,7 @@ function onEvents(s: Socket) {
   s.on('e2eConvUpd', (chId: string) => { e2e.convChanged(chId); if (state.cur === chId) e2e.enter(chId).then(retryDec); });
   s.on('e2eMigrated', ({ channelId }: { channelId: string }) => { if (state.cur === channelId) join(channelId); });
   s.on('message', ({ channelId, msg }: { channelId: string; msg: Msg }) => {
-    if (msg.enc) decrypt(channelId, [msg]);
+    if (msg.enc) decrypt(channelId, [msg]); else if (state.cur === channelId) ybMesaj(msg.text);
     set(st => {
       const list = st.msgs[channelId];
       const mine = msg.author === st.me;

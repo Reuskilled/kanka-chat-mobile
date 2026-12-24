@@ -15,6 +15,8 @@ import { abs, SERVER, APP_VERSION } from '@/lib/config';
 import { fire, logout, openUser, useKanka, useSparkSatis } from '@/lib/kanka';
 import { T, IconButton } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import { ybDegis } from '@/components/Yilbasi';
+import { useYb, useYbAcik } from '@/lib/yilbasi';
 import { Avatar } from '@/components/Avatar';
 import { EntrySheet } from '@/components/EntrySheet';
 
@@ -56,6 +58,7 @@ export default function Profil() {
   const blockedN = useKanka(s => s.blocked.length);
   const satis = useSparkSatis();
   const reqIn = useKanka(s => s.reqIn.length);
+  const ybM = useYb(s => s.mevsim && s.hazir), yb = useYbAcik();
   const [stOpen, setStOpen] = useState(false);
   const [enOpen, setEnOpen] = useState(false);
   const [nyOpen, setNyOpen] = useState(false);
@@ -135,6 +138,7 @@ export default function Profil() {
         <Sep />
         <Row icon="bell" label="Bildirimler" onPress={() => router.push('/bildirim-ayarlari' as any)} />
         <Sep />
+        {ybM && <><Row icon="sparkle" label="Yılbaşı teması" value={yb ? 'Açık' : 'Kapalı'} onPress={() => ybDegis(!yb)} /><Sep /></>}
         {(satis || !!u.sp) && <Row icon="zap" label="Kanka Spark" value={u.sp ? 'Açık' : undefined} onPress={() => router.push('/spark' as any)} />}
       </View>
       {!!staff && <View style={{ marginHorizontal: 16, marginTop: 12, borderRadius: 16, backgroundColor: C.panel, overflow: 'hidden' }}>
