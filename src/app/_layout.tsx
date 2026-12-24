@@ -28,6 +28,8 @@ import { ImageViewer } from '@/components/ImageViewer';
 import { Banner, Toast } from '@/components/Toast';
 import { wireLock } from '@/lib/lock';
 import { wireWidget } from '@/widget/sync';
+import { wireYb } from '@/lib/yilbasi';
+import { YbKarKatman } from '@/components/Yilbasi';
 
 guardChatPush(); // hızlı çift dokunuşta iki sohbet üst üste açılmasın
 
@@ -41,7 +43,7 @@ export default function RootLayout() {
   const gq = useGlobalSearchParams();
   const afterLogin = useRef<string | null>(null);
 
-  useEffect(() => { wireLock(); wireWidget(); wireVoice(); wireTakim(); wireCallKit(); wireSpark(); start(); return listenPush(); }, []);
+  useEffect(() => { wireLock(); wireWidget(); wireYb(); wireVoice(); wireTakim(); wireCallKit(); wireSpark(); start(); return listenPush(); }, []);
   // Giriş yapılınca telefon bildirimlerini aç (ilk seferde izin sorulur)
   useEffect(() => { if (phase === 'in') { const t = setTimeout(() => setupPush(true), 1500); return () => clearTimeout(t); } }, [phase]);
   useEffect(() => { if (fontsOk && phase !== 'boot') SplashScreen.hideAsync().catch(() => {}); }, [fontsOk, phase]);
@@ -91,6 +93,7 @@ export default function RootLayout() {
       {phase === 'in' && <Banner />}
       {phase === 'in' && <CountOverlay />}
       {phase === 'in' && inVoice && <InstrHost />}
+      <YbKarKatman />
       {phase === 'in' && <LockScreen />}
       {(!fontsOk || phase === 'boot') && (
         <View style={{ position: 'absolute', inset: 0, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={C.accent} /></View>

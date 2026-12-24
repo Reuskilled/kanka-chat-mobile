@@ -7,13 +7,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs';
 import { C, F } from '@/lib/theme';
 import { T } from './ui';
+import { YB_ALTIN, YbKarTutam } from './Yilbasi';
+import { useYbAcik } from '@/lib/yilbasi';
 
 export const TAB_H = 64;
 const tik = () => { if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {}); };
 
 export function KankaTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const n = state.routes.length;
+  const n = state.routes.length, yb = useYbAcik();
   const [w, setW] = useState(0);
   const [x] = useState(() => new Animated.Value(0)), [sc] = useState(() => new Animated.Value(1));
   const [hover, setHover] = useState<number | null>(null); // sürüklerken vurgunun altındaki sekme
@@ -60,7 +62,8 @@ export function KankaTabBar({ state, descriptors, emitter, navigateToTab }: Bott
   });
 
   return (
-    <View style={{ backgroundColor: C.bgDeep, borderTopWidth: 1, borderTopColor: C.line, paddingBottom: insets.bottom, paddingHorizontal: 8 }}>
+    <View style={{ backgroundColor: C.bgDeep, borderTopWidth: 1, borderTopColor: yb ? YB_ALTIN : C.line, paddingBottom: insets.bottom, paddingHorizontal: 8 }}>
+      <YbKarTutam pay={2} />
       <View accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={{ height: TAB_H, flexDirection: 'row' }} {...pan.panHandlers}>
         {w > 0 && (
           <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 6, bottom: 6, left: 0, width: tw, paddingHorizontal: 4, transform: [{ translateX: x }, { scale: sc }] }}>

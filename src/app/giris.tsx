@@ -6,6 +6,7 @@ import { C, F } from '@/lib/theme';
 import { SERVER } from '@/lib/config';
 import { login, useKanka, clearNotice } from '@/lib/kanka';
 import { Button, ErrorText, Field, T, type InputRef } from '@/components/ui';
+import { KankaLogo } from '@/components/Yilbasi';
 import { KayitliHesaplar } from '@/components/Hesaplar';
 
 export default function Giris() {
@@ -34,9 +35,7 @@ export default function Giris() {
         <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24, justifyContent: 'space-between' }} keyboardShouldPersistTaps="handled">
           <View style={{ flex: 1, justifyContent: 'center', gap: 28 }}>
             <View style={{ alignItems: 'center', gap: 14 }}>
-              <View style={{ width: 76, height: 76, borderRadius: 24, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
-                <T style={{ color: C.onAccent, fontFamily: F.black, fontSize: 38 }}>K</T>
-              </View>
+              <KankaLogo size={76} radius={24} />
               <T accessibilityRole="header" style={{ fontFamily: F.black, fontSize: 28 }}>Tekrar hoş geldin</T>
               <T style={{ color: C.muted, marginTop: -8 }}>Kankaların seni bekliyor.</T>
             </View>
