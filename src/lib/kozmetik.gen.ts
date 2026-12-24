@@ -427,33 +427,6 @@ export const SAHIP_EFEKTLERI: Efekt[] = [
   "sahip": true
  },
  {
-  "id": "dragon_crimson",
-  "ad": "Kızıl Ejderha",
-  "ic": "🐉",
-  "bg": "#120405",
-  "renk": "#fb923c",
-  "poster": "/effects/dragon_crimson.jpg",
-  "sahip": true
- },
- {
-  "id": "dragon_jade",
-  "ad": "Zümrüt Ejderha",
-  "ic": "🐉",
-  "bg": "#04140e",
-  "renk": "#34d399",
-  "poster": "/effects/dragon_jade.jpg",
-  "sahip": true
- },
- {
-  "id": "dragon_frost",
-  "ad": "Buzul Ejderhası",
-  "ic": "❄️",
-  "bg": "#06121f",
-  "renk": "#38bdf8",
-  "poster": "/effects/dragon_crimson.jpg",
-  "sahip": true
- },
- {
   "id": "vfx_inferno",
   "ad": "Cehennem Alevi",
   "ic": "🔥",

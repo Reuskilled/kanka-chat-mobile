@@ -56,7 +56,6 @@ function Reactions({ m, me, chId }: { m: Msg; me: string | null; chId?: string }
 
 function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string }) {
   const dec = useKanka(s => (m0.enc ? s.dec[m0.id] : undefined));
-  const locked = useKanka(s => s.e2eLocked);
   const korunan = useKanka(s => !!m0.app || m0.kind === 'bot' || !!s.users[m0.author]?.bot); // bot kartı görselleri kaydedilmez
   const renk = null; // Kurucu mesaj rengi kapalı (10 Aralık 2026, kullanışsız bulundu)
   const rk = useKanka(s => (s.rkOn && s.users[m0.author]?.sp ? 2 : 1)) as 1 | 2; // renkli yazı Spark'a özel; değilse etiketler gizlenir
@@ -65,9 +64,9 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
   let m = m0;
   if (m0.enc) {
     if (!dec || !('inner' in dec)) return (
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View accessible accessibilityLabel="Şifreli mesaj" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 20 }}>
         <Icon name="lock" size={14} color={dec && 'bad' in dec ? C.danger : C.muted} />
-        <T style={{ fontSize: 14, color: C.muted, fontStyle: 'italic', flexShrink: 1 }}>{dec && 'bad' in dec ? 'Bu şifreli mesaj doğrulanamadı' : locked ? 'Şifreli mesaj · görmek için kilidi aç' : 'Şifreli mesaj · anahtar bekleniyor'}</T>
+        {!!dec && 'bad' in dec && <T style={{ fontSize: 14, color: C.muted, fontStyle: 'italic', flexShrink: 1 }}>Bu şifreli mesaj doğrulanamadı</T>}
       </View>
     );
     const x = dec.inner;

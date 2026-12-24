@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, BackHandler, Easing, FlatList, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
+import { Alert, Animated, BackHandler, Easing, FlatList, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { setSonKanal } from '@/lib/kaydir';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +8,7 @@ import { C, F } from '@/lib/theme';
 import { mesajMedyasi } from '@/lib/medya';
 import { galeriyeKaydet, paylas } from '@/lib/kaydet';
 import { gifFavSet, savedAdd, savedDel, type Gif } from '@/lib/kanka';
-import { displayName, openUser, showToast, pinsGet, type Att, type Voice, ask, dmAppCmds, getState, msgLink, sendKind, delMsg, pinMsg, dmPeers, e2e, findChannel, join, leave, loadOlder, react, send, takeShare, typing, unlockE2E, useKanka, openWelcome, watchStart } from '@/lib/kanka';
+import { displayName, openUser, showToast, pinsGet, type Att, type Voice, ask, dmAppCmds, getState, msgLink, sendKind, delMsg, pinMsg, dmPeers, e2e, findChannel, join, leave, loadOlder, react, send, takeShare, typing, useKanka, openWelcome, watchStart } from '@/lib/kanka';
 import type { AppCmd, Msg } from '@/lib/types';
 import { dayLabel } from '@/lib/time';
 import { T, IconButton } from '@/components/ui';
@@ -52,13 +52,9 @@ export default function Kanal() {
   const yb = useYbAcik();
   const servers = useKanka(s => s.servers); // kanal adı değişirse güncellensin
   const dec = useKanka(s => s.dec);
-  const e2eLocked = useKanka(s => s.e2eLocked);
-  const e2eBusy = useKanka(s => s.e2eBusy);
   const [reply, setReply] = useState<Msg | null>(null);
   const [menu, setMenu] = useState<Msg | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [upw, setUpw] = useState('');
-  const [ubusy, setUbusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [panel, setPanel] = useState<'uyeler' | 'ara' | 'grup' | 'not' | 'gif' | 'anket' | 'plan' | 'zaman' | 'takip' | 'daha' | 'pin' | null>(null);
   const [reactFor, setReactFor] = useState<Msg | null>(null);
@@ -73,7 +69,6 @@ export default function Kanal() {
   const grupAd = useKanka(s => (id.startsWith('g:') ? s.dms.find(d => d.id === id)?.name || null : null)); // takım / ekip adı da buradan
   const title = isDm ? users[other]?.displayName || other || grupAd || 'Grup sohbeti' : f?.channel.name || 'kanal';
   const secure = isDm && e2e.live(id);
-  const needUnlock = isDm && e2eLocked && msgs.some(m => !!m.enc);
   // Botların / komutları: sunucuda sunucudaki botlarınki, bot DM'inde o botunki
   const otherIsBot = !!other && !!users[other]?.bot;
   const dmBilgi = useKanka(s => (id.startsWith('dm:') ? s.dms.find(d => d.id === id) : undefined));
@@ -209,11 +204,6 @@ export default function Kanal() {
     const r = await ask<{ error?: string; dup?: boolean }>('report', { kind: 'msg', msgId: m.id, chId: id, reason });
     Alert.alert(r?.error ? 'Gönderilemedi' : 'Teşekkürler', r?.error || (r?.dup ? 'Bu mesajı zaten bildirmiştin.' : 'Şikayetin moderatörlere iletildi.'));
   };
-  const doUnlock = async () => {
-    if (!upw) return; setUbusy(true);
-    const ok = await unlockE2E(upw); setUbusy(false);
-    if (ok) { setUpw(''); setErr(null); } else setErr('Şifre yanlış');
-  };
   const [srvPins, setSrvPins] = useState<Msg[] | null>(null);
   useEffect(() => { if (panel === 'pin' || panel === 'daha') pinsGet(id).then(l => l && setSrvPins(l)); }, [panel, id]);
   // Sunucudan gelenler + ekranda yüklü olanlar (sabitleme kaldırılınca anında düşsün diye yüklü olanın durumu esas)
@@ -320,26 +310,6 @@ export default function Kanal() {
           <T style={{ fontSize: 12.5, fontFamily: F.heavy, color: C.muted }}>{typingNames.slice(0, 3).join(', ')}</T> yazıyor…
         </T>
       ))}
-      {e2eBusy && isDm && (
-        <View style={{ marginHorizontal: 10, marginBottom: 6, padding: 10, borderRadius: 12, backgroundColor: C.card, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-          <Icon name="lock" size={16} color={C.online} /><T style={{ flex: 1, fontSize: 13, color: C.muted }}>Şifreli mesajların bu cihazda açılıyor…</T>
-        </View>
-      )}
-      {needUnlock && !e2eBusy && (
-        <View style={{ marginHorizontal: 10, marginBottom: 6, padding: 12, borderRadius: 14, backgroundColor: 'rgba(61,220,132,0.08)', borderWidth: 1, borderColor: 'rgba(61,220,132,0.25)', gap: 8 }}>
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-            <Icon name="lock" size={18} color={C.online} />
-            <T style={{ flex: 1, fontSize: 13, lineHeight: 18, color: C.ink2 }}><T style={{ fontSize: 13, fontFamily: F.black }}>Şifreli mesajların kilitli. </T>Bu cihazda görmek için hesap şifreni bir kez gir; şifren cihazından çıkmaz.</T>
-          </View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TextInput value={upw} onChangeText={setUpw} secureTextEntry placeholder="Hesap şifren" placeholderTextColor={C.faint} accessibilityLabel="Hesap şifren" autoComplete="current-password" onSubmitEditing={doUnlock}
-              style={{ flex: 1, height: 42, borderRadius: 12, backgroundColor: C.field, color: C.ink, paddingHorizontal: 12, fontFamily: F.regular, fontSize: 15 }} />
-            <Pressable accessibilityRole="button" onPress={doUnlock} disabled={ubusy} style={{ height: 42, paddingHorizontal: 16, borderRadius: 12, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', opacity: ubusy ? 0.6 : 1 }}>
-              <T style={{ color: C.onAccent, fontFamily: F.black }}>{ubusy ? 'Açılıyor…' : 'Kilidi aç'}</T>
-            </Pressable>
-          </View>
-        </View>
-      )}
       {!!f && (f.server.sec?.length || (f.server.welcome?.enabled && !f.server.accepted)) ? (
         <View style={{ marginHorizontal: 10, marginBottom: 6, padding: 12, borderRadius: 14, backgroundColor: C.card, gap: 6 }}>
           {f.server.sec?.length ? <>
