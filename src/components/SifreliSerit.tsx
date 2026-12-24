@@ -63,7 +63,7 @@ export function SifreliSerit({ id, msgs }: { id: string; msgs: Msg[] }) {
     {!!ic && !mesgul && <View style={{ marginHorizontal: 10, marginBottom: 6, padding: 12, borderRadius: 14, backgroundColor: 'rgba(61,220,132,0.08)', borderWidth: 1, borderColor: 'rgba(61,220,132,0.25)', gap: 8 }}>{ic}</View>}
     <Sheet open={yardim} onClose={() => setYardim(false)} title="Eski mesajlar neden kapalı?">
       <View style={{ gap: 12, paddingHorizontal: 16, paddingBottom: 16 }}>
-        <T style={st}>Özel mesajlar şifreli; açan anahtar bizde değil, sadece cihazlarda durur. Bu telefona anahtar henüz ulaşmadı. Mesajların silinmedi.</T>
+        <T style={st}>Özel mesajlar şifreli; açan anahtar cihazlarda durur, biz göremeyiz. Bu telefona anahtar henüz ulaşmadı. Mesajların silinmedi.</T>
         {kim.length > 0 && <T style={st}>• <T style={[st, { color: C.ink, fontFamily: F.heavy }]}>{kim.slice(0, 3).map(ad).join(', ')}</T> {"Kanka'yı açınca anahtar sana kendiliğinden gelir."}</T>}
         <T style={st}>{"• Kanka'yı daha önce kullandığın telefonda, bilgisayarda ya da tarayıcıda aç: mesajlar oradan buraya geçer. O cihazdan çıkış yapma."}</T>
         <T style={st}>• Yeni yazılan mesajlar bundan etkilenmez.</T>
