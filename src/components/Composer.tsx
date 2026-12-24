@@ -14,6 +14,8 @@ import { Icon } from './Icon';
 import { Avatar } from './Avatar';
 import type { AppCmd, Server } from '@/lib/types';
 import { EmojiSheet } from './EmojiPicker';
+import { YB_ALTIN, YbKarTutam } from './Yilbasi';
+import { useYbAcik } from '@/lib/yilbasi';
 
 const MAX = 25 * 1024 * 1024;
 // Konuşma için yeterli kalite, küçük dosya (5 dakika ≈ 2,4 MB)
@@ -36,6 +38,7 @@ export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secur
   placeholder: string; bottom: number; secure?: boolean; cmds?: AppCmd[]; onCmd?: (c: AppCmd) => void; extras?: { t: string; ic: string; on: (text: string) => void; takesText?: boolean }[];
   onSend: (text: string, atts: Att[]) => Promise<boolean>; onVoice?: (v: Voice) => Promise<boolean>; onTyping: () => void;
 }) {
+  const yb = useYbAcik();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState(() => initial?.text || (draftKey ? taslaklar.get(draftKey) : '') || '');
   useEffect(() => { if (!draftKey) return; if (text.trim()) taslaklar.set(draftKey, text); else taslaklar.delete(draftKey); }, [text, draftKey]);
@@ -222,7 +225,8 @@ export function Composer({ placeholder, onSend, onVoice, onTyping, bottom, secur
       ) : (
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 10, paddingTop: 8, paddingBottom: bottom }}>
         <IconButton label="Dosya ya da fotoğraf ekle" bg={C.field} onPress={() => setSheet(true)}><Icon name="plus" color={C.muted} stroke={2.4} /></IconButton>
-        <View style={{ flex: 1, minHeight: 44, borderRadius: 22, backgroundColor: C.field, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 4 }}>
+        <View style={{ flex: 1, minHeight: 44, borderRadius: 22, backgroundColor: yb ? '#152019' : C.field, borderWidth: yb ? 1 : 0, borderColor: YB_ALTIN, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 4 }}>
+          <YbKarTutam w={74} pay={6} />
           <TextInput
             value={text}
             onChangeText={v => { setText(v); if (v) onTyping(); }}

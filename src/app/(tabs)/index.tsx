@@ -16,6 +16,7 @@ import { OdaAdi, OdaSimgesi, odaSimgeVar } from '@/components/OdaAdi';
 import { T, Button } from '@/components/ui';
 import { joinVoice } from '@/lib/voice';
 import { Icon } from '@/components/Icon';
+import { KankaLogo, YbAgacDugme } from '@/components/Yilbasi';
 import { Avatar } from '@/components/Avatar';
 import { act, can, canAdmin, inviteUrl, kisiselDavet } from '@/lib/admin';
 import { Sheet, Row } from '@/components/AdminUI';
@@ -240,8 +241,8 @@ export default function Sunucular() {
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: C.bgDeep, paddingTop: insets.top }} {...solaKaydir}>
       <ScrollView accessibilityLabel="Sunucular" scrollEnabled={!drag} style={{ width: 72, flexGrow: 0 }} contentContainerStyle={{ gap: 10, paddingVertical: 14, alignItems: 'center' }} showsVerticalScrollIndicator={false}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Mesajlar" onPress={() => router.navigate('/mesajlar')} style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
-          <T style={{ color: C.onAccent, fontFamily: F.black, fontSize: 22 }}>K</T>
+        <Pressable accessibilityRole="button" accessibilityLabel="Mesajlar" onPress={() => router.navigate('/mesajlar')}>
+          <KankaLogo size={48} radius={16} />
         </Pressable>
         <View style={{ width: 32, height: 2, borderRadius: 2, backgroundColor: C.lineStrong }} />
         <View {...pan.panHandlers} style={{ gap: 10 }}>
@@ -285,6 +286,7 @@ export default function Sunucular() {
         <Pressable accessibilityRole="button" accessibilityLabel="Sunucu keşfet" onPress={() => router.push('/kesfet' as any)} style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, backgroundColor: pressed ? C.accentSoft : C.field, alignItems: 'center', justifyContent: 'center' })}>
           <Icon name="search" size={20} color={C.online} stroke={2.4} />
         </Pressable>
+        <YbAgacDugme />
       </ScrollView>
       <View style={{ flex: 1, backgroundColor: C.panel, borderTopLeftRadius: 18, overflow: 'hidden' }}>
         {!server ? (

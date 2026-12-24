@@ -17,6 +17,8 @@ import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
 import { setReplyJump, setReactAdd, Message } from '@/components/Message';
 import { Composer } from '@/components/Composer';
+import { YbBaslik, YbYaziyor } from '@/components/Yilbasi';
+import { useYbAcik } from '@/lib/yilbasi';
 import { IstekKart, IstekNotu } from '@/components/IstekKart';
 import { HatirlatSheet } from '@/components/Hatirlat';
 import { useSaved } from '@/lib/saved';
@@ -47,6 +49,7 @@ export default function Kanal() {
   const loaded = useKanka(s => !!s.msgs[id]);
   const users = useKanka(s => s.users);
   const typers = useKanka(s => s.typing[id]);
+  const yb = useYbAcik();
   const servers = useKanka(s => s.servers); // kanal adı değişirse güncellensin
   const dec = useKanka(s => s.dec);
   const [reply, setReply] = useState<Msg | null>(null);
@@ -239,7 +242,8 @@ export default function Kanal() {
     <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#000', opacity: tx.interpolate({ inputRange: [0, W], outputRange: [0.45, 0], extrapolate: 'clamp' }) }} />
     <Animated.View style={{ flex: 1, transform: [{ translateX: tx }], shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: -4, height: 0 }, elevation: 12 }} {...swipe.panHandlers}>
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <View style={{ paddingTop: insets.top, backgroundColor: C.panel, borderBottomWidth: 1, borderBottomColor: C.line }}>
+      <View style={{ paddingTop: insets.top, backgroundColor: C.panel, borderBottomWidth: 1, borderBottomColor: C.line, zIndex: 3 }}>
+        <YbBaslik />
         <View style={{ height: 60, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8 }}>
           <IconButton label="Geri" onPress={goBack}><Icon name="back" stroke={2.4} /></IconButton>
           {!!other && <Pressable accessibilityRole="button" accessibilityLabel={`${title} profili`} onPress={() => openUser(other)}><Avatar name={other} size={34} status /></Pressable>}
@@ -301,11 +305,11 @@ export default function Kanal() {
       )}
       </View>
 
-      {typingNames.length > 0 && (
+      {typingNames.length > 0 && (yb ? <YbYaziyor names={typingNames} /> : (
         <T accessibilityLiveRegion="polite" style={{ paddingHorizontal: 18, paddingBottom: 4, fontSize: 12.5, color: C.muted }}>
           <T style={{ fontSize: 12.5, fontFamily: F.heavy, color: C.muted }}>{typingNames.slice(0, 3).join(', ')}</T> yazıyor…
         </T>
-      )}
+      ))}
       {!!f && (f.server.sec?.length || (f.server.welcome?.enabled && !f.server.accepted)) ? (
         <View style={{ marginHorizontal: 10, marginBottom: 6, padding: 12, borderRadius: 14, backgroundColor: C.card, gap: 6 }}>
           {f.server.sec?.length ? <>
