@@ -67,7 +67,7 @@ function Body({ m: m0, me, chId }: { m: Msg; me: string | null; chId?: string })
     if (!dec || !('inner' in dec)) return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Icon name="lock" size={14} color={dec && 'bad' in dec ? C.danger : C.muted} />
-        <T style={{ fontSize: 14, color: C.muted, fontStyle: 'italic', flexShrink: 1 }}>{dec && 'bad' in dec ? 'Bu şifreli mesaj doğrulanamadı' : locked ? 'Şifreli mesaj · görmek için kilidi aç' : 'Şifreli mesaj · anahtar bekleniyor'}</T>
+        <T style={{ fontSize: 14, color: C.muted, fontStyle: 'italic', flexShrink: 1 }}>{dec && 'bad' in dec ? 'Bu şifreli mesaj doğrulanamadı' : locked ? 'Şifreli mesaj · görmek için kilidi aç' : 'Eski mesaj · henüz açılmadı'}</T>
       </View>
     );
     const x = dec.inner;

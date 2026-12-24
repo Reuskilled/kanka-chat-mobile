@@ -8,7 +8,7 @@ import { SERVER, PROTOCOL, APP_VERSION } from './config';
 import { getItem, setItem, deviceId, donanimId } from './storage';
 import { playNotif } from './sounds';
 import type { SiteWarn, AppCmd, AppForm, Dm, Folder, LoginResult, Msg, Prefs, Server, User } from './types';
-import { createE2E, rnd, b64, type Inner } from './e2e';
+import { createE2E, rnd, b64, type Inner, type KilitSonuc } from './e2e';
 import { gcm } from '@noble/ciphers/aes.js';
 import { readBytes } from './files';
 
@@ -376,7 +376,15 @@ function bootE2E(pw: string | null) {
   if (pw) set({ e2eBusy: true });
   e2e.boot(state.me, pw).finally(() => { set({ e2eBusy: false, e2eLocked: e2e.locked() }); retryDec(); });
 }
-export async function unlockE2E(pw: string) { set({ e2eBusy: true }); const ok = await e2e.unlock(pw).catch(() => false); set({ e2eBusy: false, e2eLocked: e2e.locked() }); if (ok && state.cur) { await e2e.enter(state.cur); retryDec(); } return ok; }
+async function e2eIs(f: () => Promise<KilitSonuc>): Promise<KilitSonuc> {
+  set({ e2eBusy: true }); const r = await f().catch((): KilitSonuc => ({ error: 'Olmadı, tekrar dene' })); set({ e2eBusy: false, e2eLocked: e2e.locked() });
+  if (r === true && state.cur) { await e2e.enter(state.cur); retryDec(); } return r;
+}
+export const unlockE2E = (pw: string, hesapPw?: string) => e2eIs(() => e2e.unlock(pw, hesapPw));
+export const yenileE2E = (pw: string) => e2eIs(async () => { await e2e.yenile(pw); return true; });
+export const yedekleE2E = (pw: string) => e2eIs(() => e2e.yedekle(pw));
+export const eskiAcE2E = (pw: string) => e2eIs(() => e2e.eskiAc(pw));
+export async function tekrarE2E(ch: string) { await e2e.enter(ch); await e2e.reshare(); retryDec(); }
 
 export async function logout() {
   const t = await getItem(TOKEN);
@@ -728,6 +736,7 @@ export async function setCustomStatus(text: string, until?: number | null) { con
 export async function changePassword(old: string, next: string) {
   const r = await ask<R & { token?: string }>('changePassword', { old, next });
   if (r?.token) await setItem(TOKEN, r.token); // diğer cihazlar kapanır, bu cihaz yeni oturumla devam eder
+  if (r && !r.error) await e2e.rewrap(next, old).catch(() => {}); // şifreli mesaj yedeği de yeni şifreye geçsin
   return r?.error || null;
 }
 export async function changeName(name: string, password: string) { const r = await ask<R & { field?: string; name?: string; token?: string }>('changeName', { name, password }); if (r?.token) await setItem(TOKEN, r.token); return r || {}; }
