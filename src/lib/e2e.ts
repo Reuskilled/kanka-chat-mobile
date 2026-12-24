@@ -94,11 +94,13 @@ export function openMsg(ck: Uint8Array, cid: string, enc: { iv: string; ct: stri
 type Local = { kid: string | null; priv: string | null; pub: string | null; old: Record<string, string> };
 const sameSet = (a: string[], b: string[]) => a.every(x => b.includes(x)) && b.every(x => a.includes(x));
 
-type Eski = { kid: string; wrapped: { s: string; iv: string; ct: string; it?: number } };
-export type KilitSonuc = true | 'yanlis' | 'eski' | { error: string };
+type Kayit = { kid: string; pub: string; wrapped?: { s: string; iv: string; ct: string; it?: number } | null; gec?: Record<string, Wrap> };
+type Mine = { key?: Kayit | null; eski?: Kayit[]; on?: boolean; error?: string };
+const GEC = 'hesap-anahtari'; // hesabın kendi cihazları arasında anahtar geçişi (web ile aynı)
+const kidOf = (pub: string) => Array.from(sha256(unb64(pub)), x => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
 export function createE2E(ask: Ask) {
   let me: string | null = null, priv: Uint8Array | null = null, kid: string | null = null, pubB: string | null = null;
-  let old: Record<string, Uint8Array> = {}, ready = false, locked = false, yedeksiz = false, eskiVar = false, on = true, bootP: Promise<void> = Promise.resolve();
+  let old: Record<string, Uint8Array> = {}, ready = false, on = true, bootP: Promise<void> = Promise.resolve();
   const convs: Record<string, Conv> = {}, convP: Record<string, Promise<Conv | null>> = {}, cks: Record<string, Uint8Array> = {}, miss: Record<string, number> = {};
   const listeners = new Set<() => void>();
   const changed = () => listeners.forEach(f => f());
@@ -110,73 +112,69 @@ export function createE2E(ask: Ask) {
     await setItem(storeKey(me), JSON.stringify(o));
   }
   async function loadLocal(n: string): Promise<Local | null> { try { const s = await getItem(storeKey(n)); return s ? JSON.parse(s) : null; } catch { return null; } }
-  async function adopt(k: Uint8Array, p: string, id: string) { priv = k; pubB = p; kid = id; locked = false; ready = true; await persist(); changed(); reshare(); }
-  async function fresh(pw: string | null) {
-    const k = p256.utils.randomSecretKey(rnd(48)), p = b64(p256.getPublicKey(k, false));
-    const r = await ask<{ ok?: boolean; kid?: string; error?: string }>('e2eSetup', { pub: p, wrapped: pw ? await sealPriv(k, pw) : null });
+  async function adopt(k: Uint8Array, p: string, id: string) { priv = k; pubB = p; kid = id; ready = true; await persist(); changed(); reshare(); }
+  async function fresh(pw: string | null, mine: Mine) {
+    const k = p256.utils.randomSecretKey(rnd(48)), p = b64(p256.getPublicKey(k, false)), id = kidOf(p), der = pkcs8From(k), gec: Record<string, Wrap> = {};
+    for (const e of [mine.key, ...(mine.eski || [])]) if (e) gec[e.kid] = wrapKey(der, k, id, e.pub, GEC, id); // diğer cihazlarım şifresiz geçsin
+    const r = await ask<{ ok?: boolean; kid?: string; error?: string }>('e2eSetup', { pub: p, wrapped: pw ? await sealPriv(k, pw) : null, gec });
     if (!r.ok || !r.kid) throw new Error(r.error || 'anahtar kurulamadı');
     if (kid && priv && kid !== r.kid) old[kid] = priv;
-    yedeksiz = !pw; await adopt(k, p, r.kid);
-    ask<{ eski?: Eski[] }>('e2eMine', {}).then(m => { eskiVar = !!m.eski?.length; changed(); });
+    await adopt(k, p, r.kid);
+  }
+  // Elimizdekilerden (ve şifreden) ulaşılabilen bütün hesap anahtarları
+  async function coz(mine: Mine, pw: string | null) {
+    const list = [mine.key, ...(mine.eski || [])].filter((e): e is Kayit => !!e), pubs = Object.fromEntries(list.map(e => [e.kid, e.pub]));
+    const bil: Record<string, Uint8Array> = { ...old, ...(kid && priv ? { [kid]: priv } : {}) };
+    const koy = (e: Kayit, k: Uint8Array | null) => { if (k && b64(p256.getPublicKey(k, false)) === e.pub) { bil[e.kid] = k; return true; } return false; };
+    if (pw) for (const e of list) if (!bil[e.kid] && e.wrapped) koy(e, await openPriv(e.wrapped, pw));
+    for (let yeni = true; yeni;) {
+      yeni = false;
+      for (const e of list) if (!bil[e.kid]) for (const [to, w] of Object.entries(e.gec || {})) {
+        if (!bil[to] || !pubs[w.by]) continue;
+        const der = unwrapKey(w, bil[to], pubs[w.by], GEC, e.kid); if (der && koy(e, privFromPkcs8(der))) { yeni = true; break; }
+      }
+    }
+    return bil;
+  }
+  async function birak(mine: Mine) { // bildiğim eski anahtarlar güncel anahtara kilitli olarak bırakılır: diğer cihazlarım geçmişi açar
+    if (!priv || !kid || !pubB) return; const items = [];
+    for (const e of mine.eski || []) if (old[e.kid] && !e.gec?.[kid]) items.push({ kid: e.kid, ...wrapKey(pkcs8From(old[e.kid]), priv, kid, pubB, GEC, e.kid) });
+    if (items.length) await ask('e2eGec', { items });
   }
 
-  async function boot_(name: string, pw: string | null) {
-    if (me !== name) { me = name; priv = null; kid = pubB = null; old = {}; ready = locked = false; for (const o of [convs, cks, miss]) for (const k in o) delete (o as any)[k]; }
-    if (ready && !pw) return;
-    const mine = await ask<{ key?: { kid: string; pub: string; wrapped?: any } | null; eski?: Eski[]; on?: boolean; error?: string }>('e2eMine', {});
-    if (mine.error) throw new Error(mine.error); on = mine.on !== false; eskiVar = !!mine.eski?.length; if (!on) return;
+  async function boot_(name: string, pw: string | null, zorla = false) {
+    if (me !== name) { me = name; priv = null; kid = pubB = null; old = {}; ready = false; for (const o of [convs, cks, miss]) for (const k in o) delete (o as any)[k]; }
+    if (ready && !pw && !zorla) return;
+    const mine = await ask<Mine>('e2eMine', {});
+    if (mine.error) throw new Error(mine.error); on = mine.on !== false; if (!on) return;
     if (!priv) {
       const loc = await loadLocal(name);
       if (loc) { old = Object.fromEntries(Object.entries(loc.old || {}).map(([k, v]) => [k, unb64(v)])); if (loc.priv && loc.kid) { priv = unb64(loc.priv); kid = loc.kid; pubB = loc.pub; } }
     }
-    const srv = mine.key;
-    if (srv && priv && kid === srv.kid) { ready = true; locked = false; yedeksiz = !srv.wrapped && !pw; changed(); reshare(); if (pw && !(srv.wrapped && await openPriv(srv.wrapped, pw))) ask('e2eSetup', { pub: pubB, wrapped: await sealPriv(priv, pw) }); return; } // yedek yoksa ya da eski şifreyle kilitliyse tazele
-    if (srv && pw && srv.wrapped) { const k = await openPriv(srv.wrapped, pw); if (k) { if (kid && priv && kid !== srv.kid) old[kid] = priv; return adopt(k, srv.pub, srv.kid); } }
-    if (srv && !pw) { if (kid && priv) { old[kid] = priv; priv = null; kid = null; await persist(); } locked = true; ready = false; changed(); reshare(); return; }
-    await fresh(pw); // hiç anahtar yok ya da yedek bu şifreyle açılmıyor (şifre sıfırlanmış): yenisi
+    const srv = mine.key, bil = await coz(mine, pw);
+    for (const k in bil) if (k !== srv?.kid) old[k] = bil[k];
+    if (srv && bil[srv.kid]) { // güncel anahtar elimizde
+      delete old[srv.kid]; await adopt(bil[srv.kid], srv.pub, srv.kid);
+      if (pw && !(srv.wrapped && await openPriv(srv.wrapped, pw))) await ask('e2eSetup', { pub: srv.pub, wrapped: await sealPriv(bil[srv.kid], pw) }); // yedek yoksa ya da eski şifreyle kilitliyse tazele
+      return birak(mine);
+    }
+    if (srv && kid && priv) { old[kid] = priv; priv = null; kid = null; await persist(); }
+    // Anahtara ulaşılamıyor: şifre sorulmaz, yenisi kurulur; geçmişi diğer cihazlarım ve sohbet arkadaşlarım verir
+    await fresh(pw, mine);
+    const m2 = await ask<Mine>('e2eMine', {}); if (!m2.error) await birak(m2);
   }
   // Giriş sırasında şifre elimizdeyken çağrılır: yedek bu cihazda açılır. Oturumla açılışta şifresiz çağrılır.
   // Ağ yavaşsa anahtar sorgusu düşebilir: birkaç kez yeniden denenir (eskiden bir daha denenmiyor, mesajlar kapalı kalıyordu)
   let bootT: ReturnType<typeof setTimeout> | undefined, bootN = 0;
   function boot(name: string, pw: string | null = null) { bootN = 0; return bootRun(name, pw); }
-  function bootRun(name: string, pw: string | null): Promise<void> {
+  function bootRun(name: string, pw: string | null, zorla = false): Promise<void> {
     clearTimeout(bootT);
-    return (bootP = bootP.then(() => boot_(name, pw)).catch(e => { console.warn('e2e', e); if (++bootN <= 5) bootT = setTimeout(() => bootRun(name, pw), 3000 * bootN); }));
+    return (bootP = bootP.then(() => boot_(name, pw, zorla)).catch(e => { console.warn('e2e', e); if (++bootN <= 5) bootT = setTimeout(() => bootRun(name, pw, zorla), 3000 * bootN); }));
   }
-  // true açıldı · 'yanlis' şifre yanlış · 'eski' şifre doğru ama yedek eski şifreyle kilitli · {error}
-  async function unlock(pw: string, hesapPw?: string): Promise<KilitSonuc> {
-    const mine = await ask<{ key?: { kid: string; pub: string; wrapped?: any }; error?: string }>('e2eMine', {}), srv = mine.key;
-    if (mine.error) return { error: 'Bağlantı yok, tekrar dene' };
-    if (srv?.wrapped) {
-      const k = await openPriv(srv.wrapped, pw);
-      if (k) { await adopt(k, srv.pub, srv.kid); if (hesapPw) await ask('e2eWrap', { wrapped: await sealPriv(k, hesapPw) }); return true; }
-      if (hesapPw) return 'yanlis';
-    }
-    const d = await ask<{ ok?: boolean; error?: string }>('e2ePw', pw); if (d.error) return { error: d.error }; if (!d.ok) return 'yanlis';
-    if (srv?.wrapped) return 'eski';
-    await fresh(pw); return true;
-  }
-  const yenile = (pw: string) => fresh(pw); // eski şifre hatırlanmıyor: yeni anahtar, geçmişi arkadaşlar geldikçe paylaşır
-  async function yedekle(pw: string): Promise<KilitSonuc> {
-    if (!priv) return { error: 'Olmadı, tekrar dene' };
-    const d = await ask<{ ok?: boolean; error?: string }>('e2ePw', pw); if (d.error) return { error: d.error }; if (!d.ok) return 'yanlis';
-    const r = await ask<{ ok?: boolean; error?: string }>('e2eSetup', { pub: pubB, wrapped: await sealPriv(priv, pw) }); if (!r.ok) return { error: r.error || 'Olmadı, tekrar dene' };
-    yedeksiz = false; changed(); return true;
-  }
-  // Şifre değişti: yedek yeni şifreyle kilitlenir (yoksa sonraki girişte geçmiş açılmıyordu); anahtar burada kilitliyse önce eski şifreyle açılır
-  async function rewrap(pw: string, eskiPw: string) {
-    if (!ready) { const { key } = await ask<{ key?: { kid: string; pub: string; wrapped?: any } }>('e2eMine', {}); const k = key?.wrapped && await openPriv(key.wrapped, eskiPw); if (key && k) await adopt(k, key.pub, key.kid); }
-    if (priv && ready) { const r = await ask<{ ok?: boolean }>('e2eWrap', { wrapped: await sealPriv(priv, pw) }); if (r.ok) { yedeksiz = false; changed(); } }
-  }
-  // Yedeği eski şifreyle kilitli kalmış önceki anahtarları açar (geçmiş hemen gelir)
-  async function eskiAc(pw: string): Promise<KilitSonuc> {
-    const { eski = [], error } = await ask<{ eski?: Eski[]; error?: string }>('e2eMine', {}); if (error) return { error: 'Bağlantı yok, tekrar dene' };
-    let n = 0; for (const e of eski) { if (old[e.kid]) continue; const k = await openPriv(e.wrapped, pw); if (k) { old[e.kid] = k; n++; } }
-    if (!n) return 'yanlis'; await persist(); changed(); reshare(); return true;
-  }
-  // Bu dönemlerin anahtarını verebilecek (güncel anahtarında duran) sohbet arkadaşları
-  const bekleyen = (chId: string, eps: string[]) => { const v = convs[chId]; return v ? v.members.filter(m => m.n !== me && m.kid && v.eps.some(e => eps.includes(e.id) && e.wraps[m.kid!])).map(m => m.n) : []; };
-  async function wipe() { clearTimeout(bootT); yedeksiz = false; if (me) await setItem(storeKey(me), null); me = null; priv = null; kid = pubB = null; old = {}; ready = locked = false; }
+  const esitle = () => me ? bootRun(me, null, true) : Promise.resolve(); // başka cihazım anahtarı yeniledi ya da eski anahtar bıraktı
+  // Şifre değişti: yedek yeni şifreyle kilitlenir (yoksa sonraki girişte geçmiş açılmıyordu)
+  async function rewrap(pw: string) { if (priv && ready) await ask('e2eWrap', { wrapped: await sealPriv(priv, pw) }); }
+  async function wipe() { clearTimeout(bootT); if (me) await setItem(storeKey(me), null); me = null; priv = null; kid = pubB = null; old = {}; ready = false; }
 
   function conv(chId: string, force = false): Promise<Conv | null> {
     if (!force && convs[chId]) return Promise.resolve(convs[chId]);
@@ -261,8 +259,8 @@ export function createE2E(ask: Ask) {
   function convChanged(chId: string) { delete convs[chId]; for (const k in miss) if (k.startsWith(chId + '|')) delete miss[k]; changed(); }
 
   return {
-    boot, unlock, yenile, yedekle, rewrap, eskiAc, bekleyen, eskiVar: () => eskiVar, wipe, conv, seal, open, enter, live, reshare, convChanged,
-    ready: () => ready, locked: () => locked, kilitli: () => locked && !Object.keys(old).length, yedeksiz: () => yedeksiz && ready, on: () => on, whenBooted: () => bootP,
+    boot, esitle, rewrap, wipe, conv, seal, open, enter, live, reshare, convChanged,
+    ready: () => ready, on: () => on, whenBooted: () => bootP,
     subscribe: (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; },
     fingerprint: (chId: string) => convs[chId]?.members.map(m => ({ n: m.n, kid: m.kid || '' })) || [],
   };

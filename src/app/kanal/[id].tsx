@@ -19,7 +19,6 @@ import { setReplyJump, setReactAdd, Message } from '@/components/Message';
 import { Composer } from '@/components/Composer';
 import { IstekKart, IstekNotu } from '@/components/IstekKart';
 import { HatirlatSheet } from '@/components/Hatirlat';
-import { SifreliSerit } from '@/components/SifreliSerit';
 import { useSaved } from '@/lib/saved';
 import { Bulanik } from '@/components/ImageViewer';
 import { WatchPanel } from '@/components/WatchPanel';
@@ -50,7 +49,6 @@ export default function Kanal() {
   const typers = useKanka(s => s.typing[id]);
   const servers = useKanka(s => s.servers); // kanal adı değişirse güncellensin
   const dec = useKanka(s => s.dec);
-  const e2eBusy = useKanka(s => s.e2eBusy);
   const [reply, setReply] = useState<Msg | null>(null);
   const [menu, setMenu] = useState<Msg | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -308,12 +306,6 @@ export default function Kanal() {
           <T style={{ fontSize: 12.5, fontFamily: F.heavy, color: C.muted }}>{typingNames.slice(0, 3).join(', ')}</T> yazıyor…
         </T>
       )}
-      {e2eBusy && isDm && (
-        <View style={{ marginHorizontal: 10, marginBottom: 6, padding: 10, borderRadius: 12, backgroundColor: C.card, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-          <Icon name="lock" size={16} color={C.online} /><T style={{ flex: 1, fontSize: 13, color: C.muted }}>Şifreli mesajların bu cihazda açılıyor…</T>
-        </View>
-      )}
-      {isDm && <SifreliSerit id={id} msgs={msgs} />}
       {!!f && (f.server.sec?.length || (f.server.welcome?.enabled && !f.server.accepted)) ? (
         <View style={{ marginHorizontal: 10, marginBottom: 6, padding: 12, borderRadius: 14, backgroundColor: C.card, gap: 6 }}>
           {f.server.sec?.length ? <>

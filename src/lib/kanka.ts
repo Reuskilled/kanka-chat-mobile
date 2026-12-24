@@ -8,7 +8,7 @@ import { SERVER, PROTOCOL, APP_VERSION } from './config';
 import { getItem, setItem, deviceId, donanimId } from './storage';
 import { playNotif } from './sounds';
 import type { SiteWarn, AppCmd, AppForm, Dm, Folder, LoginResult, Msg, Prefs, Server, User } from './types';
-import { createE2E, rnd, b64, type Inner, type KilitSonuc } from './e2e';
+import { createE2E, rnd, b64, type Inner } from './e2e';
 import { gcm } from '@noble/ciphers/aes.js';
 import { readBytes } from './files';
 
@@ -74,8 +74,6 @@ export type State = {
   minor: boolean;
   magaza: { play: boolean; apple: boolean }; // Spark hangi mağazada satışta (vergi/ürün hazır olunca sunucu açar)
   rkOn: boolean; // Spark'a özel renkli yazı ([kırmızı]…[/]) açık mı (sunucu açana kadar kapalı)
-  e2eLocked: boolean;
-  e2eBusy: boolean;
   notice: string | null;
   prefs: Prefs | null; // hesap tercihleri (sunucu sırası, oda bildirimleri…)
   appForm: AppForm | null; // botun açtığı form
@@ -95,7 +93,7 @@ export type Acct = { onb: Onb | null; entry: { s: string | null; id: string; nam
 
 let state: State = {
   hesaplar: [], switching: null, badgeInfo: {}, phase: 'boot', connected: false, me: null, meUser: null, users: {}, presence: {}, onMobile: {}, servers: [], dms: [], privCfg: null, voice: {},
-  lastMsg: {}, read: {}, dmCnt: {}, banner: null, msgs: {}, more: {}, typing: {}, cur: null, ageGate: null, u15: null, needVeli: false, warns: [], gifFav: [], sesCikis: 'hoparlor', staff: null, rcSite: 0, welcomeFor: null, picksFor: null, friends: [], reqIn: [], reqOut: [], blocked: [], userSheet: null, dec: {}, ice: [], vflags: {}, myVoice: null, vPeers: [], vConnecting: false, muted: false, deaf: false, speaker: true, ptt: false, speaking: {}, ringing: null, outgoing: null, myCam: false, myScreen: false, camFront: true, vMedia: {}, vWatch: null, vVer: 0, vToast: null, vCount: null, vStage: null, minor: false, magaza: { play: false, apple: false }, rkOn: false, e2eLocked: false, e2eBusy: false, notice: null, prefs: null, appForm: null, selServer: null, myEmail: null, toast: null, watch: {}, vLive: {}, acct: { onb: null, entry: null, wrapOff: false, matchOff: false, tagDefs: {}, tagCan: [] },
+  lastMsg: {}, read: {}, dmCnt: {}, banner: null, msgs: {}, more: {}, typing: {}, cur: null, ageGate: null, u15: null, needVeli: false, warns: [], gifFav: [], sesCikis: 'hoparlor', staff: null, rcSite: 0, welcomeFor: null, picksFor: null, friends: [], reqIn: [], reqOut: [], blocked: [], userSheet: null, dec: {}, ice: [], vflags: {}, myVoice: null, vPeers: [], vConnecting: false, muted: false, deaf: false, speaker: true, ptt: false, speaking: {}, ringing: null, outgoing: null, myCam: false, myScreen: false, camFront: true, vMedia: {}, vWatch: null, vVer: 0, vToast: null, vCount: null, vStage: null, minor: false, magaza: { play: false, apple: false }, rkOn: false, notice: null, prefs: null, appForm: null, selServer: null, myEmail: null, toast: null, watch: {}, vLive: {}, acct: { onb: null, entry: null, wrapOff: false, matchOff: false, tagDefs: {}, tagCan: [] },
 };
 const INIT: State = { ...state };
 const subs = new Set<() => void>();
@@ -139,7 +137,7 @@ export function ask<T = any>(ev: string, ...args: unknown[]): Promise<T> {
 export const fire = (ev: string, ...args: unknown[]) => { socket?.emit(ev, ...args); };
 
 export const e2e = createE2E(ask);
-e2e.subscribe(() => { set({ e2eLocked: e2e.locked() }); retryDec(); });
+e2e.subscribe(() => retryDec());
 
 // Şifreli mesajları aç (sonuç state.dec'e yazılır). Anahtarı henüz gelmemiş olanlar "bekliyor" kalır, anahtar gelince tekrar denenir.
 const decBusy = new Set<string>();
@@ -231,6 +229,7 @@ function onEvents(s: Socket) {
   s.on('disconnect', (reason: string) => { set({ connected: false }); if (reason === 'io server disconnect') setTimeout(() => { if (!s.connected) s.connect(); }, 3000); });
   s.on('connect_error', () => { set({ connected: false }); if (state.phase === 'boot') getItem(TOKEN).then(t => { if (!t) set({ phase: 'out' }); }); });
 
+  s.on('e2eAnahtar', () => { e2e.esitle().then(async () => { if (state.cur) await e2e.enter(state.cur); retryDec(); }); });
   s.on('e2eNeed', () => setTimeout(() => e2e.reshare(), 500 + Math.random() * 1500));
   s.on('e2eConvUpd', (chId: string) => { e2e.convChanged(chId); if (state.cur === chId) e2e.enter(chId).then(retryDec); });
   s.on('e2eMigrated', ({ channelId }: { channelId: string }) => { if (state.cur === channelId) join(channelId); });
@@ -373,18 +372,8 @@ export async function register(p: { name: string; password: string; email: strin
 // Şifreli DM anahtarı: girişte şifre elimizdeyken yedek bu cihazda açılır (ilk seferde birkaç saniye sürebilir)
 function bootE2E(pw: string | null) {
   if (!state.me) return;
-  if (pw) set({ e2eBusy: true });
-  e2e.boot(state.me, pw).finally(() => { set({ e2eBusy: false, e2eLocked: e2e.locked() }); retryDec(); });
+  e2e.boot(state.me, pw).finally(retryDec);
 }
-async function e2eIs(f: () => Promise<KilitSonuc>): Promise<KilitSonuc> {
-  set({ e2eBusy: true }); const r = await f().catch((): KilitSonuc => ({ error: 'Olmadı, tekrar dene' })); set({ e2eBusy: false, e2eLocked: e2e.locked() });
-  if (r === true && state.cur) { await e2e.enter(state.cur); retryDec(); } return r;
-}
-export const unlockE2E = (pw: string, hesapPw?: string) => e2eIs(() => e2e.unlock(pw, hesapPw));
-export const yenileE2E = (pw: string) => e2eIs(async () => { await e2e.yenile(pw); return true; });
-export const yedekleE2E = (pw: string) => e2eIs(() => e2e.yedekle(pw));
-export const eskiAcE2E = (pw: string) => e2eIs(() => e2e.eskiAc(pw));
-export async function tekrarE2E(ch: string) { await e2e.enter(ch); await e2e.reshare(); retryDec(); }
 
 export async function logout() {
   const t = await getItem(TOKEN);
@@ -561,7 +550,7 @@ export async function send(text: string, replyTo?: string | null, atts: Att[] = 
   const ch = state.cur;
   const sendEnc = async () => {
     if (!ch || !state.me) return { error: 'Sohbet açık değil' };
-    if (e2e.locked()) return { error: 'Şifreli mesajların kilitli. Önce kilidi aç.' };
+    await e2e.whenBooted();
     const f = [];
     for (const a of atts) { const u = await uploadEnc(a); if (u.error || !u.meta) return { error: u.error || 'Dosya yüklenemedi' }; f.push(u.meta); }
     let au: unknown = null;
@@ -736,7 +725,7 @@ export async function setCustomStatus(text: string, until?: number | null) { con
 export async function changePassword(old: string, next: string) {
   const r = await ask<R & { token?: string }>('changePassword', { old, next });
   if (r?.token) await setItem(TOKEN, r.token); // diğer cihazlar kapanır, bu cihaz yeni oturumla devam eder
-  if (r && !r.error) await e2e.rewrap(next, old).catch(() => {}); // şifreli mesaj yedeği de yeni şifreye geçsin
+  if (r && !r.error) await e2e.rewrap(next).catch(() => {}); // şifreli mesaj yedeği de yeni şifreye geçsin
   return r?.error || null;
 }
 export async function changeName(name: string, password: string) { const r = await ask<R & { field?: string; name?: string; token?: string }>('changeName', { name, password }); if (r?.token) await setItem(TOKEN, r.token); return r || {}; }
